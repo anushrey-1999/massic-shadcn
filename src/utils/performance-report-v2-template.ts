@@ -67,6 +67,10 @@ export interface ReportTemplateViewModel {
   footer: string | null;
 }
 
+export const splitHeadlineParagraph = renderer.splitHeadline as (
+  paragraph: string
+) => NonNullable<ReportTemplateViewModel["headline"]>;
+
 export const mapPerformanceReportV2Template = renderer.mapPerformanceReportV2Template as (
   input: unknown,
   context?: PerformanceReportV2TemplateContext

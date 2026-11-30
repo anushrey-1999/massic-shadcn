@@ -104,6 +104,8 @@ function applyPerformanceReportV2EditedFields(payload) {
   if (!isObject(nextPayload)) return nextPayload;
 
   for (const [path, value] of Object.entries(editedFields)) {
+    // The headline renderer reads these overrides directly from edited_fields.
+    if (path === "plain_english_paragraph.title" || path === "plain_english_paragraph.body") continue;
     setValueAtPath(nextPayload, path, value);
   }
 
@@ -218,12 +220,13 @@ function splitHeadline(paragraph) {
     return { title: "Performance summary", body: "" };
   }
 
-  const match = cleaned.match(/^[^.!?]+[.!?]/);
-  if (!match) {
+  // A period between digits is part of a number, such as 3.5.
+  const sentenceEnd = cleaned.search(/[!?]|(?<!\d)\.|\.(?!\d)/);
+  if (sentenceEnd < 1) {
     return { title: cleaned, body: cleaned };
   }
 
-  const title = match[0].trim();
+  const title = cleaned.slice(0, sentenceEnd + 1);
   const remainder = cleaned.slice(title.length).trim();
   return {
     title,
@@ -2289,6 +2292,7 @@ function buildPerformanceReportV2Document(input, context = {}, title = "Performa
 }
 
 module.exports = {
+  splitHeadline,
   mapPerformanceReportV2Template,
   buildPerformanceReportV2BodyHtml,
   buildPerformanceReportV2PdfBodyHtml,

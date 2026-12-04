@@ -12,7 +12,6 @@ import {
   ArrowLeft,
   Copy,
   ExternalLink,
-  Globe,
   ImageIcon,
   Loader2,
   Monitor,
@@ -21,8 +20,6 @@ import {
   Bold,
   Check,
   CopyPlus,
-  FileCode,
-  FileText,
   CornerLeftUp,
   Italic,
   Minimize2,
@@ -52,19 +49,26 @@ import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Typography } from "@/components/ui/typography";
 import {
+  PageCopyButtons,
+  PagePublishActionsButton,
+  PagePublishConnect,
+  PagePublishDialog,
+  PagePublishDialogBody,
+  PagePublishDialogFooter,
+  PagePublishLoading,
+  PagePublishTabs,
+} from "./page-publish-dialog";
+import {
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
@@ -4998,55 +5002,23 @@ export function WebPageHtmlView({
                 <Save className="h-4 w-4" />
               </Button>
             </TooltipTrigger><TooltipContent>{isSaving ? "Saving..." : isDirty ? "Save" : "Saved"}</TooltipContent></Tooltip>
-            {!isProcessing && (
-              <>
-                <div className="h-5 w-px bg-border" />
-                <Tooltip><TooltipTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-[34px] w-[34px]" onClick={handleCopyHtml}>
-                    <FileCode className="h-4 w-4" />
-                  </Button>
-                </TooltipTrigger><TooltipContent>Copy HTML</TooltipContent></Tooltip>
-                <Tooltip><TooltipTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-[34px] w-[34px]" onClick={handleCopyText}>
-                    <FileText className="h-4 w-4" />
-                  </Button>
-                </TooltipTrigger><TooltipContent>Copy Text</TooltipContent></Tooltip>
-              </>
-            )}
-            <Button
-              className="gap-2"
-              type="button"
+            {!isProcessing && <PageCopyButtons onCopyHtml={handleCopyHtml} onCopyText={handleCopyText} />}
+            <PagePublishActionsButton
               onClick={() => {
                 if (guardPublish()) setIsPublishModalOpen(true);
               }}
               disabled={isProcessing || !hasFinalContent}
-            >
-              <Globe className="h-4 w-4" />
-              Actions
-            </Button>
+            />
           </div>
         </div>
       </div>
 
-      <Dialog open={isPublishModalOpen} onOpenChange={setIsPublishModalOpen}>
-        <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-[560px]">
-          <DialogHeader>
-            <DialogTitle>Publish to CMS</DialogTitle>
-            <DialogDescription>{`Choose what to do with this ${contentLabelLower}.`}</DialogDescription>
-          </DialogHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+      <PagePublishDialog open={isPublishModalOpen} onOpenChange={setIsPublishModalOpen} contentLabel={contentLabelLower}>
+          <PagePublishDialogBody>
             {isPublishConnectionLoading ? (
-              <div className="flex min-h-[220px] items-center justify-center rounded-md bg-background p-6">
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Loading publishing settings...
-                </div>
-              </div>
+              <PagePublishLoading />
             ) : !cmsChannel?.connected ? (
-              <div className="rounded-lg bg-background p-4 space-y-3">
-                <Typography className="text-sm">No publishing channel connected.</Typography>
-                <Button onClick={handleRedirectToChannels}>Connect a channel</Button>
-              </div>
+              <PagePublishConnect onConnect={handleRedirectToChannels} />
             ) : isActiveWix && !isBlogContent ? (
               <div className="rounded-lg border bg-background p-4 text-sm text-muted-foreground">
                 Wix publishing is currently available for blogs only.
@@ -5130,10 +5102,7 @@ export function WebPageHtmlView({
                       {publishStateLabel}
                     </Badge>
                   </div>
-                  <TabsList className="h-7 shrink-0 rounded-sm">
-                    <TabsTrigger value="details" className="text-xs px-2.5 h-6 rounded-sm">Details</TabsTrigger>
-                    <TabsTrigger value="images" className="text-xs px-2.5 h-6 rounded-sm">Images</TabsTrigger>
-                  </TabsList>
+                  <PagePublishTabs />
                 </div>
                 {activePlatform !== "webflow" && publishStateLabel !== "Live" ? (
                   <p className="text-sm text-muted-foreground">{publishStateHint}</p>
@@ -5503,7 +5472,7 @@ export function WebPageHtmlView({
               </Tabs>
               </div>
             )}
-          </div>
+          </PagePublishDialogBody>
           {!isPublishConnectionLoading && (publishRateLimitMessage || isSlugChecking || slugCheckError || hasSlugConflict) ? (
             <div className={cn(
               "shrink-0 rounded-md border p-2 text-xs",
@@ -5556,7 +5525,7 @@ export function WebPageHtmlView({
               ) : null}
             </div>
           ) : null}
-          <DialogFooter className="shrink-0 border-t border-border/60 pt-4 gap-2 sm:gap-2">
+          <PagePublishDialogFooter>
             {!isPublishConnectionLoading && isActiveWordpress ? (
               <>
                 {isPersistedLive ? (
@@ -5869,9 +5838,8 @@ export function WebPageHtmlView({
                 )}
               </>
             ) : null}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </PagePublishDialogFooter>
+      </PagePublishDialog>
 
       <AlertDialog open={confirmPublishAction !== null} onOpenChange={(open) => !open && setConfirmPublishAction(null)}>
         <AlertDialogContent>

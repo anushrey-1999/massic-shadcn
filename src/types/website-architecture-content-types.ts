@@ -48,6 +48,10 @@ export interface ArchitectureContentArtifact {
   action?: "CREATE" | "OPTIMIZE" | "CONSOLIDATE" | null;
   mode?: ArchitectureContentMode;
   origin?: "website_architecture" | "ad_hoc" | "published_page";
+  inputs?: {
+    business?: { site_url?: string };
+    page?: { current_url?: string | null; final_url?: string; page_type?: string };
+  };
   request?: {
     request?: string | null;
     instructions?: string | null;
@@ -65,6 +69,7 @@ export interface ArchitectureContentArtifact {
     schema_version?: number;
     registry_version?: string;
     page?: { h1?: string | null };
+    meta?: { title_tag?: string | null };
     sections: ArchitectureAssemblySection[];
   } | null;
   package?: {

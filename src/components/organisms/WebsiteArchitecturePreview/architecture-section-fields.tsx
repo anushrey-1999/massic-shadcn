@@ -87,25 +87,49 @@ function resolveUrl(value: string, site: string | undefined, media = false) {
   }
 }
 
+/**
+ * Frames match the published site's sections: every item in a row gets the same shape, whatever the upload's shape.
+ * `wide` spans two grid columns at the same height; `portrait` is for people.
+ */
+export type AssetFrame = "media" | "split" | "portrait" | "wide" | "cover";
+
+const FRAMES: Record<AssetFrame, string> = {
+  media: "aspect-3/2",
+  split: "aspect-4/3",
+  portrait: "aspect-4/5",
+  wide: "aspect-3/2 @xl:aspect-3/1",
+  cover: "h-full min-h-88",
+};
+
+// Logos, badges and icons are vector or small uploads: frames show them whole, never enlarged past their own size.
+function isGraphic(url: string, image: HTMLImageElement) {
+  const extension = new URL(url).pathname.split(".").pop()?.toLowerCase();
+  const size = Math.max(image.naturalWidth, image.naturalHeight);
+  return extension === "svg" || size < 640 || (extension === "png" && size <= 1200);
+}
+
 export function AssetView({
   asset,
   video = false,
-  layout = "cover",
+  inline = false,
+  frame,
 }: {
   asset: Asset | null;
   video?: boolean;
-  layout?: "cover" | "contain" | "inline";
+  inline?: boolean;
+  frame?: AssetFrame;
 }) {
   const site = useContext(ArchitecturePreviewSite);
   const [failedUrl, setFailedUrl] = useState<string>();
+  const [graphicUrl, setGraphicUrl] = useState<string>();
   const url = asset?.url ? resolveUrl(asset.url, site, true) : undefined;
   if (!url || asset?.placeholder || failedUrl === url) {
     return (
       <span className={cn(
-        "rounded-md bg-muted text-sm text-muted-foreground",
-        layout === "inline"
+        "rounded-lg bg-muted text-sm text-muted-foreground",
+        inline
           ? "inline-block max-w-full break-words px-2 py-1 align-middle"
-          : "flex min-h-40 items-center justify-center px-4 py-3 text-center",
+          : cn("flex w-full items-center justify-center px-4 py-3 text-center", frame ? FRAMES[frame] : "min-h-40"),
       )}>
         {asset?.need || asset?.alt || (video ? "Video unavailable" : "Image unavailable")}
       </span>
@@ -119,10 +143,11 @@ export function AssetView({
         preload="none"
         aria-label={asset?.alt || undefined}
         onError={() => setFailedUrl(url)}
-        className="h-auto max-h-128 w-full rounded-md bg-foreground object-contain"
+        className="block h-auto max-h-128 w-full rounded-lg bg-foreground object-contain"
       />
     );
   }
+  const graphic = graphicUrl === url;
   return (
     /* eslint-disable-next-line @next/next/no-img-element -- generated assets can be hosted on any business's site */
     <img
@@ -131,9 +156,14 @@ export function AssetView({
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFailedUrl(url)}
-      className={layout === "inline"
+      onLoad={(event) => {
+        if (frame && frame !== "cover" && isGraphic(url, event.currentTarget)) setGraphicUrl(url);
+      }}
+      className={inline
         ? "inline-block h-auto max-h-16 w-auto max-w-full rounded-md object-contain align-middle"
-        : cn("h-auto max-h-128 w-full rounded-md", layout === "contain" ? "object-contain" : "object-cover")}
+        : frame
+          ? cn("block w-full rounded-lg", FRAMES[frame], graphic ? "object-scale-down p-6" : frame === "portrait" ? "object-cover object-top" : "object-cover")
+          : "block h-auto max-h-128 w-full rounded-lg object-contain"}
     />
   );
 }
@@ -157,14 +187,16 @@ export function PreviewLink({
   );
 }
 
-export function CtaView({ cta }: { cta: Cta | null }) {
+export function CtaView({ cta, secondary = false }: { cta: Cta | null; secondary?: boolean }) {
   if (!cta?.text.trim()) return null;
-  const className = "inline-flex max-w-full items-center rounded-md px-4 py-2 text-sm font-medium";
+  const className = "inline-flex max-w-full items-center justify-center rounded-lg border px-5 py-3 text-center text-base leading-tight font-semibold";
   return (
     <PreviewLink
       url={cta.url}
-      className={`${className} bg-primary text-primary-foreground`}
-      fallback={<span className={`${className} bg-muted text-muted-foreground`}>{cta.text}</span>}
+      className={cn(className, secondary
+        ? "border-current bg-transparent text-primary hover:bg-muted"
+        : "border-transparent bg-primary text-primary-foreground hover:bg-primary/90")}
+      fallback={<span className={cn(className, "border-transparent bg-muted text-muted-foreground")}>{cta.text}</span>}
     >
       {cta.text}
     </PreviewLink>
@@ -172,7 +204,7 @@ export function CtaView({ cta }: { cta: Cta | null }) {
 }
 
 export function LinkView({ link, children }: { link: LinkRef | null; children: ReactNode }) {
-  return <PreviewLink url={link?.url} className="underline underline-offset-2">{children}</PreviewLink>;
+  return <PreviewLink url={link?.url} className="text-primary underline underline-offset-4">{children}</PreviewLink>;
 }
 
 function isWhitespace(node: Root["children"][number]) {
@@ -257,7 +289,7 @@ export function Markdown({ text, className }: { text: string; className?: string
             );
           },
           img: ({ src, alt }) => (
-            <AssetView layout="inline" asset={{ url: typeof src === "string" ? src : "", alt: alt ?? "", placeholder: false, need: "" }} />
+            <AssetView inline asset={{ url: typeof src === "string" ? src : "", alt: alt ?? "", placeholder: false, need: "" }} />
           ),
           table: ({ children }) => <div className="overflow-x-auto"><table>{children}</table></div>,
         }}

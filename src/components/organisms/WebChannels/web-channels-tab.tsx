@@ -101,6 +101,7 @@ import {
   type SanityImageDestinationRow,
   type SanityMappingRow,
 } from "./sanity-publish-setup";
+import { SanityWebV2Connection } from "./sanity-web-v2-connection";
 import { WixPublishSetup } from "./wix-publish-setup";
 
 interface WebChannelsTabProps {
@@ -108,6 +109,8 @@ interface WebChannelsTabProps {
   defaultSiteUrl?: string | null;
   isActive?: boolean;
   showHeader?: boolean;
+  /** `webV2` publishes through Sanity only and does not use the v1 blog/page field mapping. */
+  variant?: "web" | "webV2";
 }
 
 const EMPTY_WEBFLOW_FIELDS: WebflowCollectionField[] = [];
@@ -342,7 +345,9 @@ export function WebChannelsTab({
   defaultSiteUrl,
   isActive = true,
   showHeader = true,
+  variant = "web",
 }: WebChannelsTabProps) {
+  const isWebV2 = variant === "webV2";
   const queryClient = useQueryClient();
   const [isRecommendedModalOpen, setIsRecommendedModalOpen] =
     React.useState(false);
@@ -483,6 +488,13 @@ export function WebChannelsTab({
   const connected = Boolean(data?.connected && data?.connection);
   const hasConnectedCms =
     connected || isWebflowConnected || isWixConnected || isSanityConnected;
+  const otherConnectedCmsName = connected
+    ? "WordPress"
+    : isWebflowConnected
+      ? "Webflow"
+      : isWixConnected
+        ? "Wix"
+        : null;
   const connection = data?.connection || null;
   const connectedSiteHost = React.useMemo(
     () => getSiteHostLabel(connection?.siteUrl),
@@ -1357,14 +1369,20 @@ export function WebChannelsTab({
     <div className="flex h-full flex-col gap-4 overflow-auto">
       {showHeader && (
         <header className="space-y-1">
-          <Typography variant="h4">Integrations</Typography>
+          <Typography variant="h4">
+            {isWebV2 ? "Web channels" : "Integrations"}
+          </Typography>
           <p className="text-sm text-general-muted-foreground">
-            Connect your sites to publish content from Massic.
+            {isWebV2
+              ? "Connect Sanity to publish Web V2 pages from Massic."
+              : "Connect your sites to publish content from Massic."}
           </p>
         </header>
       )}
 
       <div className="space-y-3">
+        {!isWebV2 && (
+        <>
         {/* WordPress */}
         <Card variant="profileCard" className="border-none bg-white p-4">
           <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 p-0 pb-0">
@@ -1897,6 +1915,8 @@ export function WebChannelsTab({
             </CardContent>
           ) : null}
         </Card>
+        </>
+        )}
 
         {/* Sanity */}
         <Card variant="profileCard" className="border-none bg-white p-4">
@@ -1914,44 +1934,50 @@ export function WebChannelsTab({
                   />
                 </div>
                 <CardDescription>
-                  Publish blog posts and Massic Pages as drafts or live
-                  documents in Sanity.
+                  {isWebV2
+                    ? "Publish Web V2 pages to Sanity as drafts or live pages."
+                    : "Publish blog posts and Massic Pages as drafts or live documents in Sanity."}
                 </CardDescription>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {isSanityConnected ? (
-                <>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      sanityConnection?.connectionId &&
-                      disconnectSanityMutation.mutate({
-                        connectionId: sanityConnection.connectionId,
-                      })
-                    }
-                    disabled={disconnectSanityMutation.isPending}
-                  >
-                    {disconnectSanityMutation.isPending
-                      ? "Disconnecting..."
-                      : "Disconnect"}
-                  </Button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button size="icon" variant="outline" className="size-9">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      className="size-9"
+                      aria-label="Sanity options"
+                      disabled={disconnectSanityMutation.isPending}
+                    >
+                      {disconnectSanityMutation.isPending ? (
+                        <Loader2 className="size-4 animate-spin" />
+                      ) : (
                         <MoreHorizontal className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-44">
-                      <DropdownMenuItem
-                        onClick={() => setIsSanityGuideOpen(true)}
-                      >
-                        Setup guide
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </>
+                      )}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-44">
+                    <DropdownMenuItem onClick={() => setIsSanityGuideOpen(true)}>
+                      Setup guide
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onClick={() =>
+                        sanityConnection?.connectionId &&
+                        disconnectSanityMutation.mutate({
+                          connectionId: sanityConnection.connectionId,
+                        })
+                      }
+                      disabled={disconnectSanityMutation.isPending}
+                    >
+                      {disconnectSanityMutation.isPending
+                        ? "Disconnecting…"
+                        : "Disconnect"}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               ) : (
                 <>
                   <Button
@@ -1978,7 +2004,29 @@ export function WebChannelsTab({
             </div>
           </CardHeader>
 
-          {isSanityConnected && (
+          {!isSanityConnected && otherConnectedCmsName && (
+            <div className="mt-4 flex items-start gap-2 rounded-lg border border-general-border bg-general-primary-foreground/50 px-3 py-2.5 text-sm text-general-muted-foreground">
+              <CircleAlert className="mt-0.5 size-4 shrink-0" />
+              <span>
+                {otherConnectedCmsName} is connected for this business.
+                Disconnect it{isWebV2 ? " in the V1 Web settings" : ""} before
+                connecting Sanity.
+              </span>
+            </div>
+          )}
+
+          {isSanityConnected && isWebV2 && sanityConnection && (
+            <CardContent className="mt-4 border-t border-general-border p-0 pt-4">
+              <SanityWebV2Connection
+                businessId={businessId}
+                connection={sanityConnection}
+                siteUrl={savedSanityPreviewBaseUrl}
+                siteLabel={getSiteHostLabel(savedSanityPreviewBaseUrl)}
+              />
+            </CardContent>
+          )}
+
+          {isSanityConnected && !isWebV2 && (
             <Collapsible
               open={isSanityConfigOpen}
               onOpenChange={setIsSanityConfigOpen}
@@ -2257,10 +2305,10 @@ export function WebChannelsTab({
                 disabled={connectSanityMutation.isPending}
               />
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className={cn("grid gap-2", !isWebV2 && "sm:grid-cols-2")}>
               <div className="grid gap-2">
                 <Label htmlFor="sanity-preview-url">
-                  Site/preview base URL
+                  {isWebV2 ? "Website URL" : "Site/preview base URL"}
                 </Label>
                 <Input
                   id="sanity-preview-url"
@@ -2272,18 +2320,20 @@ export function WebChannelsTab({
                   disabled={connectSanityMutation.isPending}
                 />
               </div>
-              <div className="grid gap-2">
-                <Label htmlFor="sanity-url-pattern-connect">
-                  Blog URL pattern
-                </Label>
-                <Input
-                  id="sanity-url-pattern-connect"
-                  value={sanityUrlPattern}
-                  onChange={(event) => setSanityUrlPattern(event.target.value)}
-                  placeholder="/blog/{slug}"
-                  disabled={connectSanityMutation.isPending}
-                />
-              </div>
+              {!isWebV2 && (
+                <div className="grid gap-2">
+                  <Label htmlFor="sanity-url-pattern-connect">
+                    Blog URL pattern
+                  </Label>
+                  <Input
+                    id="sanity-url-pattern-connect"
+                    value={sanityUrlPattern}
+                    onChange={(event) => setSanityUrlPattern(event.target.value)}
+                    placeholder="/blog/{slug}"
+                    disabled={connectSanityMutation.isPending}
+                  />
+                </div>
+              )}
             </div>
             <Button
               variant="link"
@@ -2384,22 +2434,40 @@ export function WebChannelsTab({
               <strong>API &gt; Tokens</strong> and create a token with write
               access for draft/live publishing and asset upload.
             </li>
-            <li>
-              <strong>Site/preview base URL:</strong> Use the live or preview
-              frontend URL where blog posts render, such as{" "}
-              <strong>https://example.com</strong>.
-            </li>
-            <li>
-              <strong>Blog URL pattern:</strong> Enter the route your frontend
-              uses for posts, such as <strong>/blog/{"{slug}"}</strong>. The{" "}
-              <strong>{"{slug}"}</strong> token is required.
-            </li>
-            <li>
-              <strong>Pages:</strong> Add and deploy the documented{" "}
-              <strong>massicPage</strong> schema and catch-all route, then use{" "}
-              <strong>Check setup</strong> under Massic Pages. Page fields are
-              mapped automatically.
-            </li>
+            {isWebV2 ? (
+              <>
+                <li>
+                  <strong>Website URL:</strong> Use the live site where your
+                  Sanity pages render, such as{" "}
+                  <strong>https://example.com</strong>.
+                </li>
+                <li>
+                  <strong>Web V2 access:</strong> Massic enables Web V2
+                  publishing per Sanity project and dataset. Contact Massic
+                  support if the publish window says it isn&apos;t enabled.
+                </li>
+              </>
+            ) : (
+              <>
+                <li>
+                  <strong>Site/preview base URL:</strong> Use the live or
+                  preview frontend URL where blog posts render, such as{" "}
+                  <strong>https://example.com</strong>.
+                </li>
+                <li>
+                  <strong>Blog URL pattern:</strong> Enter the route your
+                  frontend uses for posts, such as{" "}
+                  <strong>/blog/{"{slug}"}</strong>. The{" "}
+                  <strong>{"{slug}"}</strong> token is required.
+                </li>
+                <li>
+                  <strong>Pages:</strong> Add and deploy the documented{" "}
+                  <strong>massicPage</strong> schema and catch-all route, then
+                  use <strong>Check setup</strong> under Massic Pages. Page
+                  fields are mapped automatically.
+                </li>
+              </>
+            )}
           </ol>
           <p className="rounded-lg border border-general-border bg-muted/30 px-3 py-2.5 text-xs text-general-muted-foreground">
             Tokens are validated by the backend and are not shown again after

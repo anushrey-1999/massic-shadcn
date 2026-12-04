@@ -121,7 +121,7 @@ export function useWebsiteArchitectureContent(businessId: string) {
     request: string;
     instructions?: string;
   } | {
-    mode: "auto";
+    mode: ArchitectureContentMode;
     instructions?: string;
   } | { answers: string[] }, target?: { pageId?: string; url?: string }) => {
     const result = await execute(endpoint(businessId, target), {
@@ -135,14 +135,22 @@ export function useWebsiteArchitectureContent(businessId: string) {
     return validateArtifact(result.artifact, result.page_id);
   };
 
-  const start = ({ pageId, instructions }: { pageId: string; instructions: string }) =>
-    post({ mode: "auto", instructions: instructions.trim() || undefined }, { pageId });
+  const start = ({ pageId, instructions, mode = "auto" }: {
+    pageId: string;
+    instructions: string;
+    mode?: ArchitectureContentMode;
+  }) => post({ mode, instructions: instructions.trim() || undefined }, { pageId });
 
-  const startByUrl = async ({ url, instructions }: { url: string; instructions: string }) => {
+  const startByUrl = async ({ url, instructions, mode = "auto" }: {
+    url: string;
+    instructions: string;
+    mode?: ArchitectureContentMode;
+  }) => {
     const artifact = await post(
-      { mode: "auto", instructions: instructions.trim() || undefined },
+      { mode, instructions: instructions.trim() || undefined },
       { url: url.trim() },
     );
+    await queryClient.cancelQueries({ queryKey: architectureContentKey(businessId, artifact.page_id), exact: true });
     queryClient.setQueryData(architectureContentKey(businessId, artifact.page_id), artifact);
     return artifact;
   };

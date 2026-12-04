@@ -7,15 +7,12 @@ import { useMutation, useQueries, useQueryClient, type UseQueryResult } from "@t
 import { isAxiosError } from "axios";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { MassicAmoebaLoader } from "@/components/ui/massic-amoeba-loader";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import { useFeatureActionGuard } from "@/hooks/use-permissions";
 import type { SmartSitemapListPage } from "@/hooks/use-smart-sitemap";
 import {
-  ARCHITECTURE_INSTRUCTIONS_LIMIT,
-  architectureRequestError,
   useWebsiteArchitectureContent,
 } from "@/hooks/use-website-architecture-content";
 import { decodePath } from "@/lib/smart-sitemap";
@@ -24,6 +21,8 @@ import type {
   ArchitectureContentArtifact,
   ArchitectureContentTag,
 } from "@/types/website-architecture-content-types";
+
+import { ArchitectureInstructionsDialog } from "./architecture-instructions-dialog";
 
 type ArtifactQuery = UseQueryResult<ArchitectureContentArtifact | null, Error>;
 
@@ -263,9 +262,11 @@ export function WebV2OptimizeActions({
         if (!open && !submitLock.current) setSelected(null);
       }}>
         {selected && (
-          <OptimizeContentDialog
+          <ArchitectureInstructionsDialog
             key={selected.id}
-            page={selected}
+            title="Optimize page"
+            target={decodePath(selected.path)}
+            action="Optimize"
             query={selectedQuery}
             starting={mutation.isPending}
             opening={selectedReady}
@@ -280,91 +281,5 @@ export function WebV2OptimizeActions({
         )}
       </Dialog>
     </OptimizeActions.Provider>
-  );
-}
-
-function OptimizeContentDialog({
-  page,
-  query,
-  starting,
-  opening,
-  startError,
-  submit,
-  restoreFocus,
-}: {
-  page: SmartSitemapListPage;
-  query: ArtifactQuery | undefined;
-  starting: boolean;
-  opening: boolean;
-  startError: Error | null;
-  submit: (instructions: string) => void;
-  restoreFocus: (event: Event) => void;
-}) {
-  const [instructions, setInstructions] = useState("");
-  const checking = Boolean(query && (query.isFetching || query.isPending));
-  const failed = query?.data?.request_status === "error";
-  const busy = checking || starting || opening;
-
-  return (
-    <DialogContent className="gap-0 p-0 sm:max-w-[520px]" onCloseAutoFocus={restoreFocus}>
-      <header className="space-y-1 border-b px-4 py-4 pr-12">
-        <DialogTitle className="text-xl font-medium">Optimize page</DialogTitle>
-        <DialogDescription className="break-words">{decodePath(page.path)}</DialogDescription>
-      </header>
-      <form aria-busy={busy} onSubmit={(event) => {
-        event.preventDefault();
-        if (!busy && !query?.isError) submit(instructions);
-      }}>
-        <div className="space-y-3 px-4 pt-4">
-          {checking || opening ? (
-            <div className="space-y-2" aria-hidden>
-              <Skeleton className="h-4 w-32 motion-reduce:animate-none" />
-              <Skeleton className="h-22 w-full motion-reduce:animate-none" />
-            </div>
-          ) : query?.isError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {architectureRequestError(query.error, "Couldn’t check this page.")}
-            </p>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <label htmlFor="optimize-instructions" className="text-sm font-medium">
-                  Instructions <span className="font-normal text-muted-foreground">(optional)</span>
-                </label>
-                <Textarea
-                  id="optimize-instructions"
-                  value={instructions}
-                  onChange={(event) => setInstructions(event.target.value)}
-                  maxLength={ARCHITECTURE_INSTRUCTIONS_LIMIT}
-                  placeholder="What should this page emphasize or avoid?"
-                  rows={4}
-                  disabled={starting}
-                />
-              </div>
-              {(startError || failed) && (
-                <p role="alert" className="text-sm text-destructive">
-                  {architectureRequestError(
-                    startError,
-                    startError ? "Couldn’t start this request." : "The last request failed.",
-                  )}
-                </p>
-              )}
-            </>
-          )}
-        </div>
-        <DialogFooter className="px-4 py-4 sm:justify-start">
-          {busy ? (
-            <Button type="button" disabled className="disabled:opacity-60">
-              <MassicAmoebaLoader size={16} label={null} />
-              {starting ? "Starting…" : opening ? "Opening…" : "Checking page…"}
-            </Button>
-          ) : query?.isError ? (
-            <Button type="button" onClick={() => void query.refetch()}>Check again</Button>
-          ) : (
-            <Button type="submit">{startError || failed ? "Try again" : "Optimize"}</Button>
-          )}
-        </DialogFooter>
-      </form>
-    </DialogContent>
   );
 }

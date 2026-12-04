@@ -2,25 +2,31 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, CircleAlert } from "lucide-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { ArrowLeft, CircleAlert, RotateCcw } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { EntitlementsGuard } from "@/components/molecules/EntitlementsGuard";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { MassicAmoebaLoader } from "@/components/ui/massic-amoeba-loader";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Typography } from "@/components/ui/typography";
 import { useBusinessProfileById } from "@/hooks/use-business-profiles";
+import { useFeatureActionGuard } from "@/hooks/use-permissions";
 import {
+  architectureContentKey,
   architectureRequestError,
   isArchitectureContentRunning,
   isArchitecturePageId,
   useWebsiteArchitectureContent,
 } from "@/hooks/use-website-architecture-content";
 import { architectureListHref, architectureRequestHref } from "@/lib/website-architecture-navigation";
-import type { ArchitectureContentStage } from "@/types/website-architecture-content-types";
+import type { ArchitectureContentMode, ArchitectureContentStage } from "@/types/website-architecture-content-types";
+import { ArchitectureInstructionsDialog } from "../WebsiteArchitectureTable/architecture-instructions-dialog";
 import { ArchitectureQuestions, ArchitectureQuestionHistory } from "./website-architecture-questions";
 import { WebsiteArchitectureRenderer } from "./website-architecture-renderer";
+import { SanityWebV2Publish } from "./sanity-web-v2-publish";
 
 const STAGE_MESSAGES: Record<ArchitectureContentStage, string> = {
   adhoc: "Finding where this page fits…",
@@ -59,15 +65,12 @@ export function WebsiteArchitecturePreview({ businessId, pageId }: { businessId:
       </div>
       <div ref={scrollRegion} className="min-h-0 flex-1 overflow-y-auto px-4 py-5 [overflow-anchor:none] sm:px-6">
         <div className="w-full max-w-4xl space-y-5">
-          <Button asChild variant="ghost" className="gap-2">
-            <Link href={backHref}><ArrowLeft aria-hidden className="h-4 w-4" />Back</Link>
-          </Button>
           <EntitlementsGuard
             entitlement="web"
             businessId={businessId}
-            loadingFallback={<PreviewLoading title={title} message={run === "optimize" ? "Optimizing page…" : run === "generate" ? "Generating page…" : "Loading preview…"} />}
+            loadingFallback={<><PreviewBack href={backHref} /><PreviewLoading title={title} message={run === "optimize" ? "Optimizing page…" : run === "generate" ? "Generating page…" : "Loading preview…"} /></>}
           >
-            <PreviewContent key={JSON.stringify([businessId, pageId])} businessId={businessId} pageId={pageId} site={siteUrl} title={title} run={run} scrollRegion={scrollRegion} />
+            <PreviewContent key={JSON.stringify([businessId, pageId])} businessId={businessId} pageId={pageId} site={siteUrl} title={title} run={run} scrollRegion={scrollRegion} backHref={backHref} />
           </EntitlementsGuard>
         </div>
       </div>
@@ -76,7 +79,7 @@ export function WebsiteArchitecturePreview({ businessId, pageId }: { businessId:
 }
 
 function PreviewContent({
-  businessId, pageId, site, title, run, scrollRegion,
+  businessId, pageId, site, title, run, scrollRegion, backHref,
 }: {
   businessId: string;
   pageId: string;
@@ -84,12 +87,16 @@ function PreviewContent({
   title?: string;
   run?: "generate" | "optimize";
   scrollRegion: RefObject<HTMLDivElement | null>;
+  backHref: string;
 }) {
   const router = useRouter();
   const search = useSearchParams();
   const client = useQueryClient();
   const followed = useRef<string | null>(null);
-  const { artifactOptions, submitAnswers } = useWebsiteArchitectureContent(businessId);
+  const { artifactOptions, start, startByUrl, submitAnswers } = useWebsiteArchitectureContent(businessId);
+  const guardGenerate = useFeatureActionGuard("web.generatePage");
+  const [regenerateOpen, setRegenerateOpen] = useState(false);
+  const regenerateLock = useRef(false);
   const query = useQuery(artifactOptions(pageId, Boolean(run)));
   const artifact = query.data;
   const status = artifact?.request_status;
@@ -106,6 +113,34 @@ function PreviewContent({
     (!v2 ? artifact?.package?.page?.h1?.trim() || artifact?.package?.page?.title_tag?.trim() : undefined) ||
     (artifact?.origin === "ad_hoc" ? "New page" : undefined);
   const optimize = artifact?.action ? artifact.action === "OPTIMIZE" : run === "optimize";
+  const currentUrl = artifact?.inputs?.page?.current_url?.trim();
+  const regenerateUrl = optimize || artifact?.origin === "published_page" ? currentUrl : undefined;
+  const regenerate = useMutation({
+    retry: false,
+    mutationFn: async ({ instructions, mode }: { instructions: string; mode: ArchitectureContentMode }) => {
+      if (regenerateUrl) return startByUrl({ url: regenerateUrl, instructions, mode });
+      const queryKey = architectureContentKey(businessId, pageId);
+      await client.cancelQueries({ queryKey, exact: true });
+      const result = await start({ pageId, instructions, mode });
+      client.setQueryData(queryKey, result);
+      return result;
+    },
+    onSuccess: (result) => {
+      setRegenerateOpen(false);
+      void client.invalidateQueries({ queryKey: ["website-architecture", businessId] });
+      void client.invalidateQueries({ queryKey: ["website-architecture-tags", businessId] });
+      if (result.page_id !== pageId) {
+        const origin = search.get("architectureOrigin");
+        const tab = search.get("architectureTab");
+        router.replace(architectureRequestHref(businessId, result.page_id, search, {
+          title: pageTitle,
+          run: optimize ? "optimize" : "generate",
+          v2Scope: origin === "v2" ? tab === "optimize" ? "optimize" : "new-pages" : undefined,
+        }));
+      }
+    },
+    onSettled: () => { regenerateLock.current = false; },
+  });
   const stage = artifact?.current?.stage;
   const paused = v2 && artifact.current?.status === "needs_answers";
   const processing = isArchitectureContentRunning(artifact);
@@ -139,6 +174,7 @@ function PreviewContent({
   if (round && Array.isArray(round.questions) && round.questions.length) {
     return (
       <>
+        <PreviewBack href={backHref} />
         <PreviewTitle title={pageTitle || "Page preview"} />
         <ArchitectureQuestions
           key={JSON.stringify([round.stage, round.asked_at, round.questions])}
@@ -156,6 +192,7 @@ function PreviewContent({
   if (query.isError || paused) {
     return (
       <section className="space-y-3 border-b pb-5">
+        <PreviewBack href={backHref} />
         <PreviewTitle title={pageTitle || "Page preview"} />
         <p role="alert" className="flex items-start gap-2 text-sm text-destructive">
           <CircleAlert aria-hidden className="size-4 shrink-0" />
@@ -180,6 +217,7 @@ function PreviewContent({
       : "Loading preview…";
     return (
       <>
+        <PreviewBack href={backHref} />
         <PreviewLoading title={pageTitle} message={message} />
         <ArchitectureQuestionHistory rounds={rounds} />
       </>
@@ -187,6 +225,9 @@ function PreviewContent({
   }
 
   const noChange = v2 && artifact.current?.status === "no_change";
+  const canPublish = v2 && artifact.current?.status === "success" && Boolean(artifact.assembly?.sections?.length) &&
+    (artifact.action === "CREATE" || artifact.action === "OPTIMIZE");
+  const canRegenerate = canPublish && (Boolean(regenerateUrl) || artifact.origin !== "published_page");
   const failure = status === "error";
   const reasons = artifact?.current?.reasons ?? [];
   let resultMessage = "This page has no generated content yet.";
@@ -201,9 +242,49 @@ function PreviewContent({
   return (
     <>
       {artifact && status === "success" && !noChange && destination == null ? (
-        <WebsiteArchitectureRenderer artifact={artifact} site={site} pageTitle={pageTitle} />
+        <WebsiteArchitectureRenderer artifact={artifact} site={site} pageTitle={pageTitle} toolbarStart={
+          <div className="flex min-w-0 items-center gap-1">
+            <PreviewBack href={backHref} />
+            <Typography variant="h4" className="shrink-0">Page</Typography>
+            {pageTitle && <Typography variant="muted" className="ml-2 truncate text-xs">{pageTitle}</Typography>}
+          </div>
+        } actions={
+          <>
+            {canRegenerate && (
+              <Dialog open={regenerateOpen} onOpenChange={(open) => {
+                if (regenerateLock.current) return;
+                if (open) regenerate.reset();
+                setRegenerateOpen(open);
+              }}>
+                <DialogTrigger asChild>
+                  <Button type="button" variant="outline" size="sm">
+                    <RotateCcw aria-hidden />
+                    Regenerate
+                  </Button>
+                </DialogTrigger>
+                {regenerateOpen && (
+                  <ArchitectureInstructionsDialog
+                    title="Regenerate page"
+                    target={pageTitle || regenerateUrl || "Page preview"}
+                    action="Regenerate"
+                    mode={artifact.mode ?? "auto"}
+                    starting={regenerate.isPending}
+                    startError={regenerate.error}
+                    submit={(instructions, mode) => {
+                      if (regenerateLock.current || !guardGenerate()) return;
+                      regenerateLock.current = true;
+                      regenerate.mutate({ instructions, mode });
+                    }}
+                  />
+                )}
+              </Dialog>
+            )}
+            {canPublish && <SanityWebV2Publish key={pageId} businessId={businessId} artifact={artifact} />}
+          </>
+        } />
       ) : (
         <section className="space-y-2 border-b pb-5">
+          <PreviewBack href={backHref} />
           <PreviewTitle title={pageTitle || "Page preview"} />
           <p role={failure || destination != null ? "alert" : "status"} className="text-sm text-foreground/75">
             {resultMessage}
@@ -212,6 +293,14 @@ function PreviewContent({
       )}
       <ArchitectureQuestionHistory rounds={rounds} />
     </>
+  );
+}
+
+function PreviewBack({ href }: { href: string }) {
+  return (
+    <Button asChild variant="ghost" size="icon" className="h-8 w-8 shrink-0">
+      <Link href={href} aria-label="Back"><ArrowLeft aria-hidden className="h-4 w-4" /></Link>
+    </Button>
   );
 }
 

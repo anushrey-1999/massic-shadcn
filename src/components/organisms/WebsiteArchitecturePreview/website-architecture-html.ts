@@ -3,6 +3,7 @@
 const TOKEN_CLASSES: Record<string, string> = {
   "text-foreground": "text-neutral-900",
   "text-muted-foreground": "text-neutral-600",
+  "text-primary": "text-neutral-900",
   "text-primary-foreground": "text-white",
   "text-background": "text-white",
   "bg-background": "bg-white",
@@ -12,6 +13,7 @@ const TOKEN_CLASSES: Record<string, string> = {
   "bg-muted-foreground": "bg-neutral-500",
   "border-border": "border-neutral-200",
   "border-foreground": "border-neutral-900",
+  "border-l-primary": "border-l-neutral-900",
   "divide-border": "divide-neutral-200",
   "outline-ring": "outline-neutral-400",
   "ring-ring": "ring-neutral-400",
@@ -27,7 +29,7 @@ const BORDER_STYLE = /^border-(solid|dashed|dotted|double|hidden|none|collapse|s
 const DIVIDE_WIDTH = /^divide-[xy](-\d+)?$/;
 const DIVIDE_STYLE = /^divide-(solid|dashed|dotted|double|hidden|none|[xy](-\d+|-reverse)?)$/;
 const DESCENDANT_VARIANT = /^\[&_([a-z][a-z0-9]*)\]$/;
-const APP_TOKEN = /^(bg|text|border|divide|outline|ring|fill|stroke)-(background|foreground|muted|muted-foreground|primary|primary-foreground|secondary|secondary-foreground|accent|accent-foreground|card|popover|border|input|ring|destructive)$/;
+const APP_TOKEN = /^(bg|text|border(-[xytrblse])?|divide|outline|ring|fill|stroke)-(background|foreground|muted|muted-foreground|primary|primary-foreground|secondary|secondary-foreground|accent|accent-foreground|card|popover|border|input|ring|destructive)$/;
 
 const REMOVED_ELEMENTS = "script, style, link, iframe, object, embed";
 const KEPT_ATTRIBUTES = new Set([

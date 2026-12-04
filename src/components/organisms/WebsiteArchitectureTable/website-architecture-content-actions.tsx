@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { MassicAmoebaLoader } from "@/components/ui/massic-amoeba-loader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useFeatureActionGuard } from "@/hooks/use-permissions";
 import {
   ARCHITECTURE_INSTRUCTIONS_LIMIT,
@@ -26,8 +27,10 @@ import type {
 } from "@/types/website-architecture-types";
 
 type ArtifactQuery = UseQueryResult<ArchitectureContentArtifact | null, Error>;
+const lastGenerationFailed = "The last page generation failed.";
 const ContentActions = createContext<{
   byPageId: Map<string, ArtifactQuery>;
+  v2Scope?: WebsiteArchitectureScope;
   href: (page: WebsiteArchitecturePage, inFlight?: boolean) => string;
   open: (page: WebsiteArchitecturePage, button: HTMLButtonElement) => void;
 } | null>(null);
@@ -72,7 +75,7 @@ export function WebsiteArchitectureActionCell({ page }: { page: WebsiteArchitect
     );
   }
 
-  return (
+  const button = (
     <Button
       type="button"
       size="sm"
@@ -86,6 +89,19 @@ export function WebsiteArchitectureActionCell({ page }: { page: WebsiteArchitect
       {status === "error" ? "Retry" : action}
     </Button>
   );
+
+  if (status !== "error" || actions.v2Scope !== "new-pages") return button;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{button}</TooltipTrigger>
+      <TooltipContent sideOffset={4}>{lastRunFailureMessage(action)}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function lastRunFailureMessage(action: ReturnType<typeof getArchitectureAction>) {
+  return action === "Generate" ? lastGenerationFailed : "The last page optimization failed.";
 }
 
 export function WebsiteArchitectureActions({
@@ -196,6 +212,7 @@ export function WebsiteArchitectureActions({
   return (
     <ContentActions.Provider value={{
       byPageId,
+      v2Scope,
       href: (page, inFlight) => architecturePreviewHref(
         businessId,
         page,
@@ -221,6 +238,7 @@ export function WebsiteArchitectureActions({
             starting={mutation.isPending}
             opening={selectedReady}
             startError={mutation.error}
+            lastFailureMessage={v2Scope === "new-pages" ? lastRunFailureMessage(getArchitectureAction(selected)) : undefined}
             submit={(instructions) => submit(selected, instructions)}
             restoreFocus={(event) => {
               if (!trigger.current?.isConnected) return;
@@ -235,13 +253,14 @@ export function WebsiteArchitectureActions({
 }
 
 function ContentDialog({
-  page, query, starting, opening, startError, submit, restoreFocus,
+  page, query, starting, opening, startError, lastFailureMessage = "The last request failed.", submit, restoreFocus,
 }: {
   page: WebsiteArchitecturePage;
   query: ArtifactQuery;
   starting: boolean;
   opening: boolean;
   startError: Error | null;
+  lastFailureMessage?: string;
   submit: (instructions: string) => void;
   restoreFocus: (event: Event) => void;
 }) {
@@ -287,7 +306,7 @@ function ContentDialog({
               </div>
               {(startError || failed) && (
                 <p role="alert" className="text-sm text-destructive">
-                  {architectureRequestError(startError, startError ? "Couldn’t start this request." : "The last request failed.")}
+                  {startError ? architectureRequestError(startError, "Couldn’t start this request.") : lastFailureMessage}
                 </p>
               )}
             </>

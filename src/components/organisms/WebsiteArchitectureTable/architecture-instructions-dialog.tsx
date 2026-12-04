@@ -20,6 +20,7 @@ export function ArchitectureInstructionsDialog({
   starting,
   opening,
   startError,
+  lastFailureMessage = "The last request failed.",
   submit,
   restoreFocus,
 }: {
@@ -31,6 +32,7 @@ export function ArchitectureInstructionsDialog({
   starting: boolean;
   opening?: boolean;
   startError: Error | null;
+  lastFailureMessage?: string;
   submit: (instructions: string, mode: ArchitectureContentMode) => void;
   restoreFocus?: (event: Event) => void;
 }) {
@@ -90,10 +92,7 @@ export function ArchitectureInstructionsDialog({
               </div>
               {(startError || failed) && (
                 <p role="alert" className="text-sm text-destructive">
-                  {architectureRequestError(
-                    startError,
-                    startError ? "Couldn’t start this request." : "The last request failed.",
-                  )}
+                  {startError ? architectureRequestError(startError, "Couldn’t start this request.") : lastFailureMessage}
                 </p>
               )}
             </>

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { MassicAmoebaLoader } from "@/components/ui/massic-amoeba-loader";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useFeatureActionGuard } from "@/hooks/use-permissions";
 import type { SmartSitemapListPage } from "@/hooks/use-smart-sitemap";
 import {
@@ -25,6 +26,7 @@ import type {
 import { ArchitectureInstructionsDialog } from "./architecture-instructions-dialog";
 
 type ArtifactQuery = UseQueryResult<ArchitectureContentArtifact | null, Error>;
+const lastOptimizationFailed = "The last page optimization failed.";
 
 const OptimizeActions = createContext<{
   byPageId: Map<string, ArtifactQuery>;
@@ -93,7 +95,7 @@ export function WebV2OptimizeActionCell({ page }: { page: SmartSitemapListPage }
     );
   }
 
-  return (
+  const button = (
     <Button
       type="button"
       size="sm"
@@ -106,6 +108,15 @@ export function WebV2OptimizeActionCell({ page }: { page: SmartSitemapListPage }
       {status === "error" ? <CircleAlert aria-hidden /> : <Sparkles aria-hidden />}
       {status === "error" ? "Retry" : "Optimize"}
     </Button>
+  );
+
+  if (status !== "error") return button;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{button}</TooltipTrigger>
+      <TooltipContent sideOffset={4}>{lastOptimizationFailed}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -271,6 +282,7 @@ export function WebV2OptimizeActions({
             starting={mutation.isPending}
             opening={selectedReady}
             startError={mutation.error}
+            lastFailureMessage={lastOptimizationFailed}
             submit={(instructions) => submit(selected, instructions)}
             restoreFocus={(event) => {
               if (!trigger.current?.isConnected) return;

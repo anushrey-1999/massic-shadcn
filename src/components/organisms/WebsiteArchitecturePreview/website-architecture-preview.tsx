@@ -27,6 +27,10 @@ import { ArchitectureInstructionsDialog } from "../WebsiteArchitectureTable/arch
 import { ArchitectureQuestions, ArchitectureQuestionHistory } from "./website-architecture-questions";
 import { WebsiteArchitectureRenderer } from "./website-architecture-renderer";
 import { SanityWebV2Publish } from "./sanity-web-v2-publish";
+import { ChangesBar } from "./copydesk/changes-bar";
+import { CopydeskProvider, useCopydesk } from "./copydesk/copydesk-context";
+import { CopydeskWorkspace } from "./copydesk/copydesk-workspace";
+import { HelpMeWriteButton } from "./copydesk/help-me-write-button";
 
 const STAGE_MESSAGES: Record<ArchitectureContentStage, string> = {
   adhoc: "Finding where this page fits…",
@@ -34,6 +38,10 @@ const STAGE_MESSAGES: Record<ArchitectureContentStage, string> = {
   writing: "Writing the page…",
   composition: "Assembling the preview…",
 };
+
+// The server's wording for the same conflicts (HTTP 409), shown before a send would hit them.
+const COPYDESK_RUNNING = "A request is running for this page. It can be edited when the request ends.";
+const COPYDESK_NO_VERSION = "This page has no saved version to edit.";
 
 const FAILURE_MESSAGES = new Map([
   ["page_busy", "The matching page already has a request in progress. Check its status in Web."],
@@ -53,28 +61,34 @@ export function WebsiteArchitecturePreview({ businessId, pageId }: { businessId:
   const site = profileData?.Website?.trim().replace(/^sc-domain:/i, "");
   const siteUrl = site && (/^https?:\/\//i.test(site) ? site : `https://${site}`);
 
+  const pageKey = JSON.stringify([businessId, pageId]);
+
   return (
-    <div className="flex h-dvh min-w-0 flex-col overflow-hidden">
-      <div className="[&_nav]:min-w-0 [&_nav]:flex-wrap [&_nav>span]:min-w-0 [&_nav>span]:[overflow-wrap:anywhere]">
-        <PageHeader showAskMassic={false} breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: profileData?.Name || profileData?.DisplayName || "Business" },
-          { label: backLabel, href: backHref },
-          { label: "Preview" },
-        ]} />
-      </div>
-      <div ref={scrollRegion} className="min-h-0 flex-1 overflow-y-auto px-4 py-5 [overflow-anchor:none] sm:px-6">
-        <div className="w-full max-w-4xl space-y-5">
-          <EntitlementsGuard
-            entitlement="web"
-            businessId={businessId}
-            loadingFallback={<><PreviewBack href={backHref} /><PreviewLoading title={title} message={run === "optimize" ? "Optimizing page…" : run === "generate" ? "Generating page…" : "Loading preview…"} /></>}
-          >
-            <PreviewContent key={JSON.stringify([businessId, pageId])} businessId={businessId} pageId={pageId} site={siteUrl} title={title} run={run} scrollRegion={scrollRegion} backHref={backHref} />
-          </EntitlementsGuard>
+    <CopydeskProvider key={pageKey} businessId={businessId} pageId={pageId}>
+      <div className="flex h-dvh min-w-0 flex-col overflow-hidden">
+        <div className="[&_nav]:min-w-0 [&_nav]:flex-wrap [&_nav>span]:min-w-0 [&_nav>span]:[overflow-wrap:anywhere]">
+          <PageHeader showAskMassic={false} breadcrumbs={[
+            { label: "Home", href: "/" },
+            { label: profileData?.Name || profileData?.DisplayName || "Business" },
+            { label: backLabel, href: backHref },
+            { label: "Preview" },
+          ]} />
         </div>
+        <CopydeskWorkspace>
+          <div ref={scrollRegion} className="h-full min-h-0 overflow-y-auto px-4 py-5 [overflow-anchor:none] sm:px-6">
+            <div className="w-full max-w-4xl space-y-5">
+              <EntitlementsGuard
+                entitlement="web"
+                businessId={businessId}
+                loadingFallback={<><PreviewBack href={backHref} /><PreviewLoading title={title} message={run === "optimize" ? "Optimizing page…" : run === "generate" ? "Generating page…" : "Loading preview…"} /></>}
+              >
+                <PreviewContent key={pageKey} businessId={businessId} pageId={pageId} site={siteUrl} title={title} run={run} scrollRegion={scrollRegion} backHref={backHref} />
+              </EntitlementsGuard>
+            </div>
+          </div>
+        </CopydeskWorkspace>
       </div>
-    </div>
+    </CopydeskProvider>
   );
 }
 
@@ -170,6 +184,17 @@ function PreviewContent({
     router.replace(handoffHref);
   }, [handoffHref, router]);
 
+  const { reportPage, fieldTags, previewRef } = useCopydesk();
+  const editable = v2 && artifact.current?.status === "success" && Boolean(artifact.assembly?.sections?.length);
+  const pageVersion = artifact?.page_version;
+  const editBlockedReason = processing || paused
+    ? COPYDESK_RUNNING
+    : pageVersion === undefined ? COPYDESK_NO_VERSION : null;
+  const tracksEdits = editable || processing || paused;
+  useEffect(() => {
+    reportPage(tracksEdits ? { pageVersion, blockedReason: editBlockedReason } : null);
+  }, [editBlockedReason, pageVersion, reportPage, tracksEdits]);
+
   const round = paused ? artifact.questions : null;
   if (round && Array.isArray(round.questions) && round.questions.length) {
     return (
@@ -242,7 +267,8 @@ function PreviewContent({
   return (
     <>
       {artifact && status === "success" && !noChange && destination == null ? (
-        <WebsiteArchitectureRenderer artifact={artifact} site={site} pageTitle={pageTitle} toolbarStart={
+        <WebsiteArchitectureRenderer artifact={artifact} site={site} pageTitle={pageTitle}
+          previewRef={editable ? previewRef : undefined} fieldTags={fieldTags} banner={<ChangesBar />} toolbarStart={
           <div className="flex min-w-0 items-center gap-1">
             <PreviewBack href={backHref} />
             <Typography variant="h4" className="shrink-0">Page</Typography>
@@ -250,6 +276,7 @@ function PreviewContent({
           </div>
         } actions={
           <>
+            {editable && <HelpMeWriteButton />}
             {canRegenerate && (
               <Dialog open={regenerateOpen} onOpenChange={(open) => {
                 if (regenerateLock.current) return;

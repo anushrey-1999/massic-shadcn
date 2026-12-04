@@ -3,6 +3,7 @@ import type {
   AgentMessage,
   ChatEntry,
   ChatRequest,
+  PageView,
   PlanItem,
   PlanSurface,
   ResourceRef,
@@ -51,13 +52,16 @@ export function buildChatRequest(args: {
   resource?: ResourceRef | null;
   selectedIds?: string[];
   omitView?: boolean;
+  /** A page view (resource and optional text selection) sent as is. */
+  pageView?: PageView;
 }): ChatRequest {
   const message = args.message.trim();
   if (!message) throw new Error("Write a message to send.");
   if (args.selectedIds?.length && !args.resource && !args.omitView)
     throw new Error("Open a plan before selecting items.");
   const metadata: NonNullable<ChatRequest["metadata"]> = {};
-  if (args.resource && !args.omitView)
+  if (args.pageView && !args.omitView) metadata.view = args.pageView;
+  else if (args.resource && !args.omitView)
     metadata.view = {
       resource: args.resource,
       selected_item_ids: [...new Set(args.selectedIds ?? [])],

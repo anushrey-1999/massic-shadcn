@@ -5,24 +5,30 @@ import { cn } from "@/lib/utils";
 import {
   AssetView,
   ArchitectureExportMode,
+  ArchitectureFieldTagContext,
+  ArchitectureSectionInstance,
   CtaView,
+  Field,
+  FieldList,
   LinkView,
   Markdown,
   PreviewLink,
   assetOf,
   boolOf,
-  ctaOf,
+  ctaIn,
+  fieldOf,
   linkOf,
   numberOf,
   records,
   textOf,
   type AssetFrame,
+  type FieldSource,
 } from "./architecture-section-fields";
 import type { ArchitectureAssemblySection, ArchitectureSectionFields } from "@/types/website-architecture-content-types";
 
 type Section = ArchitectureAssemblySection;
 type Fields = ArchitectureSectionFields;
-type Cta = ReturnType<typeof ctaOf>;
+type Cta = ReturnType<typeof ctaIn>;
 type LayoutProps = { section: Section; mode: string };
 
 const MainHeading = createContext<string | null>(null);
@@ -57,8 +63,14 @@ const SPLIT_COLUMN = "@container min-w-0";
 const CHIP = "inline-flex cursor-pointer items-center justify-center rounded-lg border px-5 py-3 text-base leading-tight font-semibold";
 const FIELD = "min-w-0 rounded-lg border border-border bg-background px-3 py-2.5";
 
+function headingOf(section: Section) {
+  return section.registry_id === "pricing.featured"
+    ? fieldOf(section.fields, "heading", "name")
+    : fieldOf(section.fields, "heading");
+}
+
 function sectionHeading(section: Section) {
-  return textOf(section.fields, "heading") || (section.registry_id === "pricing.featured" ? textOf(section.fields, "name") : "");
+  return headingOf(section).text;
 }
 
 /** A section with no heading of its own reads as the end of the one above it. */
@@ -74,20 +86,21 @@ function columns(section: Section, fallback = 3) {
   return "@xl:grid-cols-2 @3xl:grid-cols-3";
 }
 
-function Title({ text, level = 2 }: { text: string; level?: 2 | 3 }) {
+function Title({ source, level = 2 }: { source: FieldSource; level?: 2 | 3 }) {
   const main = useContext(MainHeading);
+  const text = source.text;
   if (!text.trim()) return null;
-  if (level === 3) return <h3 className={cn(TYPE.h3, HEADING)}>{text}</h3>;
+  if (level === 3) return <h3 className={cn(TYPE.h3, HEADING)}><Field source={source} /></h3>;
   const Tag = main === text.trim() ? "h1" : "h2";
-  return <Tag className={cn(Tag === "h1" ? TYPE.h1 : TYPE.h2, HEADING)}>{text}</Tag>;
+  return <Tag className={cn(Tag === "h1" ? TYPE.h1 : TYPE.h2, HEADING)}><Field source={source} /></Tag>;
 }
 
 function ItemTitle({ children }: { children: ReactNode }) {
   return <h3 className={cn(TYPE.item, HEADING)}>{children}</h3>;
 }
 
-function Prose({ text }: { text: string }) {
-  return <Markdown text={text} className={PROSE} />;
+function Prose({ source }: { source: FieldSource }) {
+  return <Markdown text={source.text} fieldPath={source.path} className={PROSE} />;
 }
 
 function Actions({ ctas, pinned = false }: { ctas: Cta[]; pinned?: boolean }) {
@@ -102,16 +115,20 @@ function Actions({ ctas, pinned = false }: { ctas: Cta[]; pinned?: boolean }) {
 
 function TextLink({ cta }: { cta: Cta }) {
   if (!cta?.text.trim()) return null;
-  return <PreviewLink url={cta.url} className="text-primary underline underline-offset-4">{cta.text}</PreviewLink>;
+  return (
+    <PreviewLink url={cta.url} className="text-primary underline underline-offset-4">
+      {cta.source ? <Field source={cta.source} /> : cta.text}
+    </PreviewLink>
+  );
 }
 
-function Checklist({ items, minus = false }: { items: string[]; minus?: boolean }) {
+function Checklist({ items, minus = false }: { items: FieldSource[]; minus?: boolean }) {
   return (
     <ul className="grid min-w-0 gap-4">
       {items.map((item, index) => (
         <li key={index} className={cn(MEASURE, "relative pl-6")}>
           <span aria-hidden className="absolute left-0 text-primary">{minus ? "−" : "✓"}</span>
-          {item}
+          <Field source={item} />
         </li>
       ))}
     </ul>
@@ -129,16 +146,16 @@ function Chip({ active, className, ...props }: ComponentProps<"button"> & { acti
 }
 
 /** Heading block, then the section's content. `intro` shows the description under the heading. */
-function Panel({ section, intro = false, lede, children }: { section: Section; intro?: boolean; lede?: string; children?: ReactNode }) {
-  const heading = sectionHeading(section);
-  const description = intro ? textOf(section.fields, "description") : "";
+function Panel({ section, intro = false, lede, children }: { section: Section; intro?: boolean; lede?: FieldSource; children?: ReactNode }) {
+  const heading = headingOf(section);
+  const description = intro ? fieldOf(section.fields, "description") : null;
   return (
     <div className="flex min-w-0 flex-col gap-7 @2xl:gap-10">
-      {(heading || description || lede) && (
+      {(heading.text || description?.text || lede?.text) && (
         <div className="grid min-w-0 gap-3">
-          <Title text={heading} />
-          {lede && <p className={cn(MEASURE, "text-lg @2xl:text-xl")}>{lede}</p>}
-          {description && <p className={cn(MEASURE, MUTED)}>{description}</p>}
+          <Title source={heading} />
+          {lede?.text && <p className={cn(MEASURE, "text-lg @2xl:text-xl")}><Field source={lede} /></p>}
+          {description?.text && <p className={cn(MEASURE, MUTED)}><Field source={description} /></p>}
         </div>
       )}
       {children}
@@ -147,20 +164,23 @@ function Panel({ section, intro = false, lede, children }: { section: Section; i
 }
 
 function ItemCard({ item, frame, row = false, emphasis = false }: { item: Fields; frame: AssetFrame; row?: boolean; emphasis?: boolean }) {
-  const title = textOf(item, "title") || textOf(item, "name") || textOf(item, "label");
+  const title = fieldOf(item, "title", "name", "label");
   const picture = item.image_ref ?? item.photo_ref;
-  const description = textOf(item, "description") || textOf(item, "biography");
+  const description = fieldOf(item, "description", "biography");
+  const role = fieldOf(item, "role");
+  const address = fieldOf(item, "address");
+  const detail = fieldOf(item, "detail");
   return (
     <article className={cn(CARD, row && picture && "@xl:grid @xl:grid-cols-2 @xl:items-center", emphasis && "bg-muted")}>
       {picture ? <AssetView asset={assetOf(picture)} frame={frame} /> : null}
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         {textOf(item, "icon") && <span aria-hidden className="text-xl text-primary">{textOf(item, "icon")}</span>}
-        {title && <ItemTitle><LinkView link={linkOf(item.link_ref ?? item.map_ref)}>{title}</LinkView></ItemTitle>}
-        {textOf(item, "role") && <p className={MUTED}>{textOf(item, "role")}</p>}
-        {textOf(item, "address") && <p className="whitespace-pre-line">{textOf(item, "address")}</p>}
-        {textOf(item, "detail") && <p>{textOf(item, "detail")}</p>}
-        <Prose text={description} />
-        <Actions ctas={[ctaOf(item.cta_ref)]} pinned />
+        {title.text && <ItemTitle><LinkView link={linkOf(item.link_ref ?? item.map_ref)}><Field source={title} /></LinkView></ItemTitle>}
+        {role.text && <p className={MUTED}><Field source={role} /></p>}
+        {address.text && <p className="whitespace-pre-line"><Field source={address} /></p>}
+        {detail.text && <p><Field source={detail} /></p>}
+        <Prose source={description} />
+        <Actions ctas={[ctaIn(item, "cta_ref")]} pinned />
       </div>
     </article>
   );
@@ -169,11 +189,11 @@ function ItemCard({ item, frame, row = false, emphasis = false }: { item: Fields
 function Hero({ section, mode }: LayoutProps) {
   const fields = section.fields;
   const media = fields.media_ref ?? fields.image_ref;
-  const meta = [textOf(fields, "author"), textOf(fields, "date")].filter(Boolean).join(" · ");
+  const meta = [fieldOf(fields, "author"), fieldOf(fields, "date")];
   const copy = (
-    <Panel section={section} lede={textOf(fields, "summary") || textOf(fields, "description")}>
-      {meta && <p className={MUTED}>{meta}</p>}
-      <Actions ctas={[ctaOf(fields.primary_cta ?? fields.cta_ref), ctaOf(fields.secondary_cta)]} />
+    <Panel section={section} lede={fieldOf(fields, "summary", "description")}>
+      {meta.some((item) => item.text) && <p className={MUTED}><FieldList sources={meta} /></p>}
+      <Actions ctas={[ctaIn(fields, "primary_cta", "cta_ref"), ctaIn(fields, "secondary_cta")]} />
     </Panel>
   );
   if (mode === "overlay") {
@@ -214,18 +234,18 @@ function ProseLayout({ section, mode }: LayoutProps) {
         <div className={cn(GRID, "@xl:grid-cols-2")}>
           {(["left", "right"] as const).map((side) => (
             <div key={side} className={STACK}>
-              <Title level={3} text={textOf(fields, `${side}_heading`)} />
-              <Prose text={textOf(fields, side)} />
+              <Title level={3} source={fieldOf(fields, `${side}_heading`)} />
+              <Prose source={fieldOf(fields, side)} />
             </div>
           ))}
         </div>
       </Panel>
     );
   }
-  const body = textOf(fields, "statement") || textOf(fields, "body");
+  const body = fieldOf(fields, "statement", "body");
   return (
     <Panel section={section}>
-      {mode === "highlight" ? <blockquote className={NOTE}><Prose text={body} /></blockquote> : <Prose text={body} />}
+      {mode === "highlight" ? <blockquote className={NOTE}><Prose source={body} /></blockquote> : <Prose source={body} />}
     </Panel>
   );
 }
@@ -236,13 +256,13 @@ function SplitLayout({ section, mode }: LayoutProps) {
   return (
     <div className={SPLIT}>
       <div className={cn(SPLIT_COLUMN, section.config?.[position] === "right" && "@2xl:order-last")}>
-        {mode === "list" ? <Checklist items={records(fields, "items").map((item) => textOf(item, "text"))} />
+        {mode === "list" ? <Checklist items={records(fields, "items").map((item) => fieldOf(item, "text"))} />
           : mode === "video" ? <AssetView video asset={assetOf(fields.video_ref)} />
             : <AssetView asset={assetOf(fields.image_ref)} frame="split" />}
       </div>
       <div className={SPLIT_COLUMN}>
         <Panel section={section} intro>
-          <Actions ctas={[ctaOf(fields.cta_ref)]} />
+          <Actions ctas={[ctaIn(fields, "cta_ref")]} />
         </Panel>
       </div>
     </div>
@@ -276,7 +296,7 @@ function CardsLayout({ section, mode }: LayoutProps) {
             return (
               <div key={index} className={cn("min-w-0", mode === "scroll" && SCROLL_ITEM, span && "@xl:col-span-2")}>
                 {mode === "links" ? (
-                  <article className={CARD}><LinkView link={linkOf(item.link_ref)}>{textOf(item, "title")}</LinkView></article>
+                  <article className={CARD}><LinkView link={linkOf(item.link_ref)}><Field source={fieldOf(item, "title")} /></LinkView></article>
                 ) : (
                   <ItemCard item={item} row={mode === "rows"} emphasis={boolOf(item, "emphasis")}
                     frame={people ? "portrait" : span ? "wide" : "media"} />
@@ -286,7 +306,7 @@ function CardsLayout({ section, mode }: LayoutProps) {
           })}
         </div>
       </div>
-      <Actions ctas={[ctaOf(fields.cta_ref)]} />
+      <Actions ctas={[ctaIn(fields, "cta_ref")]} />
     </Panel>
   );
 }
@@ -297,8 +317,8 @@ function ListLayout({ section, mode }: LayoutProps) {
   if (mode === "check") {
     return (
       <Panel section={section} intro>
-        <Checklist items={items.map((item) => textOf(item, "text"))} />
-        <Actions ctas={[ctaOf(fields.cta_ref)]} />
+        <Checklist items={items.map((item) => fieldOf(item, "text"))} />
+        <Actions ctas={[ctaIn(fields, "cta_ref")]} />
       </Panel>
     );
   }
@@ -315,20 +335,21 @@ function ListLayout({ section, mode }: LayoutProps) {
         mode === "illustrated" && "@xl:grid-cols-2 @3xl:grid-cols-3",
       )}>
         {items.map((item, index) => {
-          const title = textOf(item, "title") || textOf(item, "name");
-          const detail = textOf(item, "text") || textOf(item, "detail");
+          const title = fieldOf(item, "title", "name");
+          const detail = fieldOf(item, "text", "detail");
+          const when = fieldOf(item, "when");
           return (
             <li key={index} className={cn("min-w-0", numbered ? "list-item space-y-2 pl-1" : "grid gap-2", mode === "detail" && "border-t border-border py-5")}>
               {item.image_ref ? <AssetView asset={assetOf(item.image_ref)} /> : null}
-              {textOf(item, "when") && <span className={cn("block", MUTED)}>{textOf(item, "when")}</span>}
-              {title && <ItemTitle>{title}</ItemTitle>}
-              {detail && <p>{detail}</p>}
-              <Prose text={textOf(item, "description")} />
+              {when.text && <span className={cn("block", MUTED)}><Field source={when} /></span>}
+              {title.text && <ItemTitle><Field source={title} /></ItemTitle>}
+              {detail.text && <p><Field source={detail} /></p>}
+              <Prose source={fieldOf(item, "description")} />
             </li>
           );
         })}
       </Tag>
-      <Actions ctas={[ctaOf(fields.cta_ref)]} />
+      <Actions ctas={[ctaIn(fields, "cta_ref")]} />
     </Panel>
   );
 }
@@ -338,13 +359,13 @@ function TableLayout({ section, mode }: LayoutProps) {
   const columnRecords = records(fields, "columns");
   const columnsOf = columnRecords.length ? columnRecords : records(fields, "packages");
   const rows = records(fields, "rows").map((row) => ({
-    label: textOf(row, "label"),
+    label: fieldOf(row, "label"),
     value: numberOf(row, "value"),
     cells: records(row, "cells"),
   }));
   // Massic often repeats the row label as the first cell, under its own column heading.
   const labelInCells = mode !== "specifications" && rows.length > 0 &&
-    rows.every((row) => row.cells.length === columnsOf.length && row.cells[0] && textOf(row.cells[0], "text") === row.label);
+    rows.every((row) => row.cells.length === columnsOf.length && row.cells[0] && textOf(row.cells[0], "text") === row.label.text);
   const cell = "border-b border-border px-3.5 py-2.5 text-left align-top";
   const head = cn(cell, "font-semibold text-foreground");
   return (
@@ -357,22 +378,25 @@ function TableLayout({ section, mode }: LayoutProps) {
             ) : (
               <tr>
                 {!labelInCells && <td className={cell} />}
-                {columnsOf.map((column, index) => (
-                  <th key={index} scope="col" className={head}>
-                    {textOf(column, "label") || textOf(column, "name")}
-                    {textOf(column, "price") && <span className="block font-normal">{textOf(column, "price")}</span>}
-                  </th>
-                ))}
+                {columnsOf.map((column, index) => {
+                  const price = fieldOf(column, "price");
+                  return (
+                    <th key={index} scope="col" className={head}>
+                      <Field source={fieldOf(column, "label", "name")} />
+                      {price.text && <span className="block font-normal"><Field source={price} /></span>}
+                    </th>
+                  );
+                })}
               </tr>
             )}
           </thead>
           <tbody>
             {rows.map((row, index) => (
               <tr key={index}>
-                <th scope="row" className={head}>{row.label}</th>
+                <th scope="row" className={head}><Field source={row.label} /></th>
                 {mode === "specifications" ? <td className={cell}>{row.value}</td>
                   : (labelInCells ? row.cells.slice(1) : row.cells).map((entry, cellIndex) => (
-                    <td key={cellIndex} className={cell}>{textOf(entry, "text")}</td>
+                    <td key={cellIndex} className={cell}><Field source={fieldOf(entry, "text")} /></td>
                   ))}
               </tr>
             ))}
@@ -392,6 +416,7 @@ const PAIRS: Record<string, readonly (readonly [string, string])[]> = {
 
 function PairedLayout({ section, mode }: LayoutProps) {
   const fields = section.fields;
+  const caption = fieldOf(fields, "caption");
   return (
     <Panel section={section}>
       <div className={cn(GRID, "@xl:grid-cols-2")}>
@@ -399,28 +424,30 @@ function PairedLayout({ section, mode }: LayoutProps) {
           <div key={field} className={CARD}>
             <ItemTitle>{label}</ItemTitle>
             {mode === "included" || mode === "pros" ? (
-              <Checklist minus={field === "excluded" || field === "cons"} items={records(fields, field).map((item) => textOf(item, "text"))} />
+              <Checklist minus={field === "excluded" || field === "cons"} items={records(fields, field).map((item) => fieldOf(item, "text"))} />
             ) : mode === "media" ? (
               <AssetView asset={assetOf(fields[field])} frame="media" />
             ) : (
-              <Prose text={textOf(fields, field)} />
+              <Prose source={fieldOf(fields, field)} />
             )}
           </div>
         ))}
       </div>
-      {textOf(fields, "caption") && <p className={MUTED}>{textOf(fields, "caption")}</p>}
+      {caption.text && <p className={MUTED}><Field source={caption} /></p>}
     </Panel>
   );
 }
 
 function MetricsLayout({ section, mode }: LayoutProps) {
   const fields = section.fields;
+  const caption = fieldOf(fields, "caption");
   if (mode === "result") {
+    const detail = fieldOf(fields, "detail");
     return (
       <Panel section={section}>
         <div className={cn(NOTE, STACK)}>
-          <p className={cn(TYPE.stat, HEADING)}>{textOf(fields, "result")}</p>
-          {textOf(fields, "detail") && <p>{textOf(fields, "detail")}</p>}
+          <p className={cn(TYPE.stat, HEADING)}><Field source={fieldOf(fields, "result")} /></p>
+          {detail.text && <p><Field source={detail} /></p>}
         </div>
       </Panel>
     );
@@ -432,7 +459,7 @@ function MetricsLayout({ section, mode }: LayoutProps) {
         <dl className={cn(GRID, values.length > 3 ? "@xl:grid-cols-2 @4xl:grid-cols-4" : "@xl:grid-cols-2 @3xl:grid-cols-3")}>
           {values.map((item, index) => (
             <div key={index} className={cn(CARD, "flex-col-reverse justify-end text-center")}>
-              <dt>{textOf(item, "label")}</dt>
+              <dt><Field source={fieldOf(item, "label")} /></dt>
               <dd className={cn(TYPE.stat, HEADING)}>{numberOf(item, "value")}</dd>
             </div>
           ))}
@@ -450,7 +477,7 @@ function MetricsLayout({ section, mode }: LayoutProps) {
             return (
               <li key={index} className="grid gap-2">
                 <div className="flex justify-between gap-4">
-                  <span className="min-w-0">{textOf(point, "label")}</span>
+                  <span className="min-w-0"><Field source={fieldOf(point, "label")} /></span>
                   <span>{numberOf(point, "value")}</span>
                 </div>
                 <span aria-hidden className="block h-2 w-full overflow-hidden rounded-full bg-muted">
@@ -460,7 +487,7 @@ function MetricsLayout({ section, mode }: LayoutProps) {
             );
           })}
         </ul>
-        {textOf(fields, "caption") && <figcaption className={MUTED}>{textOf(fields, "caption")}</figcaption>}
+        {caption.text && <figcaption className={MUTED}><Field source={caption} /></figcaption>}
       </figure>
     </Panel>
   );
@@ -469,16 +496,17 @@ function MetricsLayout({ section, mode }: LayoutProps) {
 function TestimonialsLayout({ section, mode }: LayoutProps) {
   const fields = section.fields;
   if (mode === "case") {
+    const attribution = fieldOf(fields, "attribution");
     return (
       <Panel section={section}>
         <div className={CARD}>
           {([["Problem", "problem"], ["Solution", "solution"], ["Result", "result"]] as const).map(([label, field]) => (
             <div key={field} className={STACK}>
               <ItemTitle>{label}</ItemTitle>
-              <Prose text={textOf(fields, field)} />
+              <Prose source={fieldOf(fields, field)} />
             </div>
           ))}
-          {textOf(fields, "attribution") && <p className={MUTED}>{textOf(fields, "attribution")}</p>}
+          {attribution.text && <p className={MUTED}><Field source={attribution} /></p>}
         </div>
       </Panel>
     );
@@ -488,11 +516,11 @@ function TestimonialsLayout({ section, mode }: LayoutProps) {
     <Panel section={section}>
       <div className={mode === "featured" ? STACK : mode === "scroll" ? SCROLL : cn(GRID, "@xl:grid-cols-2")}>
         {quotes.map((item, index) => {
-          const by = [textOf(item, "attribution"), textOf(item, "role")].filter(Boolean).join(" · ");
+          const by = [fieldOf(item, "attribution"), fieldOf(item, "role")];
           return (
             <figure key={index} className={cn(CARD, mode === "featured" && "text-lg @2xl:text-xl", mode === "scroll" && SCROLL_ITEM)}>
-              <blockquote>“{textOf(item, "quote")}”</blockquote>
-              {by && <figcaption className={MUTED}>{by}</figcaption>}
+              <blockquote>“<Field source={fieldOf(item, "quote")} />”</blockquote>
+              {by.some((part) => part.text) && <figcaption className={MUTED}><FieldList sources={by} /></figcaption>}
             </figure>
           );
         })}
@@ -510,18 +538,19 @@ function PricingLayout({ section, mode }: LayoutProps) {
         {items.map((item, index) => {
           const inclusions = records(item, "inclusions");
           const points = inclusions.length ? inclusions : records(item, "points");
-          const description = textOf(item, "description") || textOf(item, "detail");
+          const description = fieldOf(item, "description", "detail");
+          const price = fieldOf(item, "price");
           return (
             <article key={index} className={cn(
               CARD,
               (boolOf(item, "featured") || mode === "featured") && "bg-muted",
               mode === "list" && "@xl:flex-row @xl:flex-wrap @xl:items-baseline @xl:justify-between",
             )}>
-              {mode !== "featured" && <ItemTitle>{textOf(item, "name")}</ItemTitle>}
-              {textOf(item, "price") && <p className={cn(TYPE.stat, HEADING)}>{textOf(item, "price")}</p>}
-              {description && <p className={cn(mode === "list" && "@xl:basis-full")}>{description}</p>}
-              {points.length > 0 && <Checklist items={points.map((point) => textOf(point, "text"))} />}
-              <Actions ctas={[ctaOf(item.cta_ref)]} pinned />
+              {mode !== "featured" && <ItemTitle><Field source={fieldOf(item, "name")} /></ItemTitle>}
+              {price.text && <p className={cn(TYPE.stat, HEADING)}><Field source={price} /></p>}
+              {description.text && <p className={cn(mode === "list" && "@xl:basis-full")}><Field source={description} /></p>}
+              {points.length > 0 && <Checklist items={points.map((point) => fieldOf(point, "text"))} />}
+              <Actions ctas={[ctaIn(item, "cta_ref")]} pinned />
             </article>
           );
         })}
@@ -549,15 +578,15 @@ function TabsBody({ section }: { section: Section }) {
           {items.map((item, index) => (
             <Chip key={index} role="tab" active={index === active} aria-selected={index === active}
               tabIndex={index === active ? 0 : -1} onClick={() => setActive(index)}>
-              {textOf(item, "label")}
+              <Field source={fieldOf(item, "label")} />
             </Chip>
           ))}
         </div>
       )}
       {items.map((item, index) => (exporting || index === active) && (
         <div key={index} role={exporting ? undefined : "tabpanel"} className={CARD}>
-          {exporting && <ItemTitle>{textOf(item, "label")}</ItemTitle>}
-          <Prose text={textOf(item, "body")} />
+          {exporting && <ItemTitle><Field source={fieldOf(item, "label")} /></ItemTitle>}
+          <Prose source={fieldOf(item, "body")} />
         </div>
       ))}
     </div>
@@ -568,15 +597,15 @@ function DisclosureLayout({ section, mode }: LayoutProps) {
   const fields = section.fields;
   if (mode === "tabs") return <Panel section={section}><TabsBody section={section} /></Panel>;
   const items = mode === "expand"
-    ? [{ question: textOf(fields, "summary"), answer: textOf(fields, "detail") }]
-    : records(fields, "items").map((item) => ({ question: textOf(item, "question"), answer: textOf(item, "answer") }));
+    ? [{ question: fieldOf(fields, "summary"), answer: fieldOf(fields, "detail") }]
+    : records(fields, "items").map((item) => ({ question: fieldOf(item, "question"), answer: fieldOf(item, "answer") }));
   return (
     <Panel section={section}>
       <div className="min-w-0">
         {items.map((item, index) => (
           <details key={index} className="border-t border-border py-4 last:border-b">
-            <summary className="cursor-pointer font-semibold text-foreground">{item.question}</summary>
-            <div className="mt-2"><Prose text={item.answer} /></div>
+            <summary className="cursor-pointer font-semibold text-foreground"><Field source={item.question} /></summary>
+            <div className="mt-2"><Prose source={item.answer} /></div>
           </details>
         ))}
       </div>
@@ -592,11 +621,12 @@ function GalleryLayout({ section, mode }: LayoutProps) {
       <div className={mode === "scroll" ? SCROLL : mode === "video" ? STACK : cn(GRID, columns(section))}>
         {items.map((item, index) => {
           const span = mode === "bento" && index === 0;
+          const caption = fieldOf(item, "caption");
           return (
             <figure key={index} className={cn(STACK, mode === "scroll" && SCROLL_ITEM, span && "@xl:col-span-2")}>
               {item.video_ref && !item.image_ref ? <AssetView video asset={assetOf(item.video_ref)} />
                 : <AssetView asset={assetOf(item.image_ref)} frame={mode === "video" ? undefined : span ? "wide" : "media"} />}
-              {textOf(item, "caption") && <figcaption className={MUTED}>{textOf(item, "caption")}</figcaption>}
+              {caption.text && <figcaption className={MUTED}><Field source={caption} /></figcaption>}
             </figure>
           );
         })}
@@ -619,25 +649,26 @@ function ContactLayout({ section, mode }: LayoutProps) {
             {details.map(([label, field]) => (
               <div key={field} className="grid content-start gap-1">
                 <dt className={cn(TYPE.item, HEADING)}>{label}</dt>
-                <dd className="whitespace-pre-line">{textOf(fields, field)}</dd>
+                <dd className="whitespace-pre-line"><Field source={fieldOf(fields, field)} /></dd>
               </div>
             ))}
           </dl>
         )}
-        <Prose text={textOf(fields, "directions")} />
+        <Prose source={fieldOf(fields, "directions")} />
         {destination?.url && <TextLink cta={{ text: "Open map", url: destination.url }} />}
       </div>
     );
   } else if (mode === "cta") {
-    body = <Actions ctas={[ctaOf(fields.cta_ref)]} />;
+    body = <Actions ctas={[ctaIn(fields, "cta_ref")]} />;
   } else if (mode === "booking") {
     body = destination?.url ? <Actions ctas={[{ text: "Open booking", url: destination.url }]} /> : <p className={MUTED}>Booking link needed</p>;
   } else if (mode === "form") {
+    const submit = fieldOf(fields, "submit_label");
     body = (
       <div className="grid min-w-0 gap-3">
         <input className={FIELD} aria-label="Name" placeholder="Name" disabled />
         <input className={FIELD} aria-label="Email" placeholder="Email" disabled />
-        <div><CtaView cta={{ text: textOf(fields, "submit_label") || "Send", url: "" }} /></div>
+        <div><CtaView cta={submit.text ? { text: submit.text, url: "", source: submit } : { text: "Send", url: "" }} /></div>
       </div>
     );
   } else if (mode === "categories") {
@@ -645,10 +676,10 @@ function ContactLayout({ section, mode }: LayoutProps) {
       <div className={cn(GRID, "@xl:grid-cols-2")}>
         {records(fields, "categories").map((category, index) => (
           <div key={index} className={CARD}>
-            <ItemTitle>{textOf(category, "name")}</ItemTitle>
+            <ItemTitle><Field source={fieldOf(category, "name")} /></ItemTitle>
             <ul className="grid gap-6">
               {records(category, "links").map((item, linkIndex) => (
-                <li key={linkIndex}><LinkView link={linkOf(item.link_ref)}>{textOf(item, "title")}</LinkView></li>
+                <li key={linkIndex}><LinkView link={linkOf(item.link_ref)}><Field source={fieldOf(item, "title")} /></LinkView></li>
               ))}
             </ul>
           </div>
@@ -658,13 +689,16 @@ function ContactLayout({ section, mode }: LayoutProps) {
   } else if (mode === "options") {
     body = (
       <div className={cn(GRID, "@xl:grid-cols-2")}>
-        {records(fields, "items").map((item, index) => (
-          <div key={index} className={CARD}>
-            <ItemTitle>{textOf(item, "label")}</ItemTitle>
-            {textOf(item, "detail") && <p>{textOf(item, "detail")}</p>}
-            <TextLink cta={ctaOf(item.cta_ref)} />
-          </div>
-        ))}
+        {records(fields, "items").map((item, index) => {
+          const detail = fieldOf(item, "detail");
+          return (
+            <div key={index} className={CARD}>
+              <ItemTitle><Field source={fieldOf(item, "label")} /></ItemTitle>
+              {detail.text && <p><Field source={detail} /></p>}
+              <TextLink cta={ctaIn(item, "cta_ref")} />
+            </div>
+          );
+        })}
       </div>
     );
   }
@@ -766,6 +800,8 @@ const SECTIONS: Record<string, readonly [keyof typeof LAYOUTS, string]> = {
 // Sections the site sets at reading width instead of the full container.
 const READING = new Set(["prose:rich", "testimonials:featured", "gallery:video", "disclosure:accordion", "disclosure:expand"]);
 
+const SECTION_CHANGE_LABEL = { add: "New", move: "Moved" } as const;
+
 export function hasSectionRenderer(section: Section) {
   return Object.hasOwn(SECTIONS, section.registry_id);
 }
@@ -787,27 +823,39 @@ export function SectionBlock({
   closesNext?: boolean;
 }) {
   const exporting = useContext(ArchitectureExportMode);
+  const tags = useContext(ArchitectureFieldTagContext);
   const gutter = !exporting && "px-4 @2xl:px-8";
   if (!hasSectionRenderer(section)) {
     return <p className={cn("py-6 text-sm text-muted-foreground", gutter)}>This section is unavailable in the preview.</p>;
   }
   const [layout, mode] = SECTIONS[section.registry_id];
   const Layout = LAYOUTS[layout];
+  const change = tags.enabled && !exporting ? tags.sections.get(section.instance_id) : undefined;
   return (
     <section
       data-registry-id={section.registry_id}
+      data-instance-id={tags.enabled ? section.instance_id : undefined}
+      data-section-change={change}
       className={cn(
         "min-w-0 py-10 leading-relaxed @2xl:py-16",
         gutter,
         subtle && !exporting && "bg-muted/40",
         joined && "pt-0",
         closesNext && "pb-7 @2xl:pb-10",
+        change && "relative shadow-[inset_3px_0_0_0_var(--color-amber-400,#fbbf24)]",
       )}
     >
+      {change && (
+        <span className="absolute top-3 left-4 rounded-sm bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900 @2xl:left-8">
+          {SECTION_CHANGE_LABEL[change]}
+        </span>
+      )}
       <div className={cn("min-w-0", READING.has(`${layout}:${mode}`) && "max-w-3xl")}>
-        <MainHeading.Provider value={title}>
-          <Layout section={section} mode={mode} />
-        </MainHeading.Provider>
+        <ArchitectureSectionInstance.Provider value={section.instance_id}>
+          <MainHeading.Provider value={title}>
+            <Layout section={section} mode={mode} />
+          </MainHeading.Provider>
+        </ArchitectureSectionInstance.Provider>
       </div>
     </section>
   );

@@ -10,7 +10,15 @@ import type {
   ArchitectureContentArtifact,
   ArchitecturePackageSection,
 } from "@/types/website-architecture-content-types";
-import { ArchitectureExportMode, ArchitecturePreviewSite, Markdown, textOf } from "./architecture-section-fields";
+import {
+  ArchitectureExportMode,
+  ArchitectureFieldTagContext,
+  ArchitecturePreviewSite,
+  Markdown,
+  NO_FIELD_TAGS,
+  textOf,
+  type ArchitectureFieldTags,
+} from "./architecture-section-fields";
 import { hasSectionRenderer, SectionBlock, sectionHasHeading } from "./architecture-sections";
 import { cn } from "@/lib/utils";
 import { websiteArchitectureHtml } from "./website-architecture-html";
@@ -40,10 +48,18 @@ export function WebsiteArchitectureRenderer({
   site,
   pageTitle,
   exportRef,
+  previewRef,
+  fieldTags = NO_FIELD_TAGS,
+  banner,
   actions,
   toolbarStart,
 }: RendererProps & {
   exportRef?: Ref<HTMLElement>;
+  previewRef?: Ref<HTMLElement>;
+  /** Field tags and change marks for the live preview; never applied to the export copy. */
+  fieldTags?: ArchitectureFieldTags;
+  /** Shown between the toolbar and the page, e.g. the last edit's changes. */
+  banner?: ReactNode;
   actions?: ReactNode;
   toolbarStart?: ReactNode;
 }) {
@@ -82,6 +98,7 @@ export function WebsiteArchitectureRenderer({
 
   return (
     <ArchitecturePreviewSite.Provider value={site}>
+    <ArchitectureFieldTagContext.Provider value={exportRef ? NO_FIELD_TAGS : fieldTags}>
       {!exportRef && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           {toolbarStart}
@@ -91,8 +108,9 @@ export function WebsiteArchitectureRenderer({
           </div>
         </div>
       )}
+      {!exportRef && banner}
       <article
-        ref={exportRef}
+        ref={exportRef ?? previewRef}
         aria-label="Generated website page"
         className={exportRef
           ? "@container mx-auto w-full max-w-4xl min-w-0 break-words text-neutral-900"
@@ -121,6 +139,7 @@ export function WebsiteArchitectureRenderer({
           <WrittenSection key={section.id || index} section={section} className={gutter} />
         ))}
       </article>
+    </ArchitectureFieldTagContext.Provider>
     </ArchitecturePreviewSite.Provider>
   );
 }

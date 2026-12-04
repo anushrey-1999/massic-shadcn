@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useState, type ReactNode } from "react";
 import type { Element, ElementContent, Root } from "hast";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
 import type {
@@ -13,13 +13,120 @@ import type {
 export const ArchitecturePreviewSite = createContext<string | undefined>(undefined);
 export const ArchitectureExportMode = createContext(false);
 
+export interface ArchitectureFieldTags {
+  enabled: boolean;
+  /** Changed field paths per section `instance_id`, from a saved version's `update` ops. */
+  marked: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Sections a saved version added or moved. */
+  sections: ReadonlyMap<string, "add" | "move">;
+}
+
+export const NO_FIELD_TAGS: ArchitectureFieldTags = { enabled: false, marked: new Map(), sections: new Map() };
+/** On only in the live preview: tagged fields carry `data-field-path` so copydesk can map a text selection to its field. */
+export const ArchitectureFieldTagContext = createContext<ArchitectureFieldTags>(NO_FIELD_TAGS);
+export const ArchitectureSectionInstance = createContext<string | null>(null);
+
+export const FIELD_CHANGE_CLASS = "rounded-sm bg-amber-100 [box-decoration-break:clone] transition-colors";
+
 function record(value: ArchitectureSectionField | undefined): ArchitectureSectionFields | null {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value : null;
+}
+
+// Paths match the server's version ops (`fields.items.0.title`), so a nested record remembers where it came from.
+const fieldPaths = new WeakMap<object, string>();
+
+function remember(value: ArchitectureSectionFields, path: string) {
+  fieldPaths.set(value, path);
+  return value;
+}
+
+function pathOf(fields: ArchitectureSectionFields) {
+  return fieldPaths.get(fields) ?? "fields";
 }
 
 export function textOf(fields: ArchitectureSectionFields, key: string) {
   const value = fields[key];
   return typeof value === "string" ? value : "";
+}
+
+export interface FieldSource {
+  path: string;
+  text: string;
+}
+
+/** The first of `names` with text, with the path of the field that supplied it. */
+export function fieldOf(fields: ArchitectureSectionFields, ...names: string[]): FieldSource {
+  const base = pathOf(fields);
+  for (const name of names) {
+    const text = textOf(fields, name);
+    if (text) return { path: `${base}.${name}`, text };
+  }
+  return { path: `${base}.${names[0]}`, text: "" };
+}
+
+function useFieldTag(path: string | undefined) {
+  const tags = useContext(ArchitectureFieldTagContext);
+  const instance = useContext(ArchitectureSectionInstance);
+  if (!tags.enabled || !path) return null;
+  return { path, marked: instance !== null && tags.marked.get(instance)?.has(path) === true };
+}
+
+/** A string field, with its inline Markdown. Outside the live preview it carries no field tags. */
+export function Field({ source }: { source: FieldSource | null | undefined }) {
+  const tag = useFieldTag(source?.path);
+  if (!source?.text) return null;
+  if (!tag) return <InlineText text={source.text} />;
+  return (
+    <span
+      data-field-path={tag.path}
+      data-field-change={tag.marked ? "" : undefined}
+      className={tag.marked ? FIELD_CHANGE_CLASS : undefined}
+    >
+      <InlineText text={source.text} />
+    </span>
+  );
+}
+
+/** True under a rendered link, where an inline Markdown link would nest one anchor inside another. */
+const InsideLink = createContext(false);
+
+const INLINE_MARKDOWN_ELEMENTS = ["a", "br", "code", "em", "strong"];
+const INLINE_MARKDOWN_ELEMENTS_IN_LINK = ["br", "code", "em", "strong"];
+const INLINE_MARKDOWN_SYNTAX = /[*_`[\\<&]|\n/;
+const INLINE_MARKDOWN_COMPONENTS: Components = {
+  a: ({ href, children }) => <PreviewLink url={href} className="underline underline-offset-2">{children}</PreviewLink>,
+};
+
+/**
+ * Short fields store inline Markdown only: bold, italic, code, links, and breaks. Other syntax keeps just its text,
+ * matching how the lab and the published page read these fields.
+ */
+function InlineText({ text }: { text: string }) {
+  const site = useContext(ArchitecturePreviewSite);
+  const insideLink = useContext(InsideLink);
+  if (!INLINE_MARKDOWN_SYNTAX.test(text)) return text;
+  return (
+    <ReactMarkdown
+      allowedElements={insideLink ? INLINE_MARKDOWN_ELEMENTS_IN_LINK : INLINE_MARKDOWN_ELEMENTS}
+      unwrapDisallowed
+      skipHtml
+      urlTransform={(url) => resolveUrl(url, site) ?? ""}
+      components={INLINE_MARKDOWN_COMPONENTS}
+    >
+      {text}
+    </ReactMarkdown>
+  );
+}
+
+/** Fields joined with a separator, skipping empty ones. */
+export function FieldList({ sources, separator = " · " }: { sources: FieldSource[]; separator?: string }) {
+  const shown = sources.filter((source) => source.text);
+  return shown.map((source, index) => (
+    <Fragment key={source.path}>
+      {index > 0 && separator}
+      <Field source={source} />
+    </Fragment>
+  ));
 }
 
 export function boolOf(fields: ArchitectureSectionFields, key: string) {
@@ -33,12 +140,18 @@ export function numberOf(fields: ArchitectureSectionFields, key: string) {
 
 export function records(fields: ArchitectureSectionFields, key: string) {
   const value = fields[key];
-  return Array.isArray(value) ? value.map(record).filter((item) => item !== null) : [];
+  if (!Array.isArray(value)) return [];
+  const base = pathOf(fields);
+  return value.flatMap((item, index) => {
+    const entry = record(item);
+    return entry ? [remember(entry, `${base}.${key}.${index}`)] : [];
+  });
 }
 
 interface Cta {
   text: string;
   url: string;
+  source?: FieldSource;
 }
 
 interface LinkRef {
@@ -55,6 +168,15 @@ export interface Asset {
 export function ctaOf(value: ArchitectureSectionField | undefined): Cta | null {
   const item = record(value);
   return item && typeof item.text === "string" ? { text: item.text, url: textOf(item, "url") } : null;
+}
+
+/** The CTA in the first of `names` that holds one, with the path of its text. */
+export function ctaIn(fields: ArchitectureSectionFields, ...names: string[]): Cta | null {
+  for (const name of names) {
+    const cta = ctaOf(fields[name]);
+    if (cta) return { ...cta, source: { path: `${pathOf(fields)}.${name}.text`, text: cta.text } };
+  }
+  return null;
 }
 
 export function linkOf(value: ArchitectureSectionField | undefined): LinkRef | null {
@@ -182,7 +304,7 @@ export function PreviewLink({
   const external = /^https?:/.test(href);
   return (
     <a href={href} className={className} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>
-      {children}
+      <InsideLink.Provider value>{children}</InsideLink.Provider>
     </a>
   );
 }
@@ -196,9 +318,9 @@ export function CtaView({ cta, secondary = false }: { cta: Cta | null; secondary
       className={cn(className, secondary
         ? "border-current bg-transparent text-primary hover:bg-muted"
         : "border-transparent bg-primary text-primary-foreground hover:bg-primary/90")}
-      fallback={<span className={cn(className, "border-transparent bg-muted text-muted-foreground")}>{cta.text}</span>}
+      fallback={<span className={cn(className, "border-transparent bg-muted text-muted-foreground")}>{cta.source ? <Field source={cta.source} /> : cta.text}</span>}
     >
-      {cta.text}
+      {cta.source ? <Field source={cta.source} /> : cta.text}
     </PreviewLink>
   );
 }
@@ -255,44 +377,55 @@ function layoutMarkdownImages() {
   };
 }
 
-export function Markdown({ text, className }: { text: string; className?: string }) {
+// Kept outside the component: a fresh map each render gives react-markdown new element types, which remounts the
+// DOM and drops anything bound to its text nodes (copydesk's selection highlight).
+const MARKDOWN_REMARK_PLUGINS = [remarkGfm];
+const MARKDOWN_REHYPE_PLUGINS = [layoutMarkdownImages];
+const MARKDOWN_COMPONENTS: Components = {
+  a: ({ href, children }) => (
+    <PreviewLink url={href} className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      {children}
+    </PreviewLink>
+  ),
+  p: ({ node, children }) => {
+    const media = node?.properties["data-markdown-media"];
+    return (
+      <p
+        data-markdown-media={media === "group" || media === "standalone" ? media : undefined}
+        className={cn(
+          media === "group" && "flex flex-wrap items-center gap-2 [&_img]:block [&_img]:h-12 [&_img]:w-24 [&_img]:object-scale-down sm:gap-3 sm:[&_img]:h-14 sm:[&_img]:w-28",
+          media === "standalone" && "[&_img]:block [&_img]:max-h-96",
+        )}
+      >
+        {children}
+      </p>
+    );
+  },
+  img: ({ src, alt }) => (
+    <AssetView inline asset={{ url: typeof src === "string" ? src : "", alt: alt ?? "", placeholder: false, need: "" }} />
+  ),
+  table: ({ children }) => <div className="overflow-x-auto"><table>{children}</table></div>,
+};
+
+export function Markdown({ text, className, fieldPath }: { text: string; className?: string; fieldPath?: string }) {
   const site = useContext(ArchitecturePreviewSite);
+  const tag = useFieldTag(fieldPath);
   if (!text.trim()) return null;
   return (
-    <div className={cn(
+    <div
+      data-field-path={tag?.path}
+      data-field-change={tag?.marked ? "" : undefined}
+      className={cn(
+      tag?.marked && FIELD_CHANGE_CLASS,
       "min-w-0 space-y-4 text-base leading-7 [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:border-l-2 [&_blockquote]:pl-4 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_h4]:font-medium [&_h1]:font-medium [&_h2]:font-medium [&_h3]:font-medium [&_ol]:list-decimal [&_ol]:pl-6 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-3 [&_table]:w-full [&_td]:border [&_td]:p-2 [&_th]:border [&_th]:bg-muted [&_th]:p-2 [&_ul]:list-disc [&_ul]:pl-6",
       className,
     )}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[layoutMarkdownImages]}
+        remarkPlugins={MARKDOWN_REMARK_PLUGINS}
+        rehypePlugins={MARKDOWN_REHYPE_PLUGINS}
         skipHtml
         urlTransform={(url, key) => resolveUrl(url, site, key === "src") ?? ""}
-        components={{
-          a: ({ href, children }) => (
-            <PreviewLink url={href} className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-              {children}
-            </PreviewLink>
-          ),
-          p: ({ node, children }) => {
-            const media = node?.properties["data-markdown-media"];
-            return (
-              <p
-                data-markdown-media={media === "group" || media === "standalone" ? media : undefined}
-                className={cn(
-                  media === "group" && "flex flex-wrap items-center gap-2 [&_img]:block [&_img]:h-12 [&_img]:w-24 [&_img]:object-scale-down sm:gap-3 sm:[&_img]:h-14 sm:[&_img]:w-28",
-                  media === "standalone" && "[&_img]:block [&_img]:max-h-96",
-                )}
-              >
-                {children}
-              </p>
-            );
-          },
-          img: ({ src, alt }) => (
-            <AssetView inline asset={{ url: typeof src === "string" ? src : "", alt: alt ?? "", placeholder: false, need: "" }} />
-          ),
-          table: ({ children }) => <div className="overflow-x-auto"><table>{children}</table></div>,
-        }}
+        components={MARKDOWN_COMPONENTS}
       >
         {text}
       </ReactMarkdown>

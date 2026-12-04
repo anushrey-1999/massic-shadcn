@@ -65,6 +65,8 @@ export interface ArchitectureContentArtifact {
   questions?: ArchitectureQuestionRound | null;
   answered?: ArchitectureAnsweredRound[] | null;
   resolved_page_id?: string | null;
+  /** Latest saved version of the current request; omitted until version 1 exists. */
+  page_version?: number;
   assembly?: {
     schema_version?: number;
     registry_version?: string;

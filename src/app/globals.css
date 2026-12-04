@@ -582,3 +582,17 @@ body::-webkit-scrollbar,
     font-style: italic !important;
   }
 }
+
+/* Copydesk: the change a "next change" step lands on. */
+@keyframes copydeskChangeFocus {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  30% { box-shadow: 0 0 0 4px var(--color-amber-300, #fcd34d); }
+}
+
+[data-copydesk-focus] {
+  animation: copydeskChangeFocus 1.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-copydesk-focus] { animation: none; }
+}

@@ -1,5 +1,6 @@
 "use client";
 import {
+  Fragment,
   memo,
   useEffect,
   useMemo,
@@ -47,6 +48,7 @@ import type {
   AgentMessage,
   CitationDocument,
   ResourceRef,
+  WidgetPart,
 } from "./types";
 import { AgentAttachmentChips } from "./agent-attachments";
 
@@ -240,12 +242,14 @@ export const AgentMessageView = memo(function AgentMessageView({
   activeResource,
   onOpenPlan,
   onOpenCitations,
+  renderWidget,
 }: {
   message: AgentMessage;
   streaming: boolean;
   activeResource: ResourceRef | null;
   onOpenPlan: (resource: ResourceRef) => void;
   onOpenCitations: (trigger: HTMLButtonElement) => void;
+  renderWidget?: (part: WidgetPart) => ReactNode;
 }) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
@@ -296,12 +300,17 @@ export const AgentMessageView = memo(function AgentMessageView({
         <div className="max-w-[82%] rounded-lg bg-secondary px-4 py-2.5 text-left text-sm leading-[1.5] tracking-[0.18px] text-general-foreground">
           <p className="whitespace-pre-wrap break-words">{content}</p>
           <AgentAttachmentChips files={message.attachments ?? []} />
-          {message.view?.resource && (
+          {message.view && "selected_item_ids" in message.view && (
             <p className="mt-2 text-[10px] text-general-muted-foreground">
               Plan #{message.view.resource.id} ·{" "}
               {message.view.selected_item_ids?.length ?? 0} selected
             </p>
           )}
+          {message.view && "selection" in message.view && message.view.selection?.ranges.length ? (
+            <p className="mt-2 line-clamp-2 border-l-2 border-general-border-three pl-2 text-xs text-general-muted-foreground">
+              {message.view.selection.ranges.map((range) => range.exact).join(" … ")}
+            </p>
+          ) : null}
         </div>
       </div>
     );
@@ -436,7 +445,12 @@ export const AgentMessageView = memo(function AgentMessageView({
         </p>
       )}
       {message.widgetParts?.map((part) => {
-        if (part.widget !== "resource_table") return null;
+        if (part.widget !== "resource_table")
+          return renderWidget ? (
+            <Fragment key={`${part.widget}:${part.resource.type}:${part.resource.id}`}>
+              {renderWidget(part)}
+            </Fragment>
+          ) : null;
         const isOpen =
           activeResource?.type === part.resource.type &&
           String(activeResource.id) === String(part.resource.id);

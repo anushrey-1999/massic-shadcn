@@ -1,23 +1,36 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { parseAsStringEnum, useQueryStates } from "nuqs";
 import { EntitlementsGuard } from "@/components/molecules/EntitlementsGuard";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { WebsiteArchitectureNewPage } from "@/components/organisms/WebsiteArchitectureTable/website-architecture-new-page";
 import { WebsiteArchitectureTableClient } from "@/components/organisms/WebsiteArchitectureTable/website-architecture-table-client";
 import { WebV2OptimizeTableClient } from "@/components/organisms/WebsiteArchitectureTable/web-v2-optimize-table-client";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Settings } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Typography } from "@/components/ui/typography";
+import { cn } from "@/lib/utils";
 import { useBusinessProfileById } from "@/hooks/use-business-profiles";
+import { useJobByBusinessId } from "@/hooks/use-jobs";
 import { businessWebHref } from "@/lib/business-navigation";
 import { formatVolume } from "@/lib/format";
+import { getWorkflowStatus, isOrchestrationActive } from "@/lib/workflow-status";
 
-type WebV2Tab = "new-pages" | "optimize";
+const WebChannelsTab = dynamic(
+  () => import("@/components/organisms/WebChannels/web-channels-tab").then(module => module.WebChannelsTab),
+  { loading: () => <p role="status" className="text-sm text-muted-foreground">Loading web channels…</p> },
+);
+
+type WebV2Tab = "new-pages" | "optimize" | "settings";
 
 const WEB_V2_TABS: WebV2Tab[] = [
   "new-pages",
   "optimize",
+  "settings",
 ];
 
 export function WebV2PageClient({ businessId }: { businessId: string }) {
@@ -26,6 +39,14 @@ export function WebV2PageClient({ businessId }: { businessId: string }) {
     tab: parseAsStringEnum<WebV2Tab>(WEB_V2_TABS).withDefault("new-pages"),
   });
   const { profileData, profileDataLoading } = useBusinessProfileById(businessId);
+  const { data: job } = useJobByBusinessId(tab === "new-pages" ? businessId : null);
+  const architectureStatus = getWorkflowStatus(job, "website_architecture");
+  const webStrategyStatus = getWorkflowStatus(job, "webpages");
+  const waitingForArchitecture = architectureStatus == null && (
+    isOrchestrationActive(job) || webStrategyStatus === "pending" || webStrategyStatus === "processing"
+  );
+  const strategyInProgress = architectureStatus === "pending" || architectureStatus === "processing" ||
+    job?.orchestration_status === "build_running" || waitingForArchitecture;
   const businessName = profileData?.Name || profileData?.DisplayName || "Business";
   const breadcrumbs = React.useMemo(
     () => [
@@ -70,7 +91,7 @@ export function WebV2PageClient({ businessId }: { businessId: string }) {
                 <TabsTrigger value="optimize">Optimize</TabsTrigger>
               </TabsList>
               <div className="ml-auto flex items-center gap-3">
-                {totalCount !== null && (
+                {tab !== "settings" && totalCount !== null && (!strategyInProgress || totalCount > 0) && (
                   <Typography
                     variant="p"
                     className="text-right text-sm tabular-nums text-general-muted-foreground"
@@ -78,11 +99,38 @@ export function WebV2PageClient({ businessId }: { businessId: string }) {
                     {formatVolume(totalCount)} Pages
                   </Typography>
                 )}
-                <WebsiteArchitectureNewPage key={businessId} businessId={businessId} scope={tab} />
+                {tab !== "settings" && (
+                  <WebsiteArchitectureNewPage key={businessId} businessId={businessId} scope={tab} />
+                )}
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className={cn(
+                        "size-9 shrink-0 text-general-muted-foreground hover:text-general-foreground",
+                        tab === "settings" && "bg-general-border text-general-foreground",
+                      )}
+                      onClick={() => {
+                        setTotalCount(null);
+                        void setQuery({ tab: "settings" });
+                      }}
+                      aria-label="Web channels"
+                      aria-pressed={tab === "settings"}
+                    >
+                      <Settings className="size-5" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Web channels</TooltipContent>
+                </Tooltip>
               </div>
             </div>
             <div className="mt-4 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-              {tab === "optimize" ? (
+              {tab === "settings" ? (
+                <TabsContent value="settings" className="min-h-0 flex-1 overflow-hidden">
+                  <WebChannelsTab businessId={businessId} defaultSiteUrl={profileData?.Website} variant="webV2" />
+                </TabsContent>
+              ) : tab === "optimize" ? (
                 <WebV2OptimizeTableClient
                   businessId={businessId}
                   website={profileData?.Website}
@@ -90,8 +138,10 @@ export function WebV2PageClient({ businessId }: { businessId: string }) {
                 />
               ) : (
                 <WebsiteArchitectureTableClient
+                  key={strategyInProgress ? "strategy-in-progress" : "architecture"}
                   businessId={businessId}
                   scope="new-pages"
+                  strategyInProgress={strategyInProgress}
                   showQuickTypeFilter={false}
                   showDownload={false}
                   showCount={false}

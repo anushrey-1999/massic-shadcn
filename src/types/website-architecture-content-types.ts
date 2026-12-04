@@ -48,6 +48,10 @@ export interface ArchitectureContentArtifact {
   action?: "CREATE" | "OPTIMIZE" | "CONSOLIDATE" | null;
   mode?: ArchitectureContentMode;
   origin?: "website_architecture" | "ad_hoc" | "published_page";
+  inputs?: {
+    business?: { site_url?: string };
+    page?: { current_url?: string | null; final_url?: string; page_type?: string };
+  };
   request?: {
     request?: string | null;
     instructions?: string | null;
@@ -61,10 +65,13 @@ export interface ArchitectureContentArtifact {
   questions?: ArchitectureQuestionRound | null;
   answered?: ArchitectureAnsweredRound[] | null;
   resolved_page_id?: string | null;
+  /** Latest saved version of the current request; omitted until version 1 exists. */
+  page_version?: number;
   assembly?: {
     schema_version?: number;
     registry_version?: string;
     page?: { h1?: string | null };
+    meta?: { title_tag?: string | null };
     sections: ArchitectureAssemblySection[];
   } | null;
   package?: {

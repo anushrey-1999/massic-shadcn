@@ -6,6 +6,7 @@ import { parseAsInteger, parseAsString, parseAsStringEnum, useQueryStates } from
 import { AlertCircle } from "lucide-react";
 import { isAxiosError } from "axios";
 import { getFiltersStateParser, getSortingStateParser } from "@/components/filter-table/parsers";
+import { WorkflowProgressState } from "@/components/molecules/WorkflowStatusBanner";
 import { Button } from "@/components/ui/button";
 import { MassicAmoebaLoader } from "@/components/ui/massic-amoeba-loader";
 import { useWebsiteArchitecture } from "@/hooks/use-website-architecture";
@@ -100,6 +101,7 @@ interface WebsiteArchitectureTableClientProps {
   showCount?: boolean;
   onTotalCountChange?: (totalCount: number | null) => void;
   returnToV2?: boolean;
+  strategyInProgress?: boolean;
 }
 
 export function WebsiteArchitectureTableClient({
@@ -110,6 +112,7 @@ export function WebsiteArchitectureTableClient({
   showCount = true,
   onTotalCountChange,
   returnToV2 = false,
+  strategyInProgress = false,
 }: WebsiteArchitectureTableClientProps) {
   const [state, setState] = useQueryStates(stateParsers, {
     urlKeys: ARCHITECTURE_QUERY_KEYS,
@@ -206,10 +209,27 @@ export function WebsiteArchitectureTableClient({
   const totalCount = notFound ? 0 : query.data?.totalCount;
   const pages = notFound ? [] : query.data?.data ?? [];
   const loadingRows = query.isLoading || query.isPlaceholderData || needsPageReset;
+  const strategyNotice = strategyInProgress && (
+    <div role="status" className="flex shrink-0 items-center gap-2 text-sm font-medium">
+      <MassicAmoebaLoader size={20} label={null} />
+      Building your website architecture
+    </div>
+  );
 
   React.useEffect(() => {
     onTotalCountChange?.(loadingRows ? null : totalCount ?? null);
   }, [loadingRows, onTotalCountChange, totalCount]);
+
+  if (strategyInProgress && pages.length === 0) {
+    return (
+      <div role="status" className="flex flex-1 flex-col justify-center overflow-auto">
+        <WorkflowProgressState
+          title="Building your website architecture"
+          description="Your new page recommendations will appear here when the strategy is ready."
+        />
+      </div>
+    );
+  }
 
   if ((query.isError && !notFound) || pending) {
     return (
@@ -227,6 +247,7 @@ export function WebsiteArchitectureTableClient({
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+      {strategyNotice}
       {showCount && (
         <p role="status" className="min-h-5 px-4 text-sm text-muted-foreground">
           {loadingRows ? "Loading pages…" : totalCount != null ? `${formatVolume(totalCount)} pages` : ""}

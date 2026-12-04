@@ -17,6 +17,26 @@ interface WorkflowStatusBannerProps {
   workflowKey?: string | string[]
 }
 
+export function WorkflowProgressState({
+  title = "Building your growth strategy",
+  description = "This is a comprehensive analysis and may take up to an hour to complete. You can close this page and check back later - your results will be waiting for you.",
+  className,
+  emptyStateHeight,
+}: Pick<WorkflowStatusBannerProps, "className" | "emptyStateHeight"> & {
+  title?: string
+  description?: string
+}) {
+  return (
+    <EmptyState
+      title={title}
+      description={description}
+      className={emptyStateHeight}
+      cardClassName={cn("", className)}
+      isProcessing
+    />
+  )
+}
+
 function combineWorkflowStatuses(statuses: WorkflowStatusValue[]): WorkflowStatusValue {
   if (statuses.some((s) => s === "error")) return "error"
   if (statuses.every((s) => s === "success")) return "success"
@@ -101,27 +121,10 @@ export function WorkflowStatusBanner({
     )
   }
 
-  if (overallStatus === "processing" && effectiveStatus !== "success" && effectiveStatus !== "error") {
+  if (effectiveStatus === "processing" ||
+    (overallStatus === "processing" && effectiveStatus !== "success" && effectiveStatus !== "error")) {
     return (
-      <EmptyState
-        title="Building your growth strategy"
-        description="This is a comprehensive analysis and may take up to an hour to complete. You can close this page and check back later - your results will be waiting for you."
-        className={emptyStateHeight}
-        cardClassName={cn("", className)}
-        isProcessing={true}
-      />
-    )
-  }
-
-  if (effectiveStatus === "processing") {
-    return (
-      <EmptyState
-        title="Building your growth strategy"
-        description="This is a comprehensive analysis and may take up to an hour to complete. You can close this page and check back later - your results will be waiting for you."
-        className={emptyStateHeight}
-        cardClassName={cn("", className)}
-        isProcessing={true}
-      />
+      <WorkflowProgressState className={className} emptyStateHeight={emptyStateHeight} />
     )
   }
 

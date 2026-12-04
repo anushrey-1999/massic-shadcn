@@ -105,6 +105,35 @@ export function useConnectSanity(businessId: string | null) {
   });
 }
 
+export function useUpdateSanityConnection(businessId: string | null) {
+  const queryClient = useQueryClient();
+
+  return useMutation<any, Error, {
+    connectionId: string;
+    previewBaseUrl: string | null;
+    studioUrl: string | null;
+    token?: string;
+  }>({
+    mutationFn: async (payload) => {
+      const res = await api.post<any>("/cms/sanity/connection/update", "node", payload, { timeout: 30_000 });
+      if (!res?.success) throw new Error(res?.message || "Failed to update the Sanity connection");
+      return res;
+    },
+    onSuccess: () => {
+      toast.success("Sanity connection updated");
+      void queryClient.invalidateQueries({ queryKey: ["sanity-connection", businessId] });
+      // Reset rather than invalidate: the old result describes the old values, and the next read checks the new ones.
+      void queryClient.resetQueries({ queryKey: ["sanity-web-v2-readiness", businessId] });
+      void queryClient.invalidateQueries({ queryKey: ["sanity-web-v2-publication", businessId] });
+    },
+    onError: (error) => {
+      toast.error("Couldn’t update the Sanity connection", {
+        description: getErrorMessage(error, "Check the website URL, Studio URL and token."),
+      });
+    },
+  });
+}
+
 export function useValidateSanity() {
   return useMutation<any, Error, {
     businessId: string;

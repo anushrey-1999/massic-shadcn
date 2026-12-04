@@ -1,6 +1,7 @@
 "use client";
 
-import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { PageVersion } from "@/components/massic-agent/types";
 import { isAxiosError } from "axios";
 import { useCallback, useMemo } from "react";
 import { useApi } from "@/hooks/use-api";
@@ -121,7 +122,7 @@ export function useWebsiteArchitectureContent(businessId: string) {
     request: string;
     instructions?: string;
   } | {
-    mode: "auto";
+    mode: ArchitectureContentMode;
     instructions?: string;
   } | { answers: string[] }, target?: { pageId?: string; url?: string }) => {
     const result = await execute(endpoint(businessId, target), {
@@ -135,14 +136,22 @@ export function useWebsiteArchitectureContent(businessId: string) {
     return validateArtifact(result.artifact, result.page_id);
   };
 
-  const start = ({ pageId, instructions }: { pageId: string; instructions: string }) =>
-    post({ mode: "auto", instructions: instructions.trim() || undefined }, { pageId });
+  const start = ({ pageId, instructions, mode = "auto" }: {
+    pageId: string;
+    instructions: string;
+    mode?: ArchitectureContentMode;
+  }) => post({ mode, instructions: instructions.trim() || undefined }, { pageId });
 
-  const startByUrl = async ({ url, instructions }: { url: string; instructions: string }) => {
+  const startByUrl = async ({ url, instructions, mode = "auto" }: {
+    url: string;
+    instructions: string;
+    mode?: ArchitectureContentMode;
+  }) => {
     const artifact = await post(
-      { mode: "auto", instructions: instructions.trim() || undefined },
+      { mode, instructions: instructions.trim() || undefined },
       { url: url.trim() },
     );
+    await queryClient.cancelQueries({ queryKey: architectureContentKey(businessId, artifact.page_id), exact: true });
     queryClient.setQueryData(architectureContentKey(businessId, artifact.page_id), artifact);
     return artifact;
   };
@@ -180,6 +189,35 @@ export function useWebsiteArchitectureContent(businessId: string) {
   );
 
   return { artifactOptions, start, startByUrl, startAdHoc, submitAnswers, fetchTags };
+}
+
+/** Edit and restore routes return plain-language `detail` strings (409 conflicts, 404s) meant for the owner. */
+export function architectureEditError(error: unknown, fallback: string) {
+  if (!isAxiosError(error)) return error instanceof Error && error.message ? error.message : fallback;
+  const detail: unknown = error.response?.data?.detail;
+  return typeof detail === "string" && detail.trim() ? detail : fallback;
+}
+
+export interface ArchitectureRestoreResult {
+  version: PageVersion;
+  created: boolean;
+}
+
+/** Copies `version` forward as the page's next version. */
+export function useRestoreArchitectureVersion(businessId: string, pageId: string) {
+  const { execute } = useApi<unknown>({ platform: "python" });
+  const queryClient = useQueryClient();
+  return useMutation({
+    retry: false,
+    mutationFn: async (version: number) => {
+      const params = new URLSearchParams({ business_id: businessId, page_id: pageId });
+      return await execute(`/content/website-architecture/versions/${version}/restore?${params}`, {
+        method: "POST",
+        baseURL: websiteArchitectureApiBase,
+      }) as ArchitectureRestoreResult;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: architectureContentKey(businessId, pageId), exact: true }),
+  });
 }
 
 export function useWebsiteArchitectureTags(

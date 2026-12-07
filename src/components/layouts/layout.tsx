@@ -4,18 +4,21 @@ import AppSidebar from '@/components/sidebar'
 import { SidebarInset, SidebarProvider, useSidebar } from '@/components/ui/sidebar'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { RequestsPanel } from '@/features/developer-mode/requests-panel'
 import { cn } from '@/lib/utils'
 import { Menu, X } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import { useEffect, type ReactNode } from 'react'
 
-function MobileNavigation() {
+function MobileNavigation({ hidden }: { hidden: boolean }) {
   const pathname = usePathname()
   const { isMobile, openMobile, setOpenMobile } = useSidebar()
 
   useEffect(() => {
     setOpenMobile(false)
-  }, [pathname, isMobile, setOpenMobile])
+  }, [pathname, isMobile, hidden, setOpenMobile])
+
+  if (hidden) return null
 
   return (
     <div className="shrink-0 border-b border-sidebar-border px-4 py-2 md:hidden">
@@ -55,19 +58,22 @@ function DesktopNavigation() {
 export default function Layout({
   children,
   fill = false,
+  hideSidebarOnMobile = false,
 }: {
   children: ReactNode
   fill?: boolean
+  hideSidebarOnMobile?: boolean
 }) {
   return (
     <SidebarProvider className="h-screen overflow-hidden flex">
       <DesktopNavigation />
       <SidebarInset className={cn('min-w-0 flex-1 bg-foreground-light', fill ? 'min-h-0 overflow-hidden' : 'overflow-y-auto')}>
-        <MobileNavigation />
+        <MobileNavigation hidden={hideSidebarOnMobile} />
         <div className={fill ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'min-h-full'}>
           {children}
         </div>
       </SidebarInset>
+      <RequestsPanel />
     </SidebarProvider>
   )
 }

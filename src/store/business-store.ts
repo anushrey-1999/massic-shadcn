@@ -39,6 +39,7 @@ export interface BusinessProfile {
   USPs?: string[] | null;
   BusinessObjective?: string | null;
   Competitors?: { name: string; website: string }[] | null;
+  CalendarEvents?: CalendarEventRow[] | null;
   SubscriptionItems?: {
     plan_type?: string;
     status?: string;
@@ -51,12 +52,13 @@ export interface BusinessProfile {
   LinkedAuthId?: string | null;
   /** GA4 property resolved from the PropertyIds table by Website. Empty string when GA4 is not linked. */
   PropertyId?: string | null;
+  Ga4AuthId?: string | null;
   /** Set by the profile flow when the business explicitly has no physical locations. */
   NoLocationExist?: boolean;
   IsActive?: boolean;
   IsPitch?: boolean;
   isWhitelisted?: boolean;
-  GscIngestionStatus?: 'queued' | 'in_progress' | 'completed' | 'failed' | 'skipped' | null;
+  GscIngestionStatus?: 'queued' | 'in_progress' | 'completed' | 'failed' | 'skipped' | 'disconnected' | null;
   Ga4IngestionStatus?: 'queued' | 'in_progress' | 'completed' | 'failed' | 'skipped' | null;
   IndexingStatus?: 'queued' | 'in_progress' | 'completed' | 'failed' | 'skipped' | null;
   IndexingLastRunAt?: string | null;
@@ -122,6 +124,12 @@ export type DirectoryProfileRow = {
 
 export type CompetitorRow = {
   url: string;
+};
+
+export type CalendarEventRow = {
+  eventName: string;
+  startDate: string | null;
+  endDate: string | null;
 };
 
 export type LocationOption = {

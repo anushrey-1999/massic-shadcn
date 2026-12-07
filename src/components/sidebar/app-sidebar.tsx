@@ -12,7 +12,10 @@ import { useAuthStore } from '@/store/auth-store'
 import { useBusinessStore } from '@/store/business-store'
 import { useScrollBlurEffect } from '@/hooks/use-scroll-blur-effect'
 import { toast } from 'sonner'
-import { isBusinessAnalyticsRoute } from '@/lib/business-navigation'
+import {
+  businessWebHref,
+  isBusinessAnalyticsRoute,
+} from '@/lib/business-navigation'
 import { cn } from '@/lib/utils'
 import {
   Sidebar,
@@ -48,6 +51,7 @@ import { useCan } from '@/hooks/use-permissions'
 import { useAppSidebarCollapsed } from './use-app-sidebar-collapsed'
 import { BusinessIcon, FooterAction, NavItem, SIDEBAR_GROUP_LABEL_CLASS, SIDEBAR_ITEM_CLASS, SIDEBAR_SUB_ITEM_CLASS } from './sidebar-nav-items'
 import { DashboardTagFilterMenu } from '@/components/molecules/home/DashboardTagFilterMenu'
+import { AccountNotifications } from '@/components/molecules/monitoring/NotificationsSheet'
 
 export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactNode }) {
   const inDrawer = Boolean(drawerClose)
@@ -326,13 +330,16 @@ export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactN
           style={{ width: inDrawer ? '100%' : isCollapsed ? '3.5rem' : undefined }}
         >
           <SidebarHeader className={cn('shrink-0 pb-3', isCollapsed ? 'px-0' : 'px-4')}>
-            <div className={cn('flex items-center', isCollapsed ? 'justify-center' : 'justify-between gap-2')}>
+            <div className={cn('flex items-center', isCollapsed ? 'flex-col justify-center gap-2' : 'justify-between gap-2')}>
               {isCollapsed ? (
                 <img src="/massic-logo-green.svg" alt="Massic" className="h-6 w-6 opacity-60" style={{ filter: 'brightness(0)' }} />
               ) : (
                 <h1 className="text-lg font-medium text-foreground">Massic</h1>
               )}
-              {drawerClose}
+              <div className="flex items-center gap-2">
+                <AccountNotifications />
+                {drawerClose}
+              </div>
             </div>
           </SidebarHeader>
         <SidebarContent className="flex-1 flex flex-col overflow-hidden gap-0">
@@ -578,7 +585,9 @@ export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactN
                         const businessLinks = (
                           <SidebarMenuSub className={isCollapsed ? 'm-0 translate-x-0 border-0 p-0' : 'ml-5 mt-0.5'}>
                             {businessSubItems.map((subItem) => {
-                              const subItemHref = `/business/${business.UniqueId}/${subItem.slug}`
+                              const subItemHref = subItem.slug === 'web'
+                                ? businessWebHref(business.UniqueId)
+                                : `/business/${business.UniqueId}/${subItem.slug}`
                               const itemBasePath = `/business/${business.UniqueId}/${subItem.slug}`
                               let isActive = false
                               if (subItem.slug === 'analytics') {

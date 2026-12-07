@@ -19,6 +19,7 @@ import {
   type CustomerAgentConfig,
 } from "@/types/customer-agent";
 import { AccentColorField } from "./AccentColorField";
+import { DisplayModePicker } from "./DisplayModePicker";
 import { FieldRow, Hint, RadioOptions, SECONDARY_BUTTON_CLASS, fieldError } from "./controls";
 import { StepFooter } from "./onboarding/StepLayout";
 import { PreviewPanel } from "./PreviewPanel";
@@ -125,6 +126,34 @@ export function AppearanceTab({
             }
           >
             <div className="space-y-5">
+              <form.Field name="theme.display_mode">
+                {(field) => (
+                  <FieldRow label="Open as">
+                    <DisplayModePicker
+                      value={field.state.value}
+                      accent={values.theme.accent}
+                      side={values.theme.launcher.position}
+                      onChange={field.handleChange}
+                    />
+                    {field.state.value === "sidebar" && (
+                      <form.Field name="theme.sidebar_push">
+                        {(push) => (
+                          <div className="space-y-1 pt-3">
+                            <label className="flex w-fit cursor-pointer items-center gap-3 text-sm text-general-foreground">
+                              <Switch checked={push.state.value} onCheckedChange={push.handleChange} />
+                              Push the page over
+                            </label>
+                            <p className="pl-12 text-xs text-general-muted-foreground">
+                              Moves your site aside instead of covering it. Pinned headers stay in place.
+                            </p>
+                          </div>
+                        )}
+                      </form.Field>
+                    )}
+                  </FieldRow>
+                )}
+              </form.Field>
+
               <form.Field name="theme.preset">
                 {(field) => (
                   <FieldRow label="Style">
@@ -217,9 +246,12 @@ export function AppearanceTab({
               <div className="grid gap-5 sm:grid-cols-2">
                 <form.Field name="theme.launcher.position">
                   {(field) => (
-                    <FieldRow label="Chat button position">
+                    <FieldRow
+                      label="Position"
+                      hint={values.theme.display_mode === "sidebar" ? "The sidebar opens on this side." : undefined}
+                    >
                       <RadioOptions
-                        label="Chat button position"
+                        label="Position"
                         value={field.state.value}
                         onChange={field.handleChange}
                         options={[
@@ -366,6 +398,9 @@ export function AppearanceTab({
           config={widgetConfig}
           siteId={config.site_id}
           pageUrl={businessPageUrl(config.business.website)}
+          displayMode={previewValues.theme.display_mode}
+          push={previewValues.theme.sidebar_push}
+          side={previewValues.theme.launcher.position}
           showDeviceToggle
           showTest={!setup}
         />

@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { AskMassicOverlayProvider } from "@/components/chatbot/ask-massic-overlay-provider";
+import { usePathname, useRouter } from "next/navigation";
+import { useIsFreeBusinessAccount } from "@/hooks/use-is-free-business-account";
+import { isFreeBusinessRoute } from "@/lib/business-navigation";
 
 type Props = {
   businessId: string;
@@ -9,9 +11,20 @@ type Props = {
 };
 
 export function BusinessShell({ businessId, children }: Props) {
-  return (
-    <AskMassicOverlayProvider businessId={businessId}>
-      {children}
-    </AskMassicOverlayProvider>
-  );
+  const pathname = usePathname();
+  const router = useRouter();
+  const isFreeBusinessAccount = useIsFreeBusinessAccount();
+  const allowed = isFreeBusinessRoute(pathname, businessId);
+
+  React.useEffect(() => {
+    if (isFreeBusinessAccount && !allowed) {
+      router.replace(`/business/${businessId}/analytics`);
+    }
+  }, [allowed, businessId, isFreeBusinessAccount, router]);
+
+  if (isFreeBusinessAccount && !allowed) {
+    return null;
+  }
+
+  return <>{children}</>;
 }

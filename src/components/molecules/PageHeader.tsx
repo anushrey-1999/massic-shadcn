@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Download, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -7,6 +8,7 @@ import { Typography } from "../ui/typography";
 import { useParams } from "next/navigation";
 import { useJobByBusinessId } from "@/hooks/use-jobs";
 import { MassicAgentEntryButton } from "@/components/massic-agent/massic-agent-entry-button";
+import { useIsFreeBusinessAccount } from "@/hooks/use-is-free-business-account";
 
 interface BreadcrumbItem {
   label: string;
@@ -23,6 +25,8 @@ interface PageHeaderProps {
     remainingDays?: number;
   };
   onUpgrade?: () => void;
+  /** Page-specific controls shown at the right of the breadcrumb strip. */
+  actions?: ReactNode;
 }
 
 export function PageHeader({
@@ -33,6 +37,7 @@ export function PageHeader({
   showAskMassic,
   trial,
   onUpgrade,
+  actions,
 }: PageHeaderProps) {
   const params = useParams();
   const rawBusinessId = (params as any)?.id as string | string[] | undefined;
@@ -40,14 +45,16 @@ export function PageHeader({
     ? rawBusinessId[0]
     : rawBusinessId || null;
 
+  const isFreeBusinessAccount = useIsFreeBusinessAccount();
   const { data: jobDetails } = useJobByBusinessId(
-    showAskMassic === undefined ? businessId : null
+    showAskMassic === undefined && !isFreeBusinessAccount ? businessId : null
   );
 
   const effectiveShowAskMassic =
-    typeof showAskMassic === "boolean"
+    !isFreeBusinessAccount &&
+    (typeof showAskMassic === "boolean"
       ? showAskMassic
-      : Boolean(jobDetails?.job_id);
+      : Boolean(jobDetails?.job_id));
 
   return (
     <div className="w-full border-b border-border bg-foreground-light">
@@ -113,6 +120,8 @@ export function PageHeader({
               </Button>
             </div>
           ) : null}
+
+          {actions}
 
           {businessId && effectiveShowAskMassic ? (
             <MassicAgentEntryButton key={businessId} businessId={businessId} />

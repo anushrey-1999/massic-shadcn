@@ -10,6 +10,8 @@ const PUBLIC_ROUTES = [
   "/r",
   "/email/verify",
   "/snapshot",
+  "/admin/login",
+  "/email/verify",
 ];
 
 export function proxy(request: NextRequest) {
@@ -75,7 +77,7 @@ export function proxy(request: NextRequest) {
     return response;
   }
 
-  if (token && (pathname === "/login" || pathname === "/signup")) {
+  if (token && pathname === "/login") {
     return NextResponse.redirect(new URL("/", request.url));
   }
 

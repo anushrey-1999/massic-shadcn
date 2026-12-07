@@ -1,13 +1,41 @@
 import type { AgentAttachment } from "./agent-uploads";
 
 export type AgentChatMode = "planner" | "analytics" | "general";
-export type AgentId = "planner" | "analytics" | "profile" | "main" | "trainer";
-export type AgentThreadTag = "chat" | "analytics" | "main" | "trainer" | "profile.update" | "profile.build" | "profile.manual_update";
+export type AgentId = "planner" | "analytics" | "profile" | "main" | "trainer" | "website_architecture.copydesk";
+export type AgentThreadTag = "chat" | "analytics" | "main" | "trainer" | "profile.update" | "profile.build" | "profile.manual_update" | "website_architecture.copydesk";
 export type PlanSurface = "webpages" | "social_channels";
 export type ResourceType = "webpage_plan" | "social_channels_plan";
 export type ResourceRef = { type: ResourceType; id: number | string };
+export type PlanView = { resource: ResourceRef; selected_item_ids: string[] };
+export type PageSelectionRange = {
+  instance_id: string;
+  path: string;
+  exact: string;
+  prefix: string;
+  suffix: string;
+};
+export type PageSelection = { page_version: number; ranges: PageSelectionRange[] };
+export type PageView = {
+  resource: { type: "website_architecture_content"; id: string };
+  selection?: PageSelection;
+};
 export type ChatMetadata = {
-  view?: { resource: ResourceRef; selected_item_ids: string[] };
+  view?: PlanView | PageView;
+};
+export type PageVersionOp =
+  | { op: "add"; instance_id: string; registry_id: string; index: number }
+  | { op: "remove"; instance_id: string; registry_id: string; index: number }
+  | { op: "move"; instance_id: string; from: number; to: number }
+  | { op: "update"; instance_id: string; registry_id: string; paths: string[] }
+  | { op: "meta"; fields: Array<"title_tag" | "meta_description"> };
+export type PageVersion = {
+  version: number;
+  title: string;
+  kind: "generated" | "edit" | "restore";
+  actor: "content" | "copydesk" | "owner";
+  restored_from: number | null;
+  created_at: string;
+  ops: PageVersionOp[];
 };
 export type ChatRequest = {
   agent_id: AgentId;
@@ -30,6 +58,8 @@ export type WidgetPart =
       schema_version: 1;
       resource: { type: string; id: number | string };
       source?: { tool_call_id?: string; tool_name?: string };
+      version?: PageVersion;
+      page?: { url?: string; title_tag?: string };
     };
 export type CitationSource = {
   source_id: string;

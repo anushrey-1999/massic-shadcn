@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQueryState } from "nuqs";
-import { useQueryClient } from "@tanstack/react-query";
 import { agentKeys } from "./agent-api";
 import { AGENT_CHAT_MODE_TAGS, AGENT_CHAT_MODES } from "./agent-modes";
 import {
@@ -9,6 +9,7 @@ import {
   lastMatchingPlan,
   resourcePlanSurface,
 } from "./agent-model";
+import { getAgentRun } from "./agent-run-store";
 import { useAgentChat, type ChatDraft } from "./use-agent-chat";
 import type { AgentChatMode, PlanSurface, ResourceRef } from "./types";
 
@@ -18,6 +19,9 @@ type PlanDraft = {
   preferredSurface?: PlanSurface;
 };
 const emptyPlanDraft = (): PlanDraft => ({ resource: null, selectedIds: [] });
+/** Every workspace mode shares one run slot, matching the single hook the workspace mounts. */
+export const PLANNER_RUN_SLOT = "workspace";
+const PLANNER_ENTRY_PARAMS = ["surface", "action", "plan", "submit"];
 
 /** Main workspace navigation, with plan context in Planner and General modes. */
 export function usePlannerChat(
@@ -26,12 +30,15 @@ export function usePlannerChat(
 ) {
   const { agentId, tag, supportsPlans } = AGENT_CHAT_MODES[mode];
   const [threadId, setThreadId] = useQueryState("thread");
-  const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const [plans, setPlans] = useState<Record<string, PlanDraft>>({});
   const planRef = useRef<PlanDraft>(emptyPlanDraft());
   const chat = useAgentChat(business, {
     agentId,
     tag,
+    slot: PLANNER_RUN_SLOT,
     listTags: AGENT_CHAT_MODE_TAGS,
     threadId,
     onThreadChange: (thread, previousKey) => {
@@ -64,16 +71,39 @@ export function usePlannerChat(
             preferredSurface: resourcePlanSurface(resource.type),
           },
         }));
-      void queryClient.invalidateQueries({
-        queryKey: agentKeys.plans(business),
-      });
-      for (const part of message.widgetParts ?? [])
-        if (part.widget === "resource_table")
-          void queryClient.invalidateQueries({
-            queryKey: agentKeys.plan(business, part.resource.id),
-          });
     },
+    settleKeys: (message) =>
+      supportsPlans
+        ? [
+            agentKeys.plans(business),
+            ...(message.widgetParts ?? []).flatMap((part) =>
+              part.widget === "resource_table"
+                ? [agentKeys.plan(business, part.resource.id)]
+                : [],
+            ),
+          ]
+        : [],
   });
+  // Returning to the workspace reopens a turn that kept running while the user was away.
+  // router.replace queues behind the navigation that mounted this page; a shallow
+  // query-state update issued during mount is overwritten when that navigation commits.
+  const resumeChecked = useRef(false);
+  useEffect(() => {
+    if (resumeChecked.current) return;
+    resumeChecked.current = true;
+    const run = getAgentRun(business, PLANNER_RUN_SLOT);
+    if (
+      threadId ||
+      PLANNER_ENTRY_PARAMS.some((param) => searchParams.get(param) !== null) ||
+      run?.status !== "running" ||
+      !run.thread ||
+      run.key !== run.thread
+    )
+      return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("thread", run.thread);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  }, [business, pathname, router, searchParams, threadId]);
   const plan = (supportsPlans && plans[chat.activeKey]) || emptyPlanDraft();
   planRef.current = plan;
   useEffect(() => {

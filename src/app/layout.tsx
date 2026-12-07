@@ -10,6 +10,7 @@ import { GoogleAuthProvider } from "@/components/providers/google-auth-provider"
 import { SessionExpiredProvider } from "@/components/providers/session-expired-provider";
 import { UnsavedChangesProvider } from "@/components/providers/unsaved-changes-provider";
 import { PostHogAnalyticsProvider } from "@/components/providers/posthog-analytics-provider";
+import { AgentRunGuard } from "@/components/massic-agent/agent-run-guard";
 import { pageMeta, siteMeta } from "@/config/seo";
 
 const geistSans = Geist({
@@ -62,6 +63,7 @@ export default function RootLayout({
                   </UnsavedChangesProvider>
                   <Toaster />
                   <SessionExpiredProvider />
+                  <AgentRunGuard />
                 </NuqsProvider>
               </PostHogAnalyticsProvider>
             </AuthProvider>

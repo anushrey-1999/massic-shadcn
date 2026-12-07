@@ -5,7 +5,7 @@ import { BookOpenText, Loader2, MessageSquareText } from "lucide-react";
 import { AgentMarkdown } from "@/components/massic-agent/agent-markdown";
 import markdownStyles from "@/components/massic-agent/agent.module.css";
 import { Button } from "@/components/ui/button";
-import { usePlaybook } from "@/hooks/use-customer-agent";
+import { playbookKey, usePlaybook } from "@/hooks/use-customer-agent";
 import {
   AgentAttachmentControls,
   AgentAttachmentsProvider,
@@ -15,6 +15,7 @@ import { AgentChatThread } from "@/components/massic-agent/agent-chat-thread";
 import { AgentComposer } from "@/components/massic-agent/agent-composer";
 import { errorMessage, getLatestThread } from "@/components/massic-agent/agent-api";
 import { attachmentsReady } from "@/components/massic-agent/agent-uploads";
+import { getAgentRun } from "@/components/massic-agent/agent-run-store";
 import { useAgentChat } from "@/components/massic-agent/use-agent-chat";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +32,15 @@ export function KnowledgeTab({ businessId, className }: KnowledgeTabProps) {
   const mounted = useRef(true);
   const playbook = usePlaybook(businessId);
   const loadLatestThread = async (signal?: AbortSignal) => {
+    // A turn that kept running while the tab was closed owns the thread to show.
+    const run = getAgentRun(businessId, "trainer");
+    if (run) {
+      setThreadId(run.thread ?? null);
+      setConfirmedThread(run.thread);
+      setLookupError(null);
+      setLookupPending(false);
+      return;
+    }
     setLookupPending(true);
     setLookupError(null);
     try {
@@ -66,14 +76,14 @@ export function KnowledgeTab({ businessId, className }: KnowledgeTabProps) {
       setThreadId(thread);
       setConfirmedThread(thread ?? undefined);
     },
-    onTurnEnd: (message) => {
-      const playbookChanged = message.widgetParts?.some(
+    settleKeys: (message) =>
+      message.widgetParts?.some(
         (part) =>
           part.widget === "document" &&
           part.resource.type === "receptionist_playbook",
-      );
-      if (playbookChanged) void playbook.refetch();
-    },
+      )
+        ? [playbookKey(businessId)]
+        : [],
   });
   const loadingMessages =
     !!chat.conversation && chat.history.messages.isLoading && !chat.messages.length;

@@ -1,6 +1,23 @@
-import type { BillingReconciliationReport } from "@/types/billing-reconciliation-types";
+import type {
+  BillingReconciliationReport,
+  BillingReconciliationRow,
+} from "@/types/billing-reconciliation-types";
+import {
+  BILLING_RECONCILIATION_INVOICE_STATUS_LABELS,
+  type BillingReconciliationStatusTone,
+  formatReconciliationAmount,
+  getReconciliationRowAmounts,
+  getReconciliationStatusLabel,
+  getReconciliationStatusTone,
+  getReconciliationSummaryTotals,
+  isBusinessReconciliationRow,
+} from "@/utils/billing-reconciliation-format";
 
 export const BILLING_RECONCILIATION_CSS = `
+  @page {
+    size: Letter landscape;
+  }
+
   * {
     margin: 0;
     padding: 0;
@@ -81,14 +98,6 @@ export const BILLING_RECONCILIATION_CSS = `
     font-weight: 500;
     letter-spacing: 0.18px;
     white-space: nowrap;
-  }
-
-  .summaryGrid {
-    display: grid;
-    grid-template-columns: 294px 1fr;
-    gap: 10px;
-    break-inside: avoid;
-    page-break-inside: avoid;
   }
 
   .summaryCard {
@@ -250,18 +259,90 @@ export const BILLING_RECONCILIATION_CSS = `
     border-bottom: 0;
   }
 
-  .colBusiness { width: 18%; }
-  .colPlan { width: 15%; }
-  .colPeriod { width: 16%; }
-  .colLastBilled { width: 12%; }
-  .colNextBilling { width: 12%; }
-  .colInvoice { width: 15%; }
-  .colAmount { width: 12%; }
-  .colAgencyItem { width: 21%; }
-  .colAgencyDetail { width: 28%; }
-  .colAgencyLastBilled { width: 21%; }
-  .colAgencyReference { width: 21%; }
-  .colAgencyAmount { width: 9%; }
+  .colBusiness { width: 15%; }
+  .colDetails { width: 22%; }
+  .colAmountHead { text-align: right; white-space: nowrap; }
+
+  td.nowrap,
+  td.amount,
+  td.invoice {
+    max-width: none;
+    white-space: nowrap;
+  }
+
+  td.nowrap .badge {
+    max-width: 110px;
+  }
+
+  .summaryStats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .summaryStats .summaryCard {
+    min-height: 0;
+  }
+
+  .planGrid--wide {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .warningBox {
+    border-radius: 8px;
+    background: #fef3c7;
+    color: #92400e;
+    padding: 8px 12px;
+    font-size: 10px;
+    line-height: 1.5;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .warningTitle {
+    font-weight: 500;
+  }
+
+  .sectionSubtitle {
+    margin-top: -6px;
+    margin-bottom: 10px;
+    font-size: 10px;
+    line-height: 1.5;
+    color: #737373;
+  }
+
+  .sectionDivider {
+    height: 1px;
+    background: #e5e5e5;
+  }
+
+  .detail {
+    margin-top: 2px;
+    font-size: 9px;
+    line-height: 1.3;
+    color: #737373;
+    overflow-wrap: anywhere;
+  }
+
+  .status {
+    display: inline-flex;
+    align-items: center;
+    min-height: 18px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 9px;
+    line-height: 1.3;
+    font-weight: 500;
+    letter-spacing: 0.12px;
+    white-space: nowrap;
+  }
+
+  .status--active { background: #dcfce7; color: #166534; }
+  .status--warning { background: #fef3c7; color: #92400e; }
+  .status--cancelling { background: #fee2e2; color: #991b1b; }
+  .status--inactive { background: #f3f4f6; color: #6b7280; }
 
   .business {
     font-size: 10px;
@@ -291,12 +372,6 @@ export const BILLING_RECONCILIATION_CSS = `
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .badgeWarning {
-    margin-top: 4px;
-    background: #fffbeb;
-    color: #92400e;
   }
 
   .invoice {
@@ -406,17 +481,136 @@ function formatBillingPeriod(start?: string | null, end?: string | null) {
   return `${formattedStart} - ${formattedEnd}`;
 }
 
-function formatAmount(amount: number, currency: string) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: currency || "USD",
-    maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
-  }).format(amount || 0);
-}
-
 function formatPlanAmount(amount: number, count: number, currency: string) {
   const perChargeAmount = count > 1 ? amount / count : amount;
-  return `${formatAmount(perChargeAmount, currency)}${count > 1 ? " ea" : ""}`;
+  return `${formatReconciliationAmount(perChargeAmount, currency)}${count > 1 ? " avg" : ""}`;
+}
+
+function formatNegativeAmount(amount: number, currency: string) {
+  return amount > 0 ? `-${formatReconciliationAmount(amount, currency)}` : formatReconciliationAmount(0, currency);
+}
+
+function buildStatusBadge(label: string, tone: BillingReconciliationStatusTone) {
+  return `<span class="status status--${tone}">${escapeHtml(label)}</span>`;
+}
+
+function buildRowStatusBadge(row: BillingReconciliationRow) {
+  if (row.rowType === "unmatched") {
+    return buildStatusBadge("Unattributed", "warning");
+  }
+  return buildStatusBadge(
+    getReconciliationStatusLabel(row.subscriptionStatus),
+    getReconciliationStatusTone(row.subscriptionStatus)
+  );
+}
+
+interface AmountColumnVisibility {
+  showDiscount: boolean;
+  showRefunds: boolean;
+}
+
+function buildAmountHeads({ showDiscount, showRefunds }: AmountColumnVisibility) {
+  return [
+    `<th class="colAmountHead">Subtotal</th>`,
+    showDiscount ? `<th class="colAmountHead">Discount</th>` : "",
+    `<th class="colAmountHead">Tax</th>`,
+    `<th class="colAmountHead">Total</th>`,
+    showRefunds ? `<th class="colAmountHead">Refunded</th><th class="colAmountHead">Net</th>` : "",
+  ].join("");
+}
+
+function buildAmountCells(row: BillingReconciliationRow, { showDiscount, showRefunds }: AmountColumnVisibility) {
+  const amounts = getReconciliationRowAmounts(row);
+  return [
+    `<td class="amount">${escapeHtml(formatReconciliationAmount(amounts.subtotal, row.currency))}</td>`,
+    showDiscount
+      ? `<td class="amount">${escapeHtml(amounts.discount > 0 ? formatNegativeAmount(amounts.discount, row.currency) : "-")}</td>`
+      : "",
+    `<td class="amount">${escapeHtml(formatReconciliationAmount(amounts.tax, row.currency))}</td>`,
+    `<td class="amount">${escapeHtml(formatReconciliationAmount(amounts.total, row.currency))}</td>`,
+    showRefunds
+      ? `<td class="amount">${escapeHtml(amounts.refunded > 0 ? formatNegativeAmount(amounts.refunded, row.currency) : "-")}</td>`
+        + `<td class="amount">${escapeHtml(formatReconciliationAmount(amounts.net, row.currency))}</td>`
+      : "",
+  ].join("");
+}
+
+function buildBusinessCell(row: BillingReconciliationRow) {
+  const secondary = row.rowType === "unmatched"
+    ? row.stripeSubscriptionId || row.detailLabel
+    : row.detailLabel;
+  return `
+    <div class="business">${escapeHtml(row.businessName)}</div>
+    ${secondary ? `<div class="detail">${escapeHtml(secondary)}</div>` : ""}
+  `;
+}
+
+function buildWarningsHtml(report: BillingReconciliationReport, currency: string) {
+  const warnings = report.summary.warnings || [];
+  if (warnings.length === 0) return "";
+
+  const items = warnings.map((warning) => (
+    warning.type === "invoice_total_mismatch"
+      ? `${warning.invoiceNumber}: Stripe collected ${formatReconciliationAmount(warning.paidAmount ?? 0, currency)}, report lines total ${formatReconciliationAmount(warning.reportedAmount ?? 0, currency)}`
+      : `${warning.invoiceNumber}: ${formatReconciliationAmount(warning.amount ?? 0, currency)} could not be matched to a business`
+  ));
+
+  return `
+    <div class="warningBox">
+      <div class="warningTitle">${warnings.length} item${warnings.length === 1 ? "" : "s"} need review before closing this period</div>
+      ${items.map((item) => `<div>${escapeHtml(item)}</div>`).join("")}
+    </div>
+  `;
+}
+
+function buildOutstandingHtml(report: BillingReconciliationReport, reportLabel: string, currency: string) {
+  const rows = report.outstandingRows || [];
+  const totals = getReconciliationSummaryTotals(report);
+  const bodyHtml = rows.length === 0
+    ? `<tr><td colspan="9" class="empty">No unpaid invoices for ${escapeHtml(reportLabel)}.</td></tr>`
+    : rows.map((row) => {
+      const invoiceStatusLabel = `${BILLING_RECONCILIATION_INVOICE_STATUS_LABELS[row.invoiceStatus] || row.invoiceStatus}${row.attemptCount > 0 ? ` · ${row.attemptCount} tries` : ""}`;
+      return `
+        <tr>
+          <td class="colBusiness"><div class="business">${escapeHtml(row.businessName)}</div></td>
+          <td class="nowrap">${buildPlanBadge(row.planName)}</td>
+          <td class="nowrap">${buildStatusBadge(getReconciliationStatusLabel(row.subscriptionStatus), getReconciliationStatusTone(row.subscriptionStatus))}</td>
+          <td class="nowrap">${buildStatusBadge(invoiceStatusLabel, row.invoiceStatus === "open" ? "warning" : "cancelling")}</td>
+          <td>${escapeHtml(formatBillingPeriod(row.billingPeriodStart, row.billingPeriodEnd))}</td>
+          <td>${escapeHtml(formatDate(row.createdAt))}</td>
+          <td>${escapeHtml(formatDate(row.nextPaymentAttemptAt))}</td>
+          <td class="invoice">${buildDocumentHtml(row.invoiceNumber, row.billingDocumentUrl)}</td>
+          <td class="amount">${escapeHtml(formatReconciliationAmount(row.amountRemaining, row.currency))}</td>
+        </tr>
+      `;
+    }).join("");
+
+  return `
+    <div>
+      <div class="sectionTitle">Outstanding / unpaid${rows.length > 0 ? ` · ${rows.length} invoice${rows.length === 1 ? "" : "s"} · ${escapeHtml(formatReconciliationAmount(totals.outstanding, currency))} due` : ""}</div>
+      <div class="sectionSubtitle">Open invoices Stripe has not collected yet. These are not included in the totals above.</div>
+      <div class="tableWrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="colBusiness">Business Name</th>
+              <th>Plan</th>
+              <th>Subscription</th>
+              <th>Invoice Status</th>
+              <th>Billing Period</th>
+              <th>Created</th>
+              <th>Next Retry</th>
+              <th>Invoice</th>
+              <th class="colAmountHead">Amount Due</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${bodyHtml}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
 }
 
 function getReportLabel(report: BillingReconciliationReport) {
@@ -440,7 +634,7 @@ function buildPlanBreakdownHtml(report: BillingReconciliationReport, currency: s
     <div class="planMetric">
       <div class="planMetricTop">
         <span class="planCount">${escapeHtml(String(entry.count))}</span>
-        <span class="planAmount">${escapeHtml(formatPlanAmount(entry.amount, entry.count, currency))}</span>
+        <span class="planAmount">${escapeHtml(formatPlanAmount(entry.subtotal ?? entry.amount, entry.count, currency))}</span>
       </div>
       ${buildPlanBadge(entry.planName, true)}
     </div>
@@ -448,38 +642,50 @@ function buildPlanBreakdownHtml(report: BillingReconciliationReport, currency: s
 }
 
 export function buildBillingReconciliationBodyHtml(report: BillingReconciliationReport) {
-  const primaryCurrency = report.rows[0]?.currency || "USD";
-  const subscriptionRows = report.rows.filter((row) => row.rowType === "business");
+  const primaryCurrency = report.rows[0]?.currency || report.outstandingRows?.[0]?.currency || "USD";
+  const subscriptionRows = report.rows.filter(isBusinessReconciliationRow);
   const agencyRows = report.rows.filter((row) => row.rowType === "agency_plan" || row.rowType === "agency_add_on");
   const planBreakdownHtml = buildPlanBreakdownHtml(report, primaryCurrency);
   const reportLabel = getReportLabel(report);
+  const totals = getReconciliationSummaryTotals(report);
+  const amountColumns: AmountColumnVisibility = {
+    showDiscount: report.rows.some((row) => (row.discountAmount ?? 0) > 0),
+    showRefunds: report.rows.some((row) => (row.refundedAmount ?? 0) > 0),
+  };
+  const amountColumnCount = 3 + (amountColumns.showDiscount ? 1 : 0) + (amountColumns.showRefunds ? 2 : 0);
+  const amountHeadsHtml = buildAmountHeads(amountColumns);
 
   const subscriptionRowsHtml = subscriptionRows.length === 0
-    ? `<tr><td colspan="7" class="empty">No business subscription charges were found for ${escapeHtml(reportLabel)}.</td></tr>`
+    ? `<tr><td colspan="${7 + amountColumnCount}" class="empty">No business charges were found for ${escapeHtml(reportLabel)}.</td></tr>`
     : subscriptionRows.map((row) => `
         <tr>
-          <td>
-            <div class="business">${escapeHtml(row.businessName)}</div>
-            ${row.matchStatus === "unmatched" ? '<span class="badge badgeWarning">Unmatched</span>' : ""}
-          </td>
-          <td>${buildPlanBadge(row.planName)}</td>
+          <td class="colBusiness">${buildBusinessCell(row)}</td>
+          <td class="nowrap">${buildPlanBadge(row.planName)}</td>
+          <td class="nowrap">${buildRowStatusBadge(row)}</td>
           <td>${escapeHtml(formatBillingPeriod(row.billingPeriodStart, row.billingPeriodEnd))}</td>
           <td>${escapeHtml(formatDate(row.lastBilledAt))}</td>
           <td>${escapeHtml(formatDate(row.nextBillingAt))}</td>
           <td class="invoice">${buildBillingDocumentCell(row)}</td>
-          <td class="amount">${escapeHtml(formatAmount(row.amount, row.currency))}</td>
+          ${buildAmountCells(row, amountColumns)}
         </tr>
       `).join("");
 
   const agencyRowsHtml = agencyRows.map((row) => `
       <tr>
-        <td><div class="business">${escapeHtml(row.planName)}</div></td>
+        <td class="colBusiness"><div class="business">${escapeHtml(row.planName)}</div></td>
+        <td class="nowrap">${buildRowStatusBadge(row)}</td>
         <td>${escapeHtml(row.detailLabel || (row.rowType === "agency_plan" ? "Agency-wide plan" : "-"))}</td>
         <td>${escapeHtml(formatDate(row.lastBilledAt))}</td>
         <td class="invoice">${buildBillingDocumentCell(row)}</td>
-        <td class="amount">${escapeHtml(formatAmount(row.amount, row.currency))}</td>
+        ${buildAmountCells(row, amountColumns)}
       </tr>
     `).join("");
+
+  const totalChargedDetail = [
+    `${formatReconciliationAmount(totals.subtotal, primaryCurrency)} subtotal`,
+    totals.discount > 0 ? `${formatNegativeAmount(totals.discount, primaryCurrency)} discounts` : "",
+    `${formatReconciliationAmount(totals.tax, primaryCurrency)} tax`,
+  ].filter(Boolean).join(" · ");
 
   return `
     <div class="page">
@@ -493,31 +699,45 @@ export function buildBillingReconciliationBodyHtml(report: BillingReconciliation
         </div>
       </div>
 
-      <div class="summaryGrid">
+      <div class="summaryStats">
         <div class="summaryCard">
-          <div class="summaryLabel">Total billed</div>
-          <div class="summaryValue">${escapeHtml(formatAmount(report.summary.totalBilledAmount, primaryCurrency))}</div>
-          <div class="summarySubtext">${report.summary.totalRows} charge${report.summary.totalRows === 1 ? "" : "s"} included in this reconciliation</div>
+          <div class="summaryLabel">Total charged</div>
+          <div class="summaryValue">${escapeHtml(formatReconciliationAmount(totals.totalCharged, primaryCurrency))}</div>
+          <div class="summarySubtext">${escapeHtml(totalChargedDetail)}</div>
         </div>
         <div class="summaryCard">
-          <div class="summaryLabel">Plans billed</div>
-          <div class="planGrid">${planBreakdownHtml}</div>
+          <div class="summaryLabel">Refunds</div>
+          <div class="summaryValue">${escapeHtml(formatNegativeAmount(totals.refunded, primaryCurrency))}</div>
+          <div class="summarySubtext">Refunded against charges in this period</div>
+        </div>
+        <div class="summaryCard">
+          <div class="summaryLabel">Net collected</div>
+          <div class="summaryValue">${escapeHtml(formatReconciliationAmount(totals.netCollected, primaryCurrency))}</div>
+          <div class="summarySubtext">${report.summary.totalRows} charge${report.summary.totalRows === 1 ? "" : "s"} included in this reconciliation</div>
         </div>
       </div>
 
+      <div class="summaryCard">
+        <div class="summaryLabel">Plans billed</div>
+        <div class="planGrid planGrid--wide">${planBreakdownHtml}</div>
+      </div>
+
+      ${buildWarningsHtml(report, primaryCurrency)}
+
       <div>
-        <div class="sectionTitle">Business subscriptions</div>
+        <div class="sectionTitle">Business charges</div>
         <div class="tableWrap">
           <table>
             <thead>
               <tr>
                 <th class="colBusiness">Business Name</th>
-                <th class="colPlan">Plan</th>
-                <th class="colPeriod">Billing Period</th>
-                <th class="colLastBilled">Last Billed</th>
-                <th class="colNextBilling">Next Billing</th>
-                <th class="colInvoice">Invoice</th>
-                <th class="colAmount" style="text-align:right;">Amount</th>
+                <th>Plan</th>
+                <th>Status</th>
+                <th>Billing Period</th>
+                <th>Paid On</th>
+                <th>Next Billing</th>
+                <th>Invoice</th>
+                ${amountHeadsHtml}
               </tr>
             </thead>
             <tbody>
@@ -534,11 +754,12 @@ export function buildBillingReconciliationBodyHtml(report: BillingReconciliation
             <table>
               <thead>
                 <tr>
-                  <th class="colAgencyItem">Item</th>
-                  <th class="colAgencyDetail">Details</th>
-                  <th class="colAgencyLastBilled">Last Billed</th>
-                  <th class="colAgencyReference">Invoice/Receipt</th>
-                  <th class="colAgencyAmount" style="text-align:right;">Amount</th>
+                  <th class="colBusiness">Item</th>
+                  <th>Status</th>
+                  <th class="colDetails">Details</th>
+                  <th>Paid On</th>
+                  <th>Invoice/Receipt</th>
+                  ${amountHeadsHtml}
                 </tr>
               </thead>
               <tbody>
@@ -548,6 +769,10 @@ export function buildBillingReconciliationBodyHtml(report: BillingReconciliation
           </div>
         </div>
       ` : ""}
+
+      <div class="sectionDivider"></div>
+
+      ${buildOutstandingHtml(report, reportLabel, primaryCurrency)}
     </div>
   `;
 }

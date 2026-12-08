@@ -320,11 +320,13 @@ function OutstandingSection({
   rows,
   reportLabel,
   totalAmount,
+  invoiceCount,
   currency,
 }: {
   rows: BillingReconciliationOutstandingRow[];
   reportLabel: string;
   totalAmount: number;
+  invoiceCount: number;
   currency: string;
 }) {
   return (
@@ -336,7 +338,7 @@ function OutstandingSection({
         />
         {rows.length > 0 ? (
           <div className="shrink-0 text-right text-xs font-medium leading-normal text-secondary-foreground tabular-nums">
-            {rows.length} invoice{rows.length === 1 ? "" : "s"} · {formatReconciliationAmount(totalAmount, currency)} due
+            {invoiceCount} invoice{invoiceCount === 1 ? "" : "s"} · {formatReconciliationAmount(totalAmount, currency)} due
           </div>
         ) : null}
       </div>
@@ -364,8 +366,8 @@ function OutstandingSection({
                 </TableCell>
               </TableRow>
             ) : (
-              rows.map((row) => (
-                <TableRow key={row.invoiceId} className="h-9">
+              rows.map((row, index) => (
+                <TableRow key={`${row.invoiceId}-${index}`} className="h-9">
                   <TableCell className="px-2 py-1.5 text-xs font-medium leading-normal tracking-[0.18px] text-secondary-foreground">
                     <div className="truncate">{row.businessName}</div>
                   </TableCell>
@@ -518,8 +520,8 @@ export function BillingReconciliationReport({
                   <div className="font-medium">
                     {warnings.length} item{warnings.length === 1 ? "" : "s"} need review before closing this period
                   </div>
-                  {warnings.slice(0, 5).map((warning) => (
-                    <div key={`${warning.type}-${warning.invoiceId}`}>
+                  {warnings.slice(0, 5).map((warning, index) => (
+                    <div key={`${warning.type}-${warning.invoiceId}-${index}`}>
                       {warning.type === "invoice_total_mismatch"
                         ? `${warning.invoiceNumber}: Stripe collected ${formatReconciliationAmount(warning.paidAmount ?? 0, primaryCurrency)}, report lines total ${formatReconciliationAmount(warning.reportedAmount ?? 0, primaryCurrency)}`
                         : `${warning.invoiceNumber}: ${formatReconciliationAmount(warning.amount ?? 0, primaryCurrency)} could not be matched to a business`}
@@ -659,6 +661,7 @@ export function BillingReconciliationReport({
             rows={outstandingRows}
             reportLabel={reportLabel}
             totalAmount={totals.outstanding}
+            invoiceCount={totals.outstandingCount}
             currency={primaryCurrency}
           />
         </div>

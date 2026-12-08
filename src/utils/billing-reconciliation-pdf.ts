@@ -587,7 +587,7 @@ function buildOutstandingHtml(report: BillingReconciliationReport, reportLabel: 
 
   return `
     <div>
-      <div class="sectionTitle">Outstanding / unpaid${rows.length > 0 ? ` · ${rows.length} invoice${rows.length === 1 ? "" : "s"} · ${escapeHtml(formatReconciliationAmount(totals.outstanding, currency))} due` : ""}</div>
+      <div class="sectionTitle">Outstanding / unpaid${rows.length > 0 ? ` · ${totals.outstandingCount} invoice${totals.outstandingCount === 1 ? "" : "s"} · ${escapeHtml(formatReconciliationAmount(totals.outstanding, currency))} due` : ""}</div>
       <div class="sectionSubtitle">Open invoices Stripe has not collected yet. These are not included in the totals above.</div>
       <div class="tableWrap">
         <table>

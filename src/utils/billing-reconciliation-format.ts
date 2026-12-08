@@ -90,7 +90,7 @@ export function getReconciliationSummaryTotals(report: BillingReconciliationRepo
     netCollected: summary.netCollectedAmount ?? totalCharged - refunded,
     outstanding: summary.outstandingAmount
       ?? outstandingRows.reduce((sum, row) => sum + Number(row.amountRemaining || 0), 0),
-    outstandingCount: summary.outstandingCount ?? outstandingRows.length,
+    outstandingCount: summary.outstandingCount ?? new Set(outstandingRows.map((row) => row.invoiceId)).size,
   };
 }
 

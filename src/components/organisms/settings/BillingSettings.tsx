@@ -67,6 +67,12 @@ import { useBillingReconciliation } from "@/hooks/use-billing-reconciliation";
 import { BillingReconciliationReport as BillingReconciliationReportView } from "@/components/organisms/settings/BillingReconciliationReport";
 import type { BillingReconciliationPeriod, BillingReconciliationReport } from "@/types/billing-reconciliation-types";
 import { generatePdfFromBillingReconciliation } from "@/utils/pdf-generator";
+import {
+  BILLING_RECONCILIATION_INVOICE_STATUS_LABELS,
+  getReconciliationRowAmounts,
+  getReconciliationStatusLabel,
+  getReconciliationSummaryTotals,
+} from "@/utils/billing-reconciliation-format";
 import { cn } from "@/lib/utils";
 import { useFeatureActionGuard } from "@/hooks/use-permissions";
 import {
@@ -408,6 +414,10 @@ const escapeCsvCell = (value: string | number | null | undefined) => {
   return stringValue;
 };
 
+const formatCsvDate = (value?: string | null) => (value ? value.slice(0, 10) : "");
+
+const formatCsvAmount = (value: number) => Number(value || 0).toFixed(2);
+
 // Helper to calculate linked businesses count for plans
 const getLinkedCount = (profiles: BusinessProfile[], planName: string) => {
   return profiles
@@ -582,34 +592,109 @@ export function BillingSettings() {
     if (!reconciliationReport) return;
 
     const header = [
+      "Section",
       "Business",
       "Plan",
+      "Status",
+      "Details",
       "Billing Period Start",
       "Billing Period End",
-      "Last Billed",
+      "Paid On",
       "Next Billing",
       "Invoice",
-      "Amount",
+      "Subtotal",
+      "Discount",
+      "Tax",
+      "Total",
+      "Refunded",
+      "Net",
+      "Invoice Status",
+      "Invoice Created",
+      "Payment Attempts",
+      "Next Retry",
+      "Amount Due",
       "Currency",
       "Row Type",
-      "Match Status",
+      "Stripe Subscription ID",
     ];
+    const columnCount = header.length;
+    const totalColumnIndex = header.indexOf("Total");
 
-    const rows = reconciliationReport.rows.map((row) => [
+    const paidRows = reconciliationReport.rows.map((row) => {
+      const amounts = getReconciliationRowAmounts(row);
+      return [
+        "Paid",
+        row.businessName,
+        row.planName,
+        row.rowType === "unmatched" ? "Unattributed" : getReconciliationStatusLabel(row.subscriptionStatus),
+        row.detailLabel || "",
+        formatCsvDate(row.billingPeriodStart),
+        formatCsvDate(row.billingPeriodEnd),
+        formatCsvDate(row.lastBilledAt),
+        formatCsvDate(row.nextBillingAt),
+        row.invoiceNumber,
+        formatCsvAmount(amounts.subtotal),
+        formatCsvAmount(amounts.discount),
+        formatCsvAmount(amounts.tax),
+        formatCsvAmount(amounts.total),
+        formatCsvAmount(amounts.refunded),
+        formatCsvAmount(amounts.net),
+        "Paid",
+        "",
+        "",
+        "",
+        "",
+        row.currency,
+        row.rowType,
+        row.stripeSubscriptionId || "",
+      ];
+    });
+
+    const outstandingRows = (reconciliationReport.outstandingRows || []).map((row) => [
+      "Outstanding",
       row.businessName,
       row.planName,
-      row.billingPeriodStart || "",
-      row.billingPeriodEnd || "",
-      row.lastBilledAt || "",
-      row.nextBillingAt || "",
+      getReconciliationStatusLabel(row.subscriptionStatus),
+      row.detailLabel || "",
+      formatCsvDate(row.billingPeriodStart),
+      formatCsvDate(row.billingPeriodEnd),
+      "",
+      "",
       row.invoiceNumber,
-      row.amount,
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      BILLING_RECONCILIATION_INVOICE_STATUS_LABELS[row.invoiceStatus] || row.invoiceStatus,
+      formatCsvDate(row.createdAt),
+      row.attemptCount,
+      formatCsvDate(row.nextPaymentAttemptAt),
+      formatCsvAmount(row.amountRemaining),
       row.currency,
       row.rowType,
-      row.matchStatus,
+      row.stripeSubscriptionId || "",
     ]);
 
-    const csv = [header, ...rows]
+    const totals = getReconciliationSummaryTotals(reconciliationReport);
+    const summaryRows = [
+      ["Subtotal", totals.subtotal],
+      ["Discounts", totals.discount],
+      ["Tax", totals.tax],
+      ["Total charged", totals.totalCharged],
+      ["Refunds", totals.refunded],
+      ["Net collected", totals.netCollected],
+      [`Outstanding (${totals.outstandingCount} invoice${totals.outstandingCount === 1 ? "" : "s"}, not in totals)`, totals.outstanding],
+    ].map(([label, value]) => {
+      const line: (string | number)[] = Array(columnCount).fill("");
+      line[0] = "Summary";
+      line[1] = label;
+      line[totalColumnIndex] = formatCsvAmount(Number(value));
+      return line;
+    });
+
+    const csv = [header, ...paidRows, ...outstandingRows, Array(columnCount).fill(""), ...summaryRows]
       .map((line) => line.map((cell) => escapeCsvCell(cell)).join(","))
       .join("\n");
 

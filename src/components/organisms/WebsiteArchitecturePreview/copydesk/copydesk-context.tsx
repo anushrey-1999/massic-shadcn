@@ -155,7 +155,10 @@ export function CopydeskProvider({ businessId, pageId, children }: { businessId:
     pageId,
     open,
     openPanel,
-    closePanel: () => setOpen(false),
+    closePanel: () => {
+      setOpen(false);
+      clearPin();
+    },
     page,
     reportPage,
     pin,

@@ -391,7 +391,7 @@ function ConnectedPublish({
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground" htmlFor="sanity-web-v2-path">Publish slug</Label>
-                <Input id="sanity-web-v2-path" placeholder="/services/example" value={currentPath} maxLength={255}
+                <Input id="sanity-web-v2-path" placeholder="/services/example" value={currentPath}
                   disabled={busy || working} onChange={event => edit(event.target.value)} />
                 {(proposedUrl || baseUrl) && <p className="break-all font-mono text-xs text-muted-foreground">{proposedUrl || baseUrl}</p>}
               </div>

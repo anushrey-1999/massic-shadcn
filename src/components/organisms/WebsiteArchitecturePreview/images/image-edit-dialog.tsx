@@ -151,6 +151,13 @@ export function ImageEditDialog({
         className="sm:max-w-[480px]"
         onInteractOutside={(event) => { if (busy) event.preventDefault(); }}
         onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
+        onPaste={(event) => {
+          if (video || busy || source !== "upload") return;
+          const file = [...event.clipboardData.files].find((item) => item.type.startsWith("image/"));
+          if (!file) return;
+          event.preventDefault();
+          void startUpload(file);
+        }}
       >
         <DialogHeader>
           <DialogTitle className="pr-6 text-base font-medium leading-snug">{label}</DialogTitle>
@@ -166,15 +173,24 @@ export function ImageEditDialog({
             void submit();
           }}
         >
-          <div className="relative flex h-44 items-center justify-center overflow-hidden rounded-lg border border-general-border bg-general-secondary">
+          <div className={cn(
+            "relative flex h-44 items-center justify-center overflow-hidden rounded-lg",
+            video && previewUrl && previewStatus !== "failed" ? "bg-black" : "bg-general-secondary",
+          )}>
             {previewUrl && previewStatus !== "failed" ? (
               video ? (
                 <video key={previewUrl} src={previewUrl} controls preload="metadata" className="h-full w-full object-contain"
                   onError={() => updatePreview("failed")} />
               ) : (
-                /* eslint-disable-next-line @next/next/no-img-element -- previews any host the owner links */
-                <img key={previewUrl} src={previewUrl} alt="" referrerPolicy="no-referrer" className="h-full w-full object-contain"
-                  onLoad={() => updatePreview("loaded")} onError={() => updatePreview("failed")} />
+                <>
+                  {/* A blurred copy fills the frame so the whole image shows without bars or cropping. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element -- previews any host the owner links */}
+                  <img src={previewUrl} alt="" aria-hidden referrerPolicy="no-referrer"
+                    className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" />
+                  {/* eslint-disable-next-line @next/next/no-img-element -- previews any host the owner links */}
+                  <img key={previewUrl} src={previewUrl} alt="" referrerPolicy="no-referrer" className="relative h-full w-full object-contain"
+                    onLoad={() => updatePreview("loaded")} onError={() => updatePreview("failed")} />
+                </>
               )
             ) : (
               <div className="flex flex-col items-center gap-2 px-6 text-center text-general-muted-foreground">
@@ -188,9 +204,6 @@ export function ImageEditDialog({
             )}
             {checkingLink && previewStatus === "loading" && (
               <p role="status" className="absolute text-xs text-general-muted-foreground">Loading image preview…</p>
-            )}
-            {previewUrl && !valid && (
-              <span className="absolute top-2 left-2 rounded-sm bg-background/90 px-1.5 py-0.5 text-xs text-general-muted-foreground shadow-xs">Current</span>
             )}
           </div>
 
@@ -251,13 +264,18 @@ export function ImageEditDialog({
                     onDragLeave={() => setDragging(false)}
                     onDrop={onDrop}
                     className={cn(
-                      "flex w-full flex-col items-center gap-1.5 rounded-lg border border-dashed px-4 py-5 text-center transition-colors",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-60",
-                      dragging ? "border-primary bg-primary/5" : "border-general-border-three bg-background hover:bg-general-secondary",
+                      "group/drop flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-lg border border-dashed px-4 py-5 text-center transition-colors",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60",
+                      // Children ignore the pointer so dragging across them doesn't fire dragleave and flicker the state.
+                      "[&>*]:pointer-events-none",
+                      dragging
+                        ? "border-primary bg-primary/5"
+                        : "border-general-border-three bg-background hover:border-general-muted-foreground hover:bg-general-secondary",
                     )}
                   >
-                    <Upload aria-hidden className="size-4 text-general-muted-foreground" strokeWidth={1.5} />
-                    <span className="text-sm font-medium">Drop an image or browse</span>
+                    <Upload aria-hidden strokeWidth={1.5} className={cn("size-4 transition-transform motion-reduce:transition-none",
+                      dragging ? "-translate-y-0.5 text-primary" : "text-general-muted-foreground group-hover/drop:-translate-y-0.5")} />
+                    <span className="text-sm font-medium">{dragging ? "Drop to upload" : "Drop an image, paste one, or browse"}</span>
                     <span className="text-xs text-general-muted-foreground">JPG, PNG or WebP, up to 10 MB</span>
                   </button>
                 )}
@@ -275,6 +293,7 @@ export function ImageEditDialog({
               </Label>
               <Input
                 id="architecture-image-url"
+                autoFocus={source === "link" && !link}
                 inputMode="url"
                 autoComplete="off"
                 placeholder="https://"

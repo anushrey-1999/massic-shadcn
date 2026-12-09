@@ -13,6 +13,8 @@ import {
   CtaView,
   Field,
   FieldList,
+  IMAGE_CONTROL,
+  IMAGE_CONTROL_HIDDEN,
   ImageSlot,
   LinkView,
   Markdown,
@@ -881,10 +883,9 @@ export function SectionBlock({
           aria-pressed={revealed}
           onClick={() => setRevealed((value) => !value)}
           className={cn(
-            "absolute top-3 right-4 z-20 inline-flex items-center gap-1.5 rounded-md border border-general-border bg-background px-2 py-1",
-            "text-xs font-medium text-foreground shadow-xs transition-opacity hover:bg-general-secondary @2xl:right-8",
-            "focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-            revealed ? "opacity-100" : "opacity-0 group-hover/section:opacity-100",
+            IMAGE_CONTROL,
+            "top-3 right-4 @2xl:right-8",
+            revealed ? "opacity-100" : [IMAGE_CONTROL_HIDDEN, "group-hover/section:pointer-events-auto group-hover/section:opacity-100"],
           )}
         >
           <ImagePlus aria-hidden className="size-3" />

@@ -316,6 +316,15 @@ function changedUnder(paths: ReadonlySet<string> | undefined, path: string) {
  * section's layout has is the field an "Add image" creates. `always` keeps the empty frame when the field is missing,
  * as those layouts did.
  */
+/** The small floating button over an image or section; callers set its position and when it shows. */
+export const IMAGE_CONTROL = cn(
+  "absolute z-20 inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-general-border bg-background px-2 py-1",
+  "text-xs font-medium text-foreground shadow-xs transition-[opacity,background-color] hover:bg-general-secondary motion-reduce:transition-none",
+  "focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+);
+/** Hidden until hover or focus; an invisible control must not take clicks meant for the page. */
+export const IMAGE_CONTROL_HIDDEN = "pointer-events-none opacity-0";
+
 export function ImageSlot({
   fields, names, video = false, frame, always = false,
 }: {
@@ -365,6 +374,9 @@ export function ImageSlot({
     instanceId: instance, registryId: entry?.registryId ?? registryId, path, kind, asset: absent ? null : asset,
   });
   const cornerLabel = staged ? "Unsaved · Edit" : missing ? `Add ${noun}` : `Replace ${noun}`;
+  const pinned = frame === "cover" || staged;
+  // The whole image opens the editor, except a video (its controls need the clicks) and a cover (its copy panel sits on top).
+  const wholeImage = !missing && kind === "image" && frame !== "cover";
   return (
     <div
       data-architecture-image=""
@@ -376,30 +388,35 @@ export function ImageSlot({
           type="button"
           onClick={open}
           className={cn(
-            "flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-general-border-three",
-            "bg-muted px-4 py-3 text-center text-sm text-muted-foreground transition-colors hover:bg-general-secondary",
+            "group/add flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-general-border-three",
+            "bg-muted px-4 py-3 text-center text-sm text-muted-foreground transition-colors",
+            "hover:border-general-muted-foreground hover:bg-general-secondary hover:text-foreground",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
             frame ? FRAMES[frame] : "min-h-40",
           )}
         >
-          <ImagePlus aria-hidden className="size-5" strokeWidth={1.5} />
+          <ImagePlus aria-hidden className="size-5 transition-transform group-hover/add:scale-110 motion-reduce:transition-none" strokeWidth={1.5} />
           <span className="max-w-sm">{asset?.need || asset?.alt || `This section can show ${kind === "video" ? "a video" : "an image"}.`}</span>
-          <span className="text-xs font-medium text-foreground">
+          <span className="text-xs font-medium text-foreground underline-offset-2 group-hover/add:underline">
             {staged ? `Unsaved ${noun} · Edit` : absent ? `Optional · Add ${noun}` : `Add ${noun}`}
           </span>
         </button>
       ) : view}
+      {wholeImage && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden
+          onClick={open}
+          className="absolute inset-0 z-10 cursor-pointer rounded-[inherit] bg-black/0 transition-colors hover:bg-black/10 motion-reduce:transition-none"
+        />
+      )}
       {/* Cover images sit under the hero's copy panel, so their control stays visible above it. */}
       {(!missing || frame === "cover") && (
         <button
           type="button"
           onClick={open}
-          className={cn(
-            "absolute top-2 right-2 z-20 inline-flex items-center gap-1.5 rounded-md border border-general-border bg-background px-2 py-1",
-            "text-xs font-medium text-foreground shadow-xs transition-opacity hover:bg-general-secondary",
-            "focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-            frame === "cover" || staged ? "opacity-100" : "opacity-0 group-hover/image:opacity-100",
-          )}
+          className={cn(IMAGE_CONTROL, "top-2 right-2", pinned ? "opacity-100" : IMAGE_CONTROL_HIDDEN, !pinned && "group-hover/image:pointer-events-auto group-hover/image:opacity-100")}
         >
           {missing ? <ImagePlus aria-hidden className="size-3" /> : <Pencil aria-hidden className="size-3" />}
           {cornerLabel}

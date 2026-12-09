@@ -198,7 +198,8 @@ export function architectureEditError(error: unknown, fallback: string) {
   return typeof detail === "string" && detail.trim() ? detail : fallback;
 }
 
-export interface ArchitectureRestoreResult {
+/** Restore and image edits answer with the version they stored, or the current one when nothing changed. */
+export interface ArchitectureEditResult {
   version: PageVersion;
   created: boolean;
 }
@@ -214,7 +215,51 @@ export function useRestoreArchitectureVersion(businessId: string, pageId: string
       return await execute(`/content/website-architecture/versions/${version}/restore?${params}`, {
         method: "POST",
         baseURL: websiteArchitectureApiBase,
-      }) as ArchitectureRestoreResult;
+      }) as ArchitectureEditResult;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: architectureContentKey(businessId, pageId), exact: true }),
+  });
+}
+
+export interface ArchitectureImageEntry {
+  instance_id: string;
+  /** Dotted from the section, e.g. `fields.items.0.image_ref`. */
+  path: string;
+  url: string;
+  alt?: string;
+}
+
+export interface ArchitectureImagesRequest {
+  page_version: number;
+  initiated_at: string;
+  images: ArchitectureImageEntry[];
+}
+
+/** The `images[{n}]` entry a 400 names, so the caller can show the error beside that image. */
+export function architectureImageErrorIndex(error: unknown): number | null {
+  if (!isAxiosError(error) || error.response?.status !== 400) return null;
+  const detail: unknown = error.response.data?.detail;
+  const match = typeof detail === "string" ? /^images\[(\d+)\]/.exec(detail) : null;
+  return match ? Number(match[1]) : null;
+}
+
+export function isArchitectureEditConflict(error: unknown) {
+  return isAxiosError(error) && error.response?.status === 409;
+}
+
+/** Sets or adds page images in one call; the server stores it as one version. */
+export function useSaveArchitectureImages(businessId: string, pageId: string) {
+  const { execute } = useApi<unknown>({ platform: "python" });
+  const queryClient = useQueryClient();
+  return useMutation({
+    retry: false,
+    mutationFn: async (body: ArchitectureImagesRequest) => {
+      const params = new URLSearchParams({ business_id: businessId, page_id: pageId });
+      return await execute(`/content/website-architecture/images?${params}`, {
+        method: "POST",
+        baseURL: websiteArchitectureApiBase,
+        data: body,
+      }) as ArchitectureEditResult;
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: architectureContentKey(businessId, pageId), exact: true }),
   });

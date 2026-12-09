@@ -1,19 +1,22 @@
 "use client";
 
-import { createContext, useContext, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import {
+  createContext, useCallback, useContext, useMemo, useState, type ComponentProps, type KeyboardEvent, type ReactNode,
+} from "react";
+import { ImagePlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  AssetView,
   ArchitectureExportMode,
   ArchitectureFieldTagContext,
+  ArchitectureSectionImageSlots,
   ArchitectureSectionInstance,
   CtaView,
   Field,
   FieldList,
+  ImageSlot,
   LinkView,
   Markdown,
   PreviewLink,
-  assetOf,
   boolOf,
   ctaIn,
   fieldOf,
@@ -24,6 +27,7 @@ import {
   type AssetFrame,
   type FieldSource,
 } from "./architecture-section-fields";
+import { useArchitectureImages } from "./images/architecture-images-context";
 import type { ArchitectureAssemblySection, ArchitectureSectionFields } from "@/types/website-architecture-content-types";
 
 type Section = ArchitectureAssemblySection;
@@ -172,7 +176,7 @@ function ItemCard({ item, frame, row = false, emphasis = false }: { item: Fields
   const detail = fieldOf(item, "detail");
   return (
     <article className={cn(CARD, row && picture && "@xl:grid @xl:grid-cols-2 @xl:items-center", emphasis && "bg-muted")}>
-      {picture ? <AssetView asset={assetOf(picture)} frame={frame} /> : null}
+      <ImageSlot fields={item} names={["image_ref", "photo_ref"]} frame={frame} />
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         {textOf(item, "icon") && <span aria-hidden className="text-xl text-primary">{textOf(item, "icon")}</span>}
         {title.text && <ItemTitle><LinkView link={linkOf(item.link_ref ?? item.map_ref)}><Field source={title} /></LinkView></ItemTitle>}
@@ -189,6 +193,7 @@ function ItemCard({ item, frame, row = false, emphasis = false }: { item: Fields
 function Hero({ section, mode }: LayoutProps) {
   const fields = section.fields;
   const media = fields.media_ref ?? fields.image_ref;
+  const mediaNames = ["media_ref", "image_ref"] as const;
   const meta = [fieldOf(fields, "author"), fieldOf(fields, "date")];
   const copy = (
     <Panel section={section} lede={fieldOf(fields, "summary", "description")}>
@@ -199,7 +204,7 @@ function Hero({ section, mode }: LayoutProps) {
   if (mode === "overlay") {
     return (
       <div className="grid min-w-0 items-end overflow-hidden rounded-lg">
-        {media ? <div className="col-start-1 row-start-1 min-w-0"><AssetView asset={assetOf(media)} frame="cover" /></div> : null}
+        <div className="col-start-1 row-start-1 min-w-0"><ImageSlot fields={fields} names={mediaNames} frame="cover" /></div>
         <div className="z-10 col-start-1 row-start-1 min-w-0 bg-black/70 p-10 text-white [&_h1]:text-white [&_h2]:text-white [&_p]:text-white">
           {copy}
         </div>
@@ -210,7 +215,7 @@ function Hero({ section, mode }: LayoutProps) {
     return (
       <div className={SPLIT}>
         <div className={cn(SPLIT_COLUMN, section.config?.image_position === "right" && "@2xl:order-last")}>
-          <AssetView asset={assetOf(media)} frame="split" />
+          <ImageSlot fields={fields} names={mediaNames} frame="split" />
         </div>
         <div className={SPLIT_COLUMN}>{copy}</div>
       </div>
@@ -219,9 +224,9 @@ function Hero({ section, mode }: LayoutProps) {
   const after = mode === "showcase" || mode === "editorial";
   return (
     <div className={STACK}>
-      {media && !after ? <AssetView asset={assetOf(media)} /> : null}
+      {!after && <ImageSlot fields={fields} names={mediaNames} />}
       {copy}
-      {media && after ? <AssetView asset={assetOf(media)} /> : null}
+      {after && <ImageSlot fields={fields} names={mediaNames} />}
     </div>
   );
 }
@@ -257,8 +262,8 @@ function SplitLayout({ section, mode }: LayoutProps) {
     <div className={SPLIT}>
       <div className={cn(SPLIT_COLUMN, section.config?.[position] === "right" && "@2xl:order-last")}>
         {mode === "list" ? <Checklist items={records(fields, "items").map((item) => fieldOf(item, "text"))} />
-          : mode === "video" ? <AssetView video asset={assetOf(fields.video_ref)} />
-            : <AssetView asset={assetOf(fields.image_ref)} frame="split" />}
+          : mode === "video" ? <ImageSlot video always fields={fields} names={["video_ref"]} />
+            : <ImageSlot always fields={fields} names={["image_ref"]} frame="split" />}
       </div>
       <div className={SPLIT_COLUMN}>
         <Panel section={section} intro>
@@ -340,7 +345,7 @@ function ListLayout({ section, mode }: LayoutProps) {
           const when = fieldOf(item, "when");
           return (
             <li key={index} className={cn("min-w-0", numbered ? "list-item space-y-2 pl-1" : "grid gap-2", mode === "detail" && "border-t border-border py-5")}>
-              {item.image_ref ? <AssetView asset={assetOf(item.image_ref)} /> : null}
+              <ImageSlot fields={item} names={["image_ref"]} />
               {when.text && <span className={cn("block", MUTED)}><Field source={when} /></span>}
               {title.text && <ItemTitle><Field source={title} /></ItemTitle>}
               {detail.text && <p><Field source={detail} /></p>}
@@ -426,7 +431,7 @@ function PairedLayout({ section, mode }: LayoutProps) {
             {mode === "included" || mode === "pros" ? (
               <Checklist minus={field === "excluded" || field === "cons"} items={records(fields, field).map((item) => fieldOf(item, "text"))} />
             ) : mode === "media" ? (
-              <AssetView asset={assetOf(fields[field])} frame="media" />
+              <ImageSlot always fields={fields} names={[field]} frame="media" />
             ) : (
               <Prose source={fieldOf(fields, field)} />
             )}
@@ -624,8 +629,8 @@ function GalleryLayout({ section, mode }: LayoutProps) {
           const caption = fieldOf(item, "caption");
           return (
             <figure key={index} className={cn(STACK, mode === "scroll" && SCROLL_ITEM, span && "@xl:col-span-2")}>
-              {item.video_ref && !item.image_ref ? <AssetView video asset={assetOf(item.video_ref)} />
-                : <AssetView asset={assetOf(item.image_ref)} frame={mode === "video" ? undefined : span ? "wide" : "media"} />}
+              {mode === "video" || (item.video_ref && !item.image_ref) ? <ImageSlot video always fields={item} names={["video_ref"]} />
+                : <ImageSlot always fields={item} names={["image_ref"]} frame={span ? "wide" : "media"} />}
               {caption.text && <figcaption className={MUTED}><Field source={caption} /></figcaption>}
             </figure>
           );
@@ -824,6 +829,22 @@ export function SectionBlock({
 }) {
   const exporting = useContext(ArchitectureExportMode);
   const tags = useContext(ArchitectureFieldTagContext);
+  const images = useArchitectureImages();
+  const [absentImages, setAbsentImages] = useState<ReadonlySet<string>>(() => new Set());
+  const [revealed, setRevealed] = useState(false);
+  const report = useCallback((path: string, absent: boolean) => {
+    setAbsentImages((current) => {
+      if (current.has(path) === absent) return current;
+      const next = new Set(current);
+      if (absent) next.add(path);
+      else next.delete(path);
+      return next;
+    });
+  }, []);
+  const imageSlots = useMemo(
+    () => ({ registryId: section.registry_id, revealed, report }),
+    [report, revealed, section.registry_id],
+  );
   const gutter = !exporting && "px-4 @2xl:px-8";
   if (!hasSectionRenderer(section)) {
     return <p className={cn("py-6 text-sm text-muted-foreground", gutter)}>This section is unavailable in the preview.</p>;
@@ -831,6 +852,7 @@ export function SectionBlock({
   const [layout, mode] = SECTIONS[section.registry_id];
   const Layout = LAYOUTS[layout];
   const change = tags.enabled && !exporting ? tags.sections.get(section.instance_id) : undefined;
+  const canAddImages = Boolean(images?.enabled && !exporting && (absentImages.size > 0 || revealed));
   return (
     <section
       data-registry-id={section.registry_id}
@@ -842,7 +864,9 @@ export function SectionBlock({
         subtle && !exporting && "bg-muted/40",
         joined && "pt-0",
         closesNext && "pb-7 @2xl:pb-10",
-        change && "relative shadow-[inset_3px_0_0_0_var(--color-amber-400,#fbbf24)]",
+        (change || canAddImages) && "relative",
+        canAddImages && "group/section",
+        change && "shadow-[inset_3px_0_0_0_var(--color-amber-400,#fbbf24)]",
       )}
     >
       {change && (
@@ -850,11 +874,30 @@ export function SectionBlock({
           {SECTION_CHANGE_LABEL[change]}
         </span>
       )}
+      {canAddImages && (
+        <button
+          type="button"
+          data-architecture-image=""
+          aria-pressed={revealed}
+          onClick={() => setRevealed((value) => !value)}
+          className={cn(
+            "absolute top-3 right-4 z-20 inline-flex items-center gap-1.5 rounded-md border border-general-border bg-background px-2 py-1",
+            "text-xs font-medium text-foreground shadow-xs transition-opacity hover:bg-general-secondary @2xl:right-8",
+            "focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+            revealed ? "opacity-100" : "opacity-0 group-hover/section:opacity-100",
+          )}
+        >
+          <ImagePlus aria-hidden className="size-3" />
+          {revealed ? "Hide image slots" : "Add image"}
+        </button>
+      )}
       <div className={cn("min-w-0", READING.has(`${layout}:${mode}`) && "max-w-3xl")}>
         <ArchitectureSectionInstance.Provider value={section.instance_id}>
-          <MainHeading.Provider value={title}>
-            <Layout section={section} mode={mode} />
-          </MainHeading.Provider>
+          <ArchitectureSectionImageSlots.Provider value={imageSlots}>
+            <MainHeading.Provider value={title}>
+              <Layout section={section} mode={mode} />
+            </MainHeading.Provider>
+          </ArchitectureSectionImageSlots.Provider>
         </ArchitectureSectionInstance.Provider>
       </div>
     </section>

@@ -36,10 +36,11 @@ export function useCopydeskSelection(root: RefObject<HTMLElement | null>, enable
         setFloater({ x: last.right, y: last.bottom + 8, captured });
       });
     };
-    const fromRefine = (target: EventTarget | null) =>
-      target instanceof Element && Boolean(target.closest("[data-copydesk-refine]"));
+    // Refine and image controls are buttons over the page; a click on them is not a text selection.
+    const fromControl = (target: EventTarget | null) =>
+      target instanceof Element && Boolean(target.closest("[data-copydesk-refine], [data-architecture-image]"));
     const onMouseUp = (event: MouseEvent) => {
-      if (!fromRefine(event.target)) capture();
+      if (!fromControl(event.target)) capture();
     };
     const onKeyUp = (event: KeyboardEvent) => {
       if (SELECTION_KEYS.has(event.key)) capture();

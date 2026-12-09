@@ -22,6 +22,8 @@ import { api } from "@/hooks/use-api";
 import { useSanityConnection } from "@/hooks/use-sanity-connector";
 import { cn } from "@/lib/utils";
 import type { ArchitectureContentArtifact } from "@/types/website-architecture-content-types";
+import { useArchitectureImages } from "./images/architecture-images-context";
+import { PageImagesChecklist } from "./images/page-images-checklist";
 
 type Mode = "draft" | "live";
 type Status = "queued" | "writing" | "draft" | "published" | "verified" | "unverified" | "failed" | "restored" | "discarded";
@@ -97,6 +99,12 @@ const modeDescriptions: Record<NonNullable<Review["publishMode"]>, string> = {
   replacement: "Serves this page in place of the site’s own page at this URL. You can restore the original.",
 };
 
+/** Placeholders left on the page; publishing waits until each has an image. */
+function useMissingImages() {
+  const count = useArchitectureImages()?.index.placeholders.length ?? 0;
+  return { count, label: count ? `${count} image${count === 1 ? "" : "s"} to add before publishing` : undefined };
+}
+
 function strings(value: unknown) {
   return Array.isArray(value) ? value.filter((item: unknown): item is string => typeof item === "string") : [];
 }
@@ -159,6 +167,7 @@ export function SanityWebV2Publish({ businessId, artifact }: { businessId: strin
   const router = useRouter();
   const connection = useSanityConnection(businessId);
   const active = connection.data?.connected && connection.data.connection;
+  const missingImages = useMissingImages();
   const channels = () => {
     setOpen(false);
     router.push(`/business/${businessId}/web/v2?tab=settings`);
@@ -170,7 +179,8 @@ export function SanityWebV2Publish({ businessId, artifact }: { businessId: strin
       artifact={artifact} open={open} setOpen={setOpen} onConnect={channels} />
   ) : (
     <>
-      <PagePublishActionsButton onClick={() => setOpen(true)} />
+      <PagePublishActionsButton onClick={() => setOpen(true)}
+        attention={missingImages.count} attentionLabel={missingImages.label} />
       <PagePublishDialog open={open} onOpenChange={setOpen} contentLabel="page">
         <PagePublishDialogBody>
           {connection.isPending ? <PagePublishLoading /> : connection.isError ? (
@@ -253,8 +263,11 @@ function ConnectedPublish({
     onError: err => setFormError(getError(err)),
   });
 
+  const missingImages = useMissingImages();
+  const imagesSaving = useArchitectureImages()?.saving ?? false;
   const busy = preflight.isPending || submit.isPending || rollback.isPending;
   const working = inProgress(operation?.status);
+  const publishBlocked = busy || imagesSaving || missingImages.count > 0;
   const optimize = artifact.action === "OPTIMIZE";
   const hasLivePage = Boolean(operation?.committed && operation.revision && ["verified", "published", "unverified", "restored"].includes(operation.status));
   const hasDraft = operation?.status === "draft";
@@ -310,7 +323,8 @@ function ConnectedPublish({
 
   return (
     <>
-      <PagePublishActionsButton onClick={() => openDialog(true)} />
+      <PagePublishActionsButton onClick={() => openDialog(true)}
+        attention={missingImages.count} attentionLabel={missingImages.label} />
       <PagePublishDialog open={open} onOpenChange={openDialog} busy={busy} contentLabel="page">
         <PagePublishDialogBody>
           {status.isPending ? <PagePublishLoading /> : status.isError ? (
@@ -336,6 +350,7 @@ function ConnectedPublish({
             </div>
           ) : (
             <div className="min-w-0 space-y-4 rounded-lg bg-muted/20 py-4">
+              {!working && <PageImagesChecklist />}
               <div className="space-y-2">
                 <div className="overflow-hidden rounded-lg border border-general-border bg-background">
                   <div className="flex items-center gap-3 p-3">
@@ -412,10 +427,10 @@ function ConnectedPublish({
               <Button disabled><Loader2 className="size-4 animate-spin" />Publishing…</Button>
             ) : (
               <>
-                <Button variant="outline" disabled={busy} onClick={() => check("draft")}>
+                <Button variant="outline" disabled={publishBlocked} onClick={() => check("draft")}>
                   {preflight.isPending && mode === "draft" ? "Checking…" : draftLabel}
                 </Button>
-                <Button disabled={busy} onClick={() => check("live")}>
+                <Button disabled={publishBlocked} onClick={() => check("live")}>
                   {preflight.isPending && mode === "live" ? "Checking…" : publishLabel}
                 </Button>
               </>

@@ -1,14 +1,23 @@
 "use client";
 
-import { createContext, Fragment, useContext, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Element, ElementContent, Root } from "hast";
+import { ImagePlus, Pencil } from "lucide-react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
+import {
+  imageKindOf,
+  imageSlotKey,
+  isImageMissing,
+  sectionHasImageField,
+  type ArchitectureAsset,
+} from "@/lib/website-architecture-images";
 import type {
   ArchitectureSectionField,
   ArchitectureSectionFields,
 } from "@/types/website-architecture-content-types";
+import { useArchitectureImages } from "./images/architecture-images-context";
 
 export const ArchitecturePreviewSite = createContext<string | undefined>(undefined);
 export const ArchitectureExportMode = createContext(false);
@@ -158,12 +167,7 @@ interface LinkRef {
   url: string;
 }
 
-export interface Asset {
-  url: string;
-  alt: string;
-  placeholder: boolean;
-  need: string;
-}
+export type Asset = ArchitectureAsset;
 
 export function ctaOf(value: ArchitectureSectionField | undefined): Cta | null {
   const item = record(value);
@@ -287,6 +291,121 @@ export function AssetView({
           ? cn("block w-full rounded-lg", FRAMES[frame], graphic ? "object-scale-down p-6" : frame === "portrait" ? "object-cover object-top" : "object-cover")
           : "block h-auto max-h-128 w-full rounded-lg object-contain"}
     />
+  );
+}
+
+export interface SectionImageSlots {
+  registryId: string;
+  /** Shows slots for images the section could have but doesn't, so they can be added. */
+  revealed: boolean;
+  report: (path: string, absent: boolean) => void;
+}
+
+/** Set by each section in the live preview; slots report the image fields they would draw. */
+export const ArchitectureSectionImageSlots = createContext<SectionImageSlots | null>(null);
+
+function changedUnder(paths: ReadonlySet<string> | undefined, path: string) {
+  if (!paths) return false;
+  const prefix = `${path}.`;
+  for (const changed of paths) if (changed === path || changed.startsWith(prefix)) return true;
+  return false;
+}
+
+/**
+ * An image or video field the section draws: the first of `names` that is set. When none is, the first name the
+ * section's layout has is the field an "Add image" creates. `always` keeps the empty frame when the field is missing,
+ * as those layouts did.
+ */
+export function ImageSlot({
+  fields, names, video = false, frame, always = false,
+}: {
+  fields: ArchitectureSectionFields;
+  names: readonly string[];
+  video?: boolean;
+  frame?: AssetFrame;
+  always?: boolean;
+}) {
+  const images = useArchitectureImages();
+  const exporting = useContext(ArchitectureExportMode);
+  const instance = useContext(ArchitectureSectionInstance);
+  const tags = useContext(ArchitectureFieldTagContext);
+  const slots = useContext(ArchitectureSectionImageSlots);
+  const registryId = slots?.registryId ?? "";
+  const name = names.find((key) => fields[key] != null) ??
+    names.find((key) => sectionHasImageField(registryId, key)) ?? names[0];
+  const value = fields[name];
+  const path = `${pathOf(fields)}.${name}`;
+  const absent = value == null;
+  const editing = Boolean(images?.enabled && instance && !exporting);
+  const addable = absent && sectionHasImageField(registryId, name);
+  const report = slots?.report;
+
+  useEffect(() => {
+    if (!editing || always || !addable || !report) return;
+    report(path, true);
+    return () => report(path, false);
+  }, [addable, always, editing, path, report]);
+
+  const key = instance ? imageSlotKey(instance, path) : "";
+  const entry = images?.index.byKey.get(key);
+  const asset = entry?.asset ?? assetOf(value);
+  if (absent && !always && !(editing && addable && slots?.revealed)) return null;
+
+  const marked = Boolean(instance && tags.enabled && !exporting && changedUnder(tags.marked.get(instance), path));
+  const view = <AssetView asset={asset} video={video} frame={frame} />;
+  if (!editing || !images || !instance || (absent && !addable)) {
+    return marked ? <div data-field-change="" className="rounded-lg ring-2 ring-amber-400 ring-offset-2">{view}</div> : view;
+  }
+
+  const missing = entry ? entry.missing : isImageMissing(asset);
+  const kind = video ? "video" : imageKindOf(path);
+  const staged = images.drafts.has(key);
+  const noun = kind === "video" ? "video" : "image";
+  const open = () => images.open({
+    instanceId: instance, registryId: entry?.registryId ?? registryId, path, kind, asset: absent ? null : asset,
+  });
+  const cornerLabel = staged ? "Unsaved · Edit" : missing ? `Add ${noun}` : `Replace ${noun}`;
+  return (
+    <div
+      data-architecture-image=""
+      data-field-change={marked ? "" : undefined}
+      className={cn("group/image relative min-w-0 rounded-lg", marked && "ring-2 ring-amber-400 ring-offset-2")}
+    >
+      {missing ? (
+        <button
+          type="button"
+          onClick={open}
+          className={cn(
+            "flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-general-border-three",
+            "bg-muted px-4 py-3 text-center text-sm text-muted-foreground transition-colors hover:bg-general-secondary",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+            frame ? FRAMES[frame] : "min-h-40",
+          )}
+        >
+          <ImagePlus aria-hidden className="size-5" strokeWidth={1.5} />
+          <span className="max-w-sm">{asset?.need || asset?.alt || `This section can show ${kind === "video" ? "a video" : "an image"}.`}</span>
+          <span className="text-xs font-medium text-foreground">
+            {staged ? `Unsaved ${noun} · Edit` : absent ? `Optional · Add ${noun}` : `Add ${noun}`}
+          </span>
+        </button>
+      ) : view}
+      {/* Cover images sit under the hero's copy panel, so their control stays visible above it. */}
+      {(!missing || frame === "cover") && (
+        <button
+          type="button"
+          onClick={open}
+          className={cn(
+            "absolute top-2 right-2 z-20 inline-flex items-center gap-1.5 rounded-md border border-general-border bg-background px-2 py-1",
+            "text-xs font-medium text-foreground shadow-xs transition-opacity hover:bg-general-secondary",
+            "focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+            frame === "cover" || staged ? "opacity-100" : "opacity-0 group-hover/image:opacity-100",
+          )}
+        >
+          {missing ? <ImagePlus aria-hidden className="size-3" /> : <Pencil aria-hidden className="size-3" />}
+          {cornerLabel}
+        </button>
+      )}
+    </div>
   );
 }
 

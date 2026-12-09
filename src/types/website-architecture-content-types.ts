@@ -67,6 +67,8 @@ export interface ArchitectureContentArtifact {
   resolved_page_id?: string | null;
   /** Latest saved version of the current request; omitted until version 1 exists. */
   page_version?: number;
+  /** Identifies the current request; edits send it back so a replaced request is refused. */
+  initiated_at?: string;
   assembly?: {
     schema_version?: number;
     registry_version?: string;

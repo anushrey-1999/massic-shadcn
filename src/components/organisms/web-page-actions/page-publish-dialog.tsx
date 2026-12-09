@@ -8,8 +8,24 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-export function PagePublishActionsButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
-  return <Button className="gap-2" type="button" onClick={onClick} disabled={disabled}><Globe className="h-4 w-4" />Actions</Button>;
+/** `attention` counts what must be fixed before publishing, shown as a badge on the button. */
+export function PagePublishActionsButton({ onClick, disabled, attention, attentionLabel }: {
+  onClick: () => void;
+  disabled?: boolean;
+  attention?: number;
+  attentionLabel?: string;
+}) {
+  return (
+    <Button className="gap-2" type="button" onClick={onClick} disabled={disabled}>
+      <Globe className="h-4 w-4" />Actions
+      {!!attention && (
+        <span aria-label={attentionLabel} title={attentionLabel}
+          className="-mr-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-semibold leading-none text-amber-950">
+          {attention}
+        </span>
+      )}
+    </Button>
+  );
 }
 
 export function PageCopyButtons({ onCopyHtml, onCopyText, busy }: {
@@ -41,8 +57,8 @@ export function PagePublishDialog({ open, onOpenChange, contentLabel, busy, chil
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={!busy} className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-[560px]">
-        <DialogHeader>
+      <DialogContent showCloseButton={!busy} className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-[560px]">
+        <DialogHeader className="shrink-0">
           <DialogTitle>Publish to CMS</DialogTitle>
           <DialogDescription>{`Choose what to do with this ${contentLabel}.`}</DialogDescription>
         </DialogHeader>

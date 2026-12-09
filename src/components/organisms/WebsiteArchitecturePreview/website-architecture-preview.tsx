@@ -31,6 +31,7 @@ import { ChangesBar } from "./copydesk/changes-bar";
 import { CopydeskProvider, useCopydesk } from "./copydesk/copydesk-context";
 import { CopydeskWorkspace } from "./copydesk/copydesk-workspace";
 import { HelpMeWriteButton } from "./copydesk/help-me-write-button";
+import { ArchitectureImagesProvider } from "./images/architecture-images-context";
 
 const STAGE_MESSAGES: Record<ArchitectureContentStage, string> = {
   adhoc: "Finding where this page fits…",
@@ -42,6 +43,7 @@ const STAGE_MESSAGES: Record<ArchitectureContentStage, string> = {
 // The server's wording for the same conflicts (HTTP 409), shown before a send would hit them.
 const COPYDESK_RUNNING = "A request is running for this page. It can be edited when the request ends.";
 const COPYDESK_NO_VERSION = "This page has no saved version to edit.";
+const IMAGES_NEED_RELOAD = "Reload the page to edit its images.";
 
 const FAILURE_MESSAGES = new Map([
   ["page_busy", "The matching page already has a request in progress. Check its status in Web."],
@@ -267,6 +269,9 @@ function PreviewContent({
   return (
     <>
       {artifact && status === "success" && !noChange && destination == null ? (
+        <ArchitectureImagesProvider businessId={businessId} pageId={pageId} artifact={artifact}
+          enabled={editable && fieldTags.enabled}
+          blockedReason={editBlockedReason ?? (artifact.initiated_at ? null : IMAGES_NEED_RELOAD)}>
         <WebsiteArchitectureRenderer artifact={artifact} site={site} pageTitle={pageTitle}
           previewRef={editable ? previewRef : undefined} fieldTags={fieldTags} banner={<ChangesBar />} toolbarStart={
           <div className="flex min-w-0 items-center gap-1">
@@ -309,6 +314,7 @@ function PreviewContent({
             {canPublish && <SanityWebV2Publish key={pageId} businessId={businessId} artifact={artifact} />}
           </>
         } />
+        </ArchitectureImagesProvider>
       ) : (
         <section className="space-y-2 border-b pb-5">
           <PreviewBack href={backHref} />

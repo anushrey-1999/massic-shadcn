@@ -115,6 +115,7 @@ export interface UploadFeaturedImagePayload {
   fieldKey?: string;
   fieldLabel?: string | null;
   onProgress?: (progressPercent: number) => void;
+  signal?: AbortSignal;
 }
 
 function getErrorMessage(error: any, fallback: string) {
@@ -286,70 +287,78 @@ export function useClearCmsFieldImage() {
   });
 }
 
+/** Uploads an image to the Massic CDN: an upload session, a direct PUT to storage, then finalize. */
+export async function uploadCmsImage({
+  businessId, contentId, file, width, height, altText, platform, fieldKey, fieldLabel, onProgress, signal,
+}: UploadFeaturedImagePayload): Promise<CmsFeaturedImageAsset> {
+  const sessionPayload: CreateUploadSessionPayload = {
+    businessId,
+    contentId,
+    fileName: file.name,
+    mimeType: file.type,
+    fileSize: file.size,
+    width: width || null,
+    height: height || null,
+    altText: altText || "",
+  };
+
+  const sessionRes = await api.post<UploadSessionResponse>(
+    "/cms/media/featured-image/upload-session",
+    "node",
+    sessionPayload,
+    { signal }
+  );
+
+  if (!sessionRes?.success || !sessionRes?.data?.asset || !sessionRes?.data?.upload?.uploadUrl) {
+    throw new Error(sessionRes?.message || "Failed to create featured image upload session");
+  }
+
+  await appAxios.put(sessionRes.data.upload.uploadUrl, file, {
+    headers: sessionRes.data.upload.uploadHeaders,
+    signal,
+    onUploadProgress: (progressEvent) => {
+      if (!onProgress || !progressEvent.total) return;
+      const progressPercent = Math.min(
+        100,
+        Math.max(0, Math.round((progressEvent.loaded / progressEvent.total) * 100))
+      );
+      onProgress(progressPercent);
+    },
+  });
+
+  const finalizeRes = await api.post<FeaturedImageResponse>(
+    "/cms/media/featured-image/finalize",
+    "node",
+    {
+      businessId,
+      contentId,
+      assetId: sessionRes.data.asset.assetId,
+      width: width || null,
+      height: height || null,
+      altText: altText || "",
+      ...(platform && fieldKey
+        ? {
+            platform,
+            fieldKey,
+            fieldLabel: fieldLabel || "",
+          }
+        : {}),
+    },
+    { signal }
+  );
+
+  if (!finalizeRes?.success || !finalizeRes?.data?.asset) {
+    throw new Error(finalizeRes?.message || "Failed to finalize featured image");
+  }
+
+  return finalizeRes.data.asset;
+}
+
 export function useUploadCmsFeaturedImage() {
   const queryClient = useQueryClient();
 
   return useMutation<CmsFeaturedImageAsset, Error, UploadFeaturedImagePayload>({
-    mutationFn: async ({ businessId, contentId, file, width, height, altText, platform, fieldKey, fieldLabel, onProgress }) => {
-      const sessionPayload: CreateUploadSessionPayload = {
-        businessId,
-        contentId,
-        fileName: file.name,
-        mimeType: file.type,
-        fileSize: file.size,
-        width: width || null,
-        height: height || null,
-        altText: altText || "",
-      };
-
-      const sessionRes = await api.post<UploadSessionResponse>(
-        "/cms/media/featured-image/upload-session",
-        "node",
-        sessionPayload
-      );
-
-      if (!sessionRes?.success || !sessionRes?.data?.asset || !sessionRes?.data?.upload?.uploadUrl) {
-        throw new Error(sessionRes?.message || "Failed to create featured image upload session");
-      }
-
-      await appAxios.put(sessionRes.data.upload.uploadUrl, file, {
-        headers: sessionRes.data.upload.uploadHeaders,
-        onUploadProgress: (progressEvent) => {
-          if (!onProgress || !progressEvent.total) return;
-          const progressPercent = Math.min(
-            100,
-            Math.max(0, Math.round((progressEvent.loaded / progressEvent.total) * 100))
-          );
-          onProgress(progressPercent);
-        },
-      });
-
-      const finalizeRes = await api.post<FeaturedImageResponse>(
-        "/cms/media/featured-image/finalize",
-        "node",
-        {
-          businessId,
-          contentId,
-          assetId: sessionRes.data.asset.assetId,
-          width: width || null,
-          height: height || null,
-          altText: altText || "",
-          ...(platform && fieldKey
-            ? {
-                platform,
-                fieldKey,
-                fieldLabel: fieldLabel || "",
-              }
-            : {}),
-        }
-      );
-
-      if (!finalizeRes?.success || !finalizeRes?.data?.asset) {
-        throw new Error(finalizeRes?.message || "Failed to finalize featured image");
-      }
-
-      return finalizeRes.data.asset;
-    },
+    mutationFn: uploadCmsImage,
     onSuccess: (asset, variables) => {
       void queryClient.invalidateQueries({
         queryKey: featuredImageQueryKey(asset.businessId, asset.contentId),

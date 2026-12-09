@@ -42,11 +42,7 @@ export function metaLabel(field: MetaField) {
   return META_LABELS[field];
 }
 
-/** "hero.banner" reads as "Hero banner". */
-export function sectionLabel(registryId: string) {
-  const words = registryId.replace(/[._]+/g, " ").trim();
-  return words ? words[0].toUpperCase() + words.slice(1) : "Section";
-}
+export { sectionLabelOf as sectionLabel } from "@/lib/website-architecture-images";
 
 /** A short, plain description of a version's ops, e.g. "2 sections edited, 1 added". */
 export function changeSummary(version: PageVersion) {

@@ -1,7 +1,53 @@
 export type ArchitectureRequestStatus = "processing" | "success" | "error";
 export type ArchitectureContentMode = "auto" | "guided";
-export type ArchitectureContentStage = "adhoc" | "brief" | "writing" | "composition";
+export type ArchitectureContentStage = "adhoc" | "brief" | "writing" | "composition" | "review";
 export type ArchitectureCurrentStatus = "pending" | "processing" | "needs_answers" | "success" | "no_change" | "failed";
+
+export type ArchitectureFindingSeverity = "P0" | "P1" | "P2";
+export type ArchitectureFindingStatus = "open" | "waiting_answer" | "addressed" | "dismissed" | "resolved";
+export type ArchitectureFindingActor = "reviewer" | "content";
+
+export interface ArchitectureFindingHistoryEntry {
+  status: ArchitectureFindingStatus;
+  actor: ArchitectureFindingActor;
+  at: string;
+  round: number;
+  note: string;
+  quote?: string | null;
+  fix?: string | null;
+  question?: string | null;
+}
+
+export interface ArchitectureContentFinding {
+  id: string;
+  round: number;
+  rule_id: string;
+  severity: ArchitectureFindingSeverity;
+  quote: string;
+  fix?: string | null;
+  question?: string | null;
+  status: ArchitectureFindingStatus;
+  history?: ArchitectureFindingHistoryEntry[] | null;
+}
+
+export interface ArchitectureReviewRound {
+  number: number;
+  started_at: string;
+  finished_at?: string | null;
+  groups?: string[] | null;
+}
+
+export interface ArchitectureContentReview {
+  rounds?: ArchitectureReviewRound[] | null;
+  findings?: ArchitectureContentFinding[] | null;
+}
+
+export interface ArchitectureAssemblyChange {
+  section: string;
+  draft: string;
+  page: string;
+  reason: string;
+}
 
 export interface ArchitectureQuestion {
   text: string;
@@ -73,9 +119,11 @@ export interface ArchitectureContentArtifact {
     schema_version?: number;
     registry_version?: string;
     page?: { h1?: string | null };
-    meta?: { title_tag?: string | null };
+    meta?: { title_tag?: string | null; meta_description?: string | null };
     sections: ArchitectureAssemblySection[];
+    changes?: ArchitectureAssemblyChange[] | null;
   } | null;
+  review?: ArchitectureContentReview | null;
   package?: {
     page?: { h1?: string | null; title_tag?: string | null };
     draft?: string | null;

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import axios from "axios";
-import { CircleAlert, CircleCheck, ImageIcon, Link2, Loader2, Upload, X } from "lucide-react";
+import { CircleAlert, CircleCheck, ImageIcon, Link2, Loader2, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ import {
   ARCHITECTURE_IMAGE_TYPES,
   imageFileError,
   imageUrlError,
+  sectionImageRemovable,
   sectionLabelOf,
   type ArchitectureImageSlot,
 } from "@/lib/website-architecture-images";
@@ -44,7 +45,7 @@ function uploadError(error: unknown) {
 }
 
 export function ImageEditDialog({
-  slot, mode, draft, businessId, pageId, saving, onStage, onSave, onClose,
+  slot, mode, draft, businessId, pageId, saving, onStage, onSave, onRemove, onClose,
 }: {
   slot: ArchitectureImageSlot;
   mode: ImageEditMode;
@@ -54,26 +55,30 @@ export function ImageEditDialog({
   saving: boolean;
   onStage: (draft: ImageDraft) => void;
   onSave: (draft: ImageDraft) => Promise<boolean>;
+  onRemove?: () => Promise<boolean>;
   onClose: () => void;
 }) {
   const video = slot.kind === "video";
   const asset = slot.asset;
   const current = asset && !asset.placeholder && asset.url.trim() ? asset : null;
-  const [source, setSource] = useState<Source>(video || draft ? "link" : "upload");
-  const [link, setLink] = useState(draft?.url ?? current?.url ?? "");
+  const setDraft = draft && draft.kind !== "remove" ? draft : undefined;
+  const canRemove = Boolean(asset && onRemove && sectionImageRemovable(slot.registryId, slot.path));
+  const [source, setSource] = useState<Source>(video || setDraft ? "link" : "upload");
+  const [link, setLink] = useState(setDraft?.url ?? current?.url ?? "");
   const [linkTouched, setLinkTouched] = useState(false);
-  const [alt, setAlt] = useState(draft?.alt ?? current?.alt ?? "");
+  const [alt, setAlt] = useState(setDraft?.alt ?? current?.alt ?? "");
   const [upload, setUpload] = useState<UploadState | null>(null);
   const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState<{ url: string; status: "loading" | "loaded" | "failed" }>({ url: "", status: "loading" });
   const [submitting, setSubmitting] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => () => abort.current?.abort(), []);
 
   const uploading = Boolean(upload && !upload.url && !upload.error);
-  const busy = uploading || submitting || saving;
+  const busy = uploading || submitting || removing || saving;
   const url = (source === "upload" ? upload?.url ?? "" : link).trim();
   const linkError = source === "link" ? imageUrlError(link) : null;
   const valid = Boolean(url) && !imageUrlError(url);
@@ -131,7 +136,7 @@ export function ImageEditDialog({
 
   const submit = async () => {
     if (!canSubmit) return;
-    const next: ImageDraft = { slot, url, alt: alt.trim() };
+    const next: ImageDraft = { kind: "set", slot, url, alt: alt.trim() };
     if (mode === "stage") {
       onStage(next);
       onClose();
@@ -141,6 +146,14 @@ export function ImageEditDialog({
     const saved = await onSave(next);
     setSubmitting(false);
     if (saved) onClose();
+  };
+
+  const handleRemove = async () => {
+    if (!canRemove || !onRemove || busy) return;
+    setRemoving(true);
+    const removed = await onRemove();
+    setRemoving(false);
+    if (removed) onClose();
   };
 
   const error = draft?.error;
@@ -328,12 +341,28 @@ export function ImageEditDialog({
             </p>
           )}
 
-          <DialogFooter className="gap-2 sm:gap-2">
-            <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
-            <Button type="submit" disabled={!canSubmit}>
-              {(submitting || saving) && <Loader2 aria-hidden className="size-4 animate-spin" />}
-              {submitting || saving ? "Saving…" : mode === "stage" ? `Use this ${noun}` : unchanged ? "No changes" : `Save ${noun}`}
-            </Button>
+          <DialogFooter className="gap-2 sm:justify-between sm:gap-2">
+            <div>
+              {canRemove && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={busy}
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => void handleRemove()}
+                >
+                  {removing ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Trash2 aria-hidden className="size-4" />}
+                  {removing ? "Removing…" : `Remove ${noun}`}
+                </Button>
+              )}
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
+              <Button type="submit" disabled={!canSubmit}>
+                {(submitting || saving) && !removing && <Loader2 aria-hidden className="size-4 animate-spin" />}
+                {(submitting || saving) && !removing ? "Saving…" : mode === "stage" ? `Use this ${noun}` : unchanged ? "No changes" : `Save ${noun}`}
+              </Button>
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>

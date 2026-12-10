@@ -16,10 +16,13 @@ export function HelpMeWriteButton() {
       size="sm"
       disabled={Boolean(reason)}
       aria-pressed={open}
-      className={cn(open && "bg-secondary")}
+      className={cn(
+        "border-general-primary/25 bg-emerald-50/80 text-general-primary shadow-none hover:bg-emerald-100/70 hover:text-general-primary",
+        open && "border-general-primary/40 bg-emerald-100/80",
+      )}
       onClick={() => openPanel()}
     >
-      <Sparkles aria-hidden />
+      <Sparkles aria-hidden className="size-4 text-general-primary" />
       Help me write
     </Button>
   );

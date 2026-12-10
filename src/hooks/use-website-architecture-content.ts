@@ -221,7 +221,8 @@ export function useRestoreArchitectureVersion(businessId: string, pageId: string
   });
 }
 
-export interface ArchitectureImageEntry {
+export interface ArchitectureImageEditOp {
+  op: "image";
   instance_id: string;
   /** Dotted from the section, e.g. `fields.items.0.image_ref`. */
   path: string;
@@ -229,17 +230,35 @@ export interface ArchitectureImageEntry {
   alt?: string;
 }
 
-export interface ArchitectureImagesRequest {
-  page_version: number;
-  initiated_at: string;
-  images: ArchitectureImageEntry[];
+export interface ArchitectureImageRemovalEditOp {
+  op: "image_removal";
+  instance_id: string;
+  /** Dotted from the section, e.g. `fields.image_ref`. */
+  path: string;
 }
 
-/** The `images[{n}]` entry a 400 names, so the caller can show the error beside that image. */
-export function architectureImageErrorIndex(error: unknown): number | null {
+export interface ArchitectureMetaEditOp {
+  op: "meta";
+  title_tag?: string;
+  meta_description?: string;
+}
+
+export type ArchitecturePageEditOp =
+  | ArchitectureImageEditOp
+  | ArchitectureImageRemovalEditOp
+  | ArchitectureMetaEditOp;
+
+export interface ArchitecturePageEditsRequest {
+  page_version: number;
+  initiated_at: string;
+  edits: ArchitecturePageEditOp[];
+}
+
+/** The `edits[{n}]` entry a 400 names, so the caller can show the error beside that edit. */
+export function architectureEditErrorIndex(error: unknown): number | null {
   if (!isAxiosError(error) || error.response?.status !== 400) return null;
   const detail: unknown = error.response.data?.detail;
-  const match = typeof detail === "string" ? /^images\[(\d+)\]/.exec(detail) : null;
+  const match = typeof detail === "string" ? /^edits\[(\d+)\]/.exec(detail) : null;
   return match ? Number(match[1]) : null;
 }
 
@@ -247,19 +266,42 @@ export function isArchitectureEditConflict(error: unknown) {
   return isAxiosError(error) && error.response?.status === 409;
 }
 
-/** Sets or adds page images in one call; the server stores it as one version. */
-export function useSaveArchitectureImages(businessId: string, pageId: string) {
+/** Applies image sets, image removals, and/or SEO meta edits in one call; the server stores them as one version. */
+export function useSaveArchitectureEdits(businessId: string, pageId: string) {
   const { execute } = useApi<unknown>({ platform: "python" });
   const queryClient = useQueryClient();
   return useMutation({
     retry: false,
-    mutationFn: async (body: ArchitectureImagesRequest) => {
+    mutationFn: async (body: ArchitecturePageEditsRequest) => {
       const params = new URLSearchParams({ business_id: businessId, page_id: pageId });
-      return await execute(`/content/website-architecture/images?${params}`, {
+      return await execute(`/content/website-architecture/edits?${params}`, {
         method: "POST",
         baseURL: websiteArchitectureApiBase,
         data: body,
       }) as ArchitectureEditResult;
+    },
+    onSuccess: (result, variables) => {
+      const queryKey = architectureContentKey(businessId, pageId);
+      queryClient.setQueryData<ArchitectureContentArtifact | null>(queryKey, (previous) => {
+        if (!previous) return previous;
+        let nextMeta = previous.assembly?.meta;
+        for (const edit of variables.edits) {
+          if (edit.op === "meta") {
+            nextMeta = {
+              ...nextMeta,
+              ...(edit.title_tag !== undefined ? { title_tag: edit.title_tag } : {}),
+              ...(edit.meta_description !== undefined ? { meta_description: edit.meta_description } : {}),
+            };
+          }
+        }
+        return {
+          ...previous,
+          page_version: result.version.version,
+          assembly: previous.assembly
+            ? { ...previous.assembly, meta: nextMeta }
+            : previous.assembly,
+        };
+      });
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: architectureContentKey(businessId, pageId), exact: true }),
   });

@@ -33,8 +33,9 @@ function Thumbnail({ kind, url }: { kind: ArchitectureImageEntry["kind"]; url?: 
 export function PageImagesChecklist() {
   const images = useArchitectureImages();
   if (!images || !images.index.list.length) return null;
-  const { index, drafts, open, save, saving, enabled, blockedReason } = images;
+  const { index, drafts, clearDraft, open, save, saving, enabled, blockedReason } = images;
   const ready = [...drafts.keys()].filter((key) => index.byKey.has(key));
+  const hasRemovals = ready.some((key) => drafts.get(key)?.kind === "remove");
   const count = index.placeholders.length;
 
   return (
@@ -56,30 +57,46 @@ export function PageImagesChecklist() {
           {index.list.map((entry) => {
             const key = imageSlotKey(entry.instanceId, entry.path);
             const draft = drafts.get(key);
+            const stagedRemoval = draft?.kind === "remove";
+            const stagedUrl = draft && draft.kind !== "remove" ? draft.url : undefined;
             const noun = entry.kind === "video" ? "video" : "image";
             const label = entry.asset.need || entry.asset.alt || (entry.kind === "video" ? "Video" : "Image");
-            const action = draft ? "Change" : entry.missing ? `Add ${noun}` : `Replace ${noun}`;
+            const action = stagedRemoval ? "Undo" : draft ? "Change" : entry.missing ? `Add ${noun}` : `Replace ${noun}`;
             const where = [entry.sectionLabel, itemLabel(entry.path)].filter(Boolean).join(" · ");
             return (
               <li key={key} className="flex items-center gap-3 p-2.5">
-                <Thumbnail kind={entry.kind} url={draft?.url ?? (entry.missing ? undefined : entry.asset.url)} />
+                <div className={cn(stagedRemoval && "opacity-40")}>
+                  <Thumbnail kind={entry.kind} url={stagedUrl ?? (entry.missing ? undefined : entry.asset.url)} />
+                </div>
                 <div className="min-w-0 flex-1">
-                  <p className="flex min-w-0 items-start gap-1 text-sm">
-                    {entry.missing && <span aria-hidden className="shrink-0 font-medium text-destructive">*</span>}
+                  <p className={cn("flex min-w-0 items-start gap-1 text-sm", stagedRemoval && "line-through text-muted-foreground")}>
+                    {entry.missing && !stagedRemoval && <span aria-hidden className="shrink-0 font-medium text-destructive">*</span>}
                     <span className="line-clamp-2 min-w-0 wrap-anywhere">{label}</span>
-                    {entry.missing && <span className="sr-only">(required)</span>}
+                    {entry.missing && !stagedRemoval && <span className="sr-only">(required)</span>}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">{where}</p>
                   {draft && (
                     <p role={draft.error ? "alert" : undefined}
-                      className={cn("mt-0.5 flex items-center gap-1 text-xs", draft.error ? "text-destructive" : "text-emerald-700")}>
+                      className={cn(
+                        "mt-0.5 flex items-center gap-1 text-xs",
+                        draft.error ? "text-destructive" : stagedRemoval ? "text-amber-700" : "text-emerald-700",
+                      )}>
                       {draft.error ? <CircleAlert aria-hidden className="size-3 shrink-0" /> : <CircleCheck aria-hidden className="size-3 shrink-0" />}
-                      <span className="min-w-0 wrap-break-word">{draft.error ?? "Ready to save"}</span>
+                      <span className="min-w-0 wrap-break-word">
+                        {draft.error ?? (stagedRemoval ? "Marked for removal" : "Ready to save")}
+                      </span>
                     </p>
                   )}
                 </div>
-                <Button type="button" size="sm" variant="outline" className="shrink-0" disabled={!enabled || saving}
-                  aria-label={`${action}: ${label} (${where})`} onClick={() => open(entry, "stage")}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0"
+                  disabled={!enabled || saving}
+                  aria-label={`${action}: ${label} (${where})`}
+                  onClick={() => (stagedRemoval ? clearDraft(key) : open(entry, "stage"))}
+                >
                   {action}
                 </Button>
               </li>
@@ -92,7 +109,11 @@ export function PageImagesChecklist() {
         <div className="flex justify-end">
           <Button type="button" size="sm" disabled={!enabled || saving} onClick={() => void save(ready)}>
             {saving && <Loader2 className="size-4 animate-spin" />}
-            {saving ? "Saving…" : ready.length === 1 ? "Save 1 image" : `Save ${ready.length} images`}
+            {saving
+              ? "Saving…"
+              : hasRemovals
+                ? ready.length === 1 ? "Save 1 change" : `Save ${ready.length} changes`
+                : ready.length === 1 ? "Save 1 image" : `Save ${ready.length} images`}
           </Button>
         </div>
       )}

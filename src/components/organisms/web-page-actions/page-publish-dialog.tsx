@@ -1,10 +1,11 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { FileCode, FileText, Globe, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Copy, FileCode, FileText, Globe, Loader2 } from "lucide-react";
 import { Typography } from "@/components/ui/typography";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -25,6 +26,69 @@ export function PagePublishActionsButton({ onClick, disabled, attention, attenti
         </span>
       )}
     </Button>
+  );
+}
+
+export function PageCopyMenu({ onCopyHtml, onCopyText, busy }: {
+  onCopyHtml: () => void;
+  onCopyText: () => void;
+  busy?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const closeTimer = useRef<number | null>(null);
+
+  const cancelClose = () => {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimer.current = window.setTimeout(() => setOpen(false), 150);
+  };
+
+  useEffect(() => () => cancelClose(), []);
+
+  return (
+    <DropdownMenu modal={false} open={open} onOpenChange={(next) => {
+      cancelClose();
+      setOpen(next);
+    }}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Copy page"
+          disabled={busy}
+          onMouseEnter={() => {
+            if (busy) return;
+            cancelClose();
+            setOpen(true);
+          }}
+          onMouseLeave={scheduleClose}
+        >
+          {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Copy aria-hidden className="size-4" />}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        sideOffset={6}
+        onMouseEnter={cancelClose}
+        onMouseLeave={scheduleClose}
+      >
+        <DropdownMenuItem className="cursor-pointer gap-2" disabled={busy} onSelect={onCopyHtml}>
+          <FileCode aria-hidden className="size-4 text-general-muted-foreground" />
+          Copy HTML
+        </DropdownMenuItem>
+        <DropdownMenuItem className="cursor-pointer gap-2" disabled={busy} onSelect={onCopyText}>
+          <FileText aria-hidden className="size-4 text-general-muted-foreground" />
+          Copy Text
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

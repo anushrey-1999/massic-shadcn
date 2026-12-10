@@ -45,7 +45,8 @@ export function SmartSitemapPathTooltip({
 /** Path with the folder part muted and the last segment emphasized. */
 export function SmartSitemapPathCell({ path, className }: { path: string; className?: string }) {
   const text = decodePath(path)
-  const slash = text.lastIndexOf("/")
+  const trimmed = text.length > 1 && text.endsWith("/") ? text.slice(0, -1) : text
+  const slash = trimmed.lastIndexOf("/")
   const folder = slash > 0 ? text.slice(0, slash + 1) : ""
   const leaf = slash > 0 ? text.slice(slash + 1) : text
   return (

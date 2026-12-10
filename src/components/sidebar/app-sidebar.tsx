@@ -12,10 +12,7 @@ import { useAuthStore } from '@/store/auth-store'
 import { useBusinessStore } from '@/store/business-store'
 import { useScrollBlurEffect } from '@/hooks/use-scroll-blur-effect'
 import { toast } from 'sonner'
-import {
-  businessWebHref,
-  isBusinessAnalyticsRoute,
-} from '@/lib/business-navigation'
+import { businessWebHref, isBusinessAnalyticsRoute } from '@/lib/business-navigation'
 import { cn } from '@/lib/utils'
 import {
   Sidebar,

@@ -40,6 +40,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { useAppSidebarCollapsed } from './use-app-sidebar-collapsed'
+import { FooterAction, NavItem as SidebarNavItem, SIDEBAR_ITEM_CLASS, SIDEBAR_SUB_ITEM_CLASS } from './sidebar-nav-items'
 
 const FAVICON_URL = 'https://www.google.com/s2/favicons?domain='
 
@@ -77,96 +78,27 @@ function BusinessIcon({ website, name, size = 'sm' }: BusinessIconProps) {
   )
 }
 
-interface NavItemProps {
-  href: string
-  icon: React.ComponentType<{ className?: string }>
-  label: string
-  isActive: boolean
-  disabled?: boolean
-  onClick?: () => void
-  isCollapsed?: boolean
-}
+type NavItemProps = React.ComponentProps<typeof SidebarNavItem> & { disabled?: boolean }
 
-function NavItem({ href, icon: Icon, label, isActive, disabled, onClick, isCollapsed }: NavItemProps) {
-  if (disabled) {
-    return (
-      <SidebarMenuItem>
-        <SidebarMenuButton
-          disabled
-          className={cn('py-4 opacity-40 cursor-not-allowed', isCollapsed ? 'justify-center pl-0' : 'pl-4')}
-        >
-          <Icon className="h-4 w-4 shrink-0" />
-          {!isCollapsed && <span>{label}</span>}
-        </SidebarMenuButton>
-      </SidebarMenuItem>
-    )
-  }
+function NavItem({ disabled, ...props }: NavItemProps) {
+  if (!disabled) return <SidebarNavItem {...props} />
 
+  const { icon: Icon, label, isCollapsed } = props
   return (
     <SidebarMenuItem>
-      <div className="relative">
-        {isActive && !isCollapsed && (
-          <div className="absolute left-0 top-0 bottom-0 w-1 bg-black dark:bg-white rounded-r-full z-10" />
-        )}
-        <SidebarMenuButton
-          asChild
-          isActive={isActive}
-          className={cn('py-4 cursor-pointer', isCollapsed ? 'justify-center pl-0' : 'pl-4')}
-          onClick={onClick}
-        >
-          <Link href={href}>
-            <Icon className="h-4 w-4 shrink-0" />
-            {!isCollapsed && <span>{label}</span>}
-          </Link>
-        </SidebarMenuButton>
-      </div>
+      <SidebarMenuButton
+        disabled
+        className={cn(SIDEBAR_ITEM_CLASS, isCollapsed && 'justify-center px-0')}
+      >
+        <Icon className="size-[13.25px]!" strokeWidth={1.5} aria-hidden />
+        <span className={cn(isCollapsed && 'sr-only')}>{label}</span>
+      </SidebarMenuButton>
     </SidebarMenuItem>
   )
 }
 
-interface FooterActionProps {
-  href?: string
-  icon: React.ComponentType<{ className?: string }>
-  label: string
-  isActive: boolean
-  onClick?: () => void
-  isCollapsed?: boolean
-}
-
-function FooterAction({ href, icon: Icon, label, isActive, onClick, isCollapsed }: FooterActionProps) {
-  return (
-    <SidebarMenuItem>
-      <div className="relative">
-        {isActive && !isCollapsed && (
-          <div className="absolute left-0 top-0 bottom-0 w-1 bg-black dark:bg-white rounded-r-full z-10" />
-        )}
-        {onClick ? (
-          <SidebarMenuButton
-            onClick={onClick}
-            isActive={isActive}
-            className={cn('py-4 cursor-pointer w-full', isCollapsed ? 'justify-center pl-0' : 'pl-4')}
-          >
-            <Icon className="h-4 w-4 shrink-0" />
-            {!isCollapsed && <span>{label}</span>}
-          </SidebarMenuButton>
-        ) : (
-          <SidebarMenuButton
-            asChild
-            isActive={isActive}
-            className={cn('py-4 cursor-pointer', isCollapsed ? 'justify-center pl-0' : 'pl-4')}
-          >
-            <Link href={href!}>
-              <Icon className="h-4 w-4 shrink-0" />
-              {!isCollapsed && <span>{label}</span>}
-            </Link>
-          </SidebarMenuButton>
-        )}
-      </div>
-    </SidebarMenuItem>
-  )
-}
-
-export default function SingleBusinessSidebar() {
+export default function SingleBusinessSidebar({ drawerClose }: { drawerClose?: React.ReactNode }) {
+  const inDrawer = Boolean(drawerClose)
   const pathname = usePathname()
   const router = useRouter()
   const logout = useLogout()
@@ -174,7 +106,8 @@ export default function SingleBusinessSidebar() {
 
   const { profiles, sidebarDataLoading } = useBusinessProfiles()
 
-  const [isCollapsed, setIsCollapsed] = useAppSidebarCollapsed()
+  const [desktopCollapsed, setIsCollapsed] = useAppSidebarCollapsed()
+  const isCollapsed = !inDrawer && desktopCollapsed
 
   const userName = user?.username || user?.email || 'User'
 
@@ -230,7 +163,6 @@ export default function SingleBusinessSidebar() {
   const footerItems = [
     { href: '/settings', icon: Settings, label: 'Settings' },
     { href: '/notifications', icon: Bell, label: 'Notifications' },
-    { icon: LogOut, label: 'Logout', onClick: handleLogout },
   ]
 
   const renderBusinessSection = () => {
@@ -396,24 +328,25 @@ export default function SingleBusinessSidebar() {
               href={`/business/${business.UniqueId}/profile`}
               icon={Settings}
               label="Settings"
-              isActive={isBusinessProfileRoute(pathname, business.UniqueId)}
+              isActive={isCollapsed && isBusinessProfileRoute(pathname, business.UniqueId)}
               isCollapsed={isCollapsed}
             />
             {!isCollapsed && isBusinessProfileRoute(pathname, business.UniqueId) && (
-              <SidebarMenuSub className="ml-5 mt-0.5 border-l-2 border-general-border">
+              <SidebarMenuSub className="ml-5 mt-0.5">
                 {[
                   { label: 'Profile', slug: 'profile' },
                   { label: 'Agents', slug: 'customer-agent' },
                 ].map((item) => {
                   const href = `/business/${business.UniqueId}/${item.slug}`
+                  const isCurrent = pathname === href || pathname.startsWith(`${href}/`)
                   return (
                     <SidebarMenuSubItem key={item.slug}>
                       <SidebarMenuSubButton
                         asChild
-                        isActive={pathname.startsWith(href)}
-                        className="w-full cursor-pointer py-4 text-general-muted-foreground hover:bg-general-border hover:text-general-unofficial-foreground-alt data-[active=true]:bg-general-border data-[active=true]:text-general-unofficial-foreground-alt"
+                        isActive={isCurrent}
+                        className={SIDEBAR_SUB_ITEM_CLASS}
                       >
-                        <Link href={href}>{item.label}</Link>
+                        <Link href={href} aria-current={isCurrent ? 'page' : undefined}>{item.label}</Link>
                       </SidebarMenuSubButton>
                     </SidebarMenuSubItem>
                   )
@@ -428,28 +361,33 @@ export default function SingleBusinessSidebar() {
 
   return (
     <>
-      <div className="relative h-svh shrink-0">
-        <button
-          onClick={() => setIsCollapsed(!isCollapsed)}
-          className="absolute top-4 -right-3 z-30 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white border border-sidebar-border hover:bg-sidebar-accent transition-colors cursor-pointer shadow-sm"
-        >
-          {isCollapsed
-            ? <ChevronRight className="h-4 w-4" />
-            : <ChevronLeft className="h-4 w-4" />
-          }
-        </button>
+      <div className={cn('relative shrink-0', inDrawer ? 'h-full min-h-0' : 'h-svh')}>
+        {!inDrawer && (
+          <button
+            type="button"
+            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={() => setIsCollapsed(!isCollapsed)}
+            className="absolute top-4 -right-3 z-30 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-foreground-light border border-sidebar-border hover:bg-general-border focus-visible:ring-2 focus-visible:ring-sidebar-ring transition-colors cursor-pointer shadow-xs"
+          >
+            {isCollapsed
+              ? <ChevronRight className="h-4 w-4" />
+              : <ChevronLeft className="h-4 w-4" />
+            }
+          </button>
+        )}
         <Sidebar
           collapsible="none"
-          className="h-screen bg-white overflow-x-hidden transition-[width] duration-200"
-          style={{ width: isCollapsed ? '3.5rem' : undefined }}
+          className="h-full border-sidebar-border bg-sidebar overflow-x-hidden transition-[width] duration-200 motion-reduce:transition-none"
+          style={{ width: inDrawer ? '100%' : isCollapsed ? '3.5rem' : undefined }}
         >
           <SidebarHeader className="border-b border-sidebar-border shrink-0">
-            <div className={cn('flex items-center py-4', isCollapsed ? 'justify-center px-2' : 'justify-start px-4')}>
+            <div className={cn('flex items-center py-4', isCollapsed ? 'justify-center px-2' : 'justify-between px-4')}>
               {isCollapsed ? (
                 <img src="/massic-logo-green.svg" alt="Massic" className="h-6 w-6 opacity-60" style={{ filter: 'brightness(0)' }} />
               ) : (
-                <h1 className="text-lg font-semibold text-foreground">Massic</h1>
+                <h1 className="text-lg font-medium text-foreground">Massic</h1>
               )}
+              {drawerClose}
             </div>
           </SidebarHeader>
 
@@ -466,21 +404,21 @@ export default function SingleBusinessSidebar() {
         <SidebarFooter className="px-1 py-5 shrink-0">
           {!isCollapsed && (
             <div className="mb-1 px-4">
-              <p className="text-sm font-medium text-foreground">{userName}</p>
+              <p className="truncate text-sm text-general-muted-foreground" title={userName}>{userName}</p>
             </div>
           )}
           <SidebarMenu className="gap-1">
             {footerItems.map((item) => (
-              <FooterAction
+              <NavItem
                 key={item.label}
                 href={item.href}
                 icon={item.icon}
                 label={item.label}
-                isActive={item.href ? pathname === item.href : false}
-                onClick={item.onClick}
+                isActive={pathname === item.href}
                 isCollapsed={isCollapsed}
               />
             ))}
+            <FooterAction icon={LogOut} label="Logout" onClick={handleLogout} isCollapsed={isCollapsed} />
           </SidebarMenu>
         </SidebarFooter>
       </Sidebar>
@@ -494,11 +432,11 @@ export default function SingleBusinessSidebar() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowLogoutDialog(false)}>
+            <Button variant="outline" disabled={logout.isPending} onClick={() => setShowLogoutDialog(false)}>
               Cancel
             </Button>
-            <Button variant="destructive" onClick={confirmLogout}>
-              Logout
+            <Button variant="destructive" disabled={logout.isPending} onClick={confirmLogout}>
+              {logout.isPending ? 'Logging out…' : 'Logout'}
             </Button>
           </DialogFooter>
         </DialogContent>

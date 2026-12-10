@@ -3,7 +3,7 @@
 import { useRef, useState, type ReactNode, type Ref } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { toast } from "sonner";
-import { PageCopyButtons } from "@/components/organisms/web-page-actions/page-publish-dialog";
+import { PageCopyMenu } from "@/components/organisms/web-page-actions/page-publish-dialog";
 import { copyToClipboard } from "@/utils/clipboard";
 import type {
   ArchitectureAssemblySection,
@@ -51,8 +51,12 @@ export function WebsiteArchitectureRenderer({
   previewRef,
   fieldTags = NO_FIELD_TAGS,
   banner,
+  docStartActions,
+  docEndActions,
+  docHeader,
   actions,
   toolbarStart,
+  footer,
 }: RendererProps & {
   exportRef?: Ref<HTMLElement>;
   previewRef?: Ref<HTMLElement>;
@@ -60,8 +64,16 @@ export function WebsiteArchitectureRenderer({
   fieldTags?: ArchitectureFieldTags;
   /** Shown between the toolbar and the page, e.g. the last edit's changes. */
   banner?: ReactNode;
+  /** Left side of the document-attached utility bar inside the preview card. */
+  docStartActions?: ReactNode;
+  /** Right side of the document-attached utility bar, beside Copy. */
+  docEndActions?: ReactNode;
+  /** Optional header strip at the top of the scrollable card body (never exported). */
+  docHeader?: ReactNode;
   actions?: ReactNode;
   toolbarStart?: ReactNode;
+  /** Optional content rendered at the bottom of the scrollable preview pane (never exported). */
+  footer?: ReactNode;
 }) {
   const assembly = artifact.assembly;
   const sections = Array.isArray(assembly?.sections) ? assembly.sections.filter(isAssemblySection) : [];
@@ -82,11 +94,15 @@ export function WebsiteArchitectureRenderer({
     );
   }
 
-  const title = (showAssembly ? assembly?.page?.h1?.trim() : undefined) ||
-    legacyPackage?.page?.h1?.trim() || legacyPackage?.page?.title_tag?.trim() || pageTitle;
   const firstSection = sections[0];
-  const titleInAssembly = Boolean(showAssembly && title && firstSection && hasSectionRenderer(firstSection) &&
-    /^(hero|header)\./.test(firstSection.registry_id) && textOf(firstSection.fields, "heading").trim() === title);
+  const firstHeroHeading =
+    showAssembly && firstSection && hasSectionRenderer(firstSection) && /^(hero|header)\./.test(firstSection.registry_id)
+      ? textOf(firstSection.fields, "heading").trim()
+      : "";
+  const title = showAssembly
+    ? (assembly?.page?.h1?.trim() || firstHeroHeading || undefined)
+    : (legacyPackage?.page?.h1?.trim() || legacyPackage?.page?.title_tag?.trim() || pageTitle);
+  const titleInAssembly = Boolean(showAssembly && title && firstHeroHeading === title);
   const titleInDraft = !showAssembly && Boolean(draft && /^#\s/.test(draft));
   const gutter = exportRef ? undefined : "px-4 @2xl:px-8";
   let bands = 0;
@@ -100,45 +116,65 @@ export function WebsiteArchitectureRenderer({
     <ArchitecturePreviewSite.Provider value={site}>
     <ArchitectureFieldTagContext.Provider value={exportRef ? NO_FIELD_TAGS : fieldTags}>
       {!exportRef && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {toolbarStart}
-          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
-            <CopyArchitectureContent artifact={artifact} site={site} pageTitle={pageTitle} />
+        <div className="flex shrink-0 items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">{toolbarStart}</div>
+          <div className="flex shrink-0 items-center gap-2">
             {actions}
           </div>
         </div>
       )}
-      {!exportRef && banner}
-      <article
-        ref={exportRef ?? previewRef}
-        aria-label="Generated website page"
+      {!exportRef && banner && <div className="shrink-0">{banner}</div>}
+      <div
         className={exportRef
-          ? "@container mx-auto w-full max-w-4xl min-w-0 break-words text-neutral-900"
-          : "@container w-full min-w-0 overflow-hidden break-words rounded-lg border bg-background text-foreground"}
+          ? undefined
+          : "flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-lg border border-general-border bg-background"}
       >
-        {title && !titleInAssembly && !titleInDraft && (
-          <h1 className={cn("pt-10 text-4xl leading-tight font-semibold text-balance @lg:text-5xl", gutter)}>{title}</h1>
+        {!exportRef && (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-general-border bg-general-primary-foreground px-4 py-2">
+            <div className="flex items-center gap-1.5">
+              {docStartActions}
+            </div>
+            <div className="ml-auto flex items-center gap-1">
+              <CopyArchitectureContent artifact={artifact} site={site} pageTitle={pageTitle} />
+              {docEndActions}
+            </div>
+          </div>
         )}
-        {showAssembly ? sections.map((section, index) => {
-          const key = section.instance_id || `${section.registry_id}-${index}`;
-          if (!hasSectionRenderer(section) && Array.isArray(section.source_section_refs)) {
-            const originals = section.source_section_refs.flatMap((id) => {
-              const original = writtenById.get(id);
-              return original ? [original] : [];
-            });
-            if (originals.length) {
-              return <div key={key}>{originals.map((original) => <WrittenSection key={original.id} section={original} className={gutter} />)}</div>;
-            }
-          }
-          return (
-            <SectionBlock key={key} section={section} title={index === 0 && titleInAssembly ? title : null}
-              subtle={surfaces[index].subtle} joined={surfaces[index].joined || Boolean(exportRef && index > 0)}
-              closesNext={Boolean(surfaces[index + 1]?.joined)} />
-          );
-        }) : draft ? <div className={cn("py-6", gutter)}><Markdown text={draft} /></div> : written.map((section, index) => (
-          <WrittenSection key={section.id || index} section={section} className={gutter} />
-        ))}
-      </article>
+        <div className={exportRef ? undefined : "@container min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"}>
+          {!exportRef && docHeader}
+          <article
+            ref={exportRef ?? previewRef}
+            aria-label="Generated website page"
+            className={exportRef
+              ? "@container mx-auto w-full max-w-4xl min-w-0 break-words text-neutral-900"
+              : "@container w-full min-w-0 break-words text-foreground"}
+          >
+            {title && !titleInAssembly && !titleInDraft && (
+              <h1 className={cn("pt-10 text-4xl leading-tight font-semibold text-balance @lg:text-5xl", gutter)}>{title}</h1>
+            )}
+            {showAssembly ? sections.map((section, index) => {
+              const key = section.instance_id || `${section.registry_id}-${index}`;
+              if (!hasSectionRenderer(section) && Array.isArray(section.source_section_refs)) {
+                const originals = section.source_section_refs.flatMap((id) => {
+                  const original = writtenById.get(id);
+                  return original ? [original] : [];
+                });
+                if (originals.length) {
+                  return <div key={key}>{originals.map((original) => <WrittenSection key={original.id} section={original} className={gutter} />)}</div>;
+                }
+              }
+              return (
+                <SectionBlock key={key} section={section} title={index === 0 && titleInAssembly ? title : null}
+                  subtle={surfaces[index].subtle} joined={surfaces[index].joined || Boolean(exportRef && index > 0)}
+                  closesNext={Boolean(surfaces[index + 1]?.joined)} />
+              );
+            }) : draft ? <div className={cn("py-6", gutter)}><Markdown text={draft} /></div> : written.map((section, index) => (
+              <WrittenSection key={section.id || index} section={section} className={gutter} />
+            ))}
+          </article>
+          {!exportRef && footer}
+        </div>
+      </div>
     </ArchitectureFieldTagContext.Provider>
     </ArchitecturePreviewSite.Provider>
   );
@@ -181,7 +217,7 @@ function CopyArchitectureContent(props: RendererProps) {
 
   return (
     <>
-      <PageCopyButtons onCopyHtml={() => void copy("HTML")} onCopyText={() => void copy("text")} busy={copying} />
+      <PageCopyMenu onCopyHtml={() => void copy("HTML")} onCopyText={() => void copy("text")} busy={copying} />
       {renderExport && createPortal(
         <div aria-hidden inert className="pointer-events-none fixed top-0 -left-[10000px] w-[56rem]">
           <ArchitectureExportMode.Provider value>

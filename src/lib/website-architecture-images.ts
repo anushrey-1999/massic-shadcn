@@ -71,8 +71,28 @@ const SECTION_IMAGE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "media.before_after": ["before_ref", "after_ref"],
 };
 
+/**
+ * Optional image fields that can be deleted with `op: "image_removal"` without violating the
+ * layout schema (`devtools/section_catalog/layouts.json`). Required image fields cannot be removed.
+ */
+const SECTION_OPTIONAL_IMAGE_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  "hero.split": ["image_ref"],
+  "header.editorial": ["media_ref"],
+  "split.image_text": ["image_ref"],
+  "conversion.split_cta": ["image_ref"],
+  "grid.feature_rows": ["image_ref"],
+  "people.profile_grid": ["photo_ref"],
+  "people.featured": ["photo_ref"],
+  "process.illustrated": ["image_ref"],
+};
+
 export function sectionHasImageField(registryId: string, name: string) {
   return SECTION_IMAGE_FIELDS[registryId]?.includes(name) === true;
+}
+
+export function sectionImageRemovable(registryId: string, path: string) {
+  const leaf = path.split(".").pop() ?? "";
+  return SECTION_OPTIONAL_IMAGE_FIELDS[registryId]?.includes(leaf) === true;
 }
 
 function record(value: ArchitectureSectionField | undefined): ArchitectureSectionFields | null {

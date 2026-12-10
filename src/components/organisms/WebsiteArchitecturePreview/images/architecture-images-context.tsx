@@ -4,9 +4,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { toast } from "sonner";
 import {
   architectureEditError,
-  architectureImageErrorIndex,
+  architectureEditErrorIndex,
   isArchitectureEditConflict,
-  useSaveArchitectureImages,
+  useSaveArchitectureEdits,
+  type ArchitecturePageEditOp,
 } from "@/hooks/use-website-architecture-content";
 import {
   buildArchitectureImageIndex,
@@ -18,13 +19,10 @@ import type { ArchitectureContentArtifact } from "@/types/website-architecture-c
 import { useCopydesk } from "../copydesk/copydesk-context";
 import { ImageEditDialog, type ImageEditMode } from "./image-edit-dialog";
 
-/** An image chosen for a slot but not stored on the page yet. */
-export interface ImageDraft {
-  slot: ArchitectureImageSlot;
-  url: string;
-  alt: string;
-  error?: string;
-}
+/** An image change chosen for a slot (add/replace or removal) but not stored on the page yet. */
+export type ImageDraft =
+  | { kind?: "set"; slot: ArchitectureImageSlot; url: string; alt: string; error?: string }
+  | { kind: "remove"; slot: ArchitectureImageSlot; error?: string };
 
 interface ImageEditTarget {
   slot: ArchitectureImageSlot;
@@ -40,6 +38,7 @@ interface ArchitectureImagesValue {
   index: ArchitectureImageIndex;
   drafts: ReadonlyMap<string, ImageDraft>;
   setDraft: (draft: ImageDraft) => void;
+  clearDraft: (key: string) => void;
   /** `save` stores the image now; `stage` keeps it as a draft for a batch save. */
   open: (slot: ArchitectureImageSlot, mode?: ImageEditMode) => void;
   save: (keys: readonly string[]) => Promise<boolean>;
@@ -66,7 +65,7 @@ export function ArchitectureImagesProvider({
   children: ReactNode;
 }) {
   const { showVersion } = useCopydesk();
-  const mutation = useSaveArchitectureImages(businessId, pageId);
+  const mutation = useSaveArchitectureEdits(businessId, pageId);
   const [drafts, setDrafts] = useState<ReadonlyMap<string, ImageDraft>>(new Map());
   const [target, setTarget] = useState<ImageEditTarget | null>(null);
   const draftsRef = useRef(drafts);
@@ -91,6 +90,15 @@ export function ArchitectureImagesProvider({
     setDrafts((current) => new Map(current).set(imageSlotKey(draft.slot.instanceId, draft.slot.path), draft));
   }, []);
 
+  const clearDraft = useCallback((key: string) => {
+    setDrafts((current) => {
+      if (!current.has(key)) return current;
+      const next = new Map(current);
+      next.delete(key);
+      return next;
+    });
+  }, []);
+
   const open = useCallback((slot: ArchitectureImageSlot, mode: ImageEditMode = "save") => {
     setTarget({ slot, mode });
   }, []);
@@ -102,16 +110,28 @@ export function ArchitectureImagesProvider({
       return false;
     }
     saveLock.current = true;
+    const allRemovals = entries.every(({ draft }) => draft.kind === "remove");
+    const hasRemovals = entries.some(({ draft }) => draft.kind === "remove");
     try {
+      const edits: ArchitecturePageEditOp[] = entries.map(({ draft }) => (
+        draft.kind === "remove"
+          ? {
+              op: "image_removal",
+              instance_id: draft.slot.instanceId,
+              path: draft.slot.path,
+            }
+          : {
+              op: "image",
+              instance_id: draft.slot.instanceId,
+              path: draft.slot.path,
+              url: draft.url.trim(),
+              alt: draft.alt.trim(),
+            }
+      ));
       const result = await mutation.mutateAsync({
         page_version: pageVersion,
         initiated_at: initiatedAt,
-        images: entries.map(({ draft }) => ({
-          instance_id: draft.slot.instanceId,
-          path: draft.slot.path,
-          url: draft.url.trim(),
-          alt: draft.alt.trim(),
-        })),
+        edits,
       });
       setDrafts((current) => {
         const next = new Map(current);
@@ -119,20 +139,26 @@ export function ArchitectureImagesProvider({
         return next;
       });
       if (!result.created) {
-        toast.info(entries.length === 1 ? "That image is already on the page." : "Those images are already on the page.");
+        toast.info(entries.length === 1 ? "No changes to save." : "Those image changes are already on the page.");
       } else {
         showVersion(result.version);
-        toast.success(entries.length === 1 ? "Image saved" : `${entries.length} images saved`);
+        if (allRemovals) {
+          toast.success(entries.length === 1 ? "Image removed" : `${entries.length} images removed`);
+        } else if (hasRemovals) {
+          toast.success("Image changes saved");
+        } else {
+          toast.success(entries.length === 1 ? "Image saved" : `${entries.length} images saved`);
+        }
       }
       return true;
     } catch (error) {
-      const message = architectureEditError(error, "Couldn’t save the images. Try again.");
-      const failed = entries[architectureImageErrorIndex(error) ?? -1];
+      const message = architectureEditError(error, allRemovals ? "Couldn’t remove the image. Try again." : "Couldn’t save the images. Try again.");
+      const failed = entries[architectureEditErrorIndex(error) ?? -1];
       if (failed) {
         setDrafts((current) => new Map(current).set(failed.key, { ...failed.draft, error: message }));
       } else {
         // A 409 already refetches the page (the mutation invalidates it); the drafts stay for another save.
-        toast.error(isArchitectureEditConflict(error) ? `${message} Your images are kept. Save again.` : message);
+        toast.error(isArchitectureEditConflict(error) ? `${message} Your changes are kept. Save again.` : message);
       }
       return false;
     } finally {
@@ -153,10 +179,11 @@ export function ArchitectureImagesProvider({
     index,
     drafts,
     setDraft,
+    clearDraft,
     open,
     save,
     saving: mutation.isPending,
-  }), [blockedReason, businessId, canEdit, drafts, index, mutation.isPending, open, pageId, save, setDraft]);
+  }), [blockedReason, businessId, canEdit, clearDraft, drafts, index, mutation.isPending, open, pageId, save, setDraft]);
 
   const targetKey = target ? imageSlotKey(target.slot.instanceId, target.slot.path) : null;
   return (
@@ -175,6 +202,12 @@ export function ArchitectureImagesProvider({
           onSave={(draft) => {
             setDraft(draft);
             return submit([{ key: targetKey, draft }]);
+          }}
+          onRemove={() => {
+            const removalDraft: ImageDraft = { kind: "remove", slot: target.slot };
+            setDraft(removalDraft);
+            if (target.mode === "stage") return Promise.resolve(true);
+            return submit([{ key: targetKey, draft: removalDraft }]);
           }}
           onClose={() => setTarget(null)}
         />

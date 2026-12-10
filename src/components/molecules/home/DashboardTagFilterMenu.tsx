@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Check, Filter, Pencil, Tag } from "lucide-react";
 
 import { DashboardTagsSheet } from "@/components/molecules/home/DashboardTagsSheet";
+import { buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -90,6 +91,10 @@ export function DashboardTagFilterMenu({
   const selectedTagSet = new Set(selectedTagIds);
   const tagCount = regularTags.filter(tag => selectedTagSet.has(tag.id)).length;
   const isSidebar = variant === "sidebar";
+  const sidebarButtonClass = cn(
+    buttonVariants({ variant: "ghost", size: "icon" }),
+    "size-6 rounded-sm bg-secondary hover:bg-general-border"
+  );
 
   const tagsLabel = showAllBusinesses
     ? `All businesses${showHiddenTag ? ", including Hidden" : ", excluding Hidden"}`
@@ -111,15 +116,12 @@ export function DashboardTagFilterMenu({
       type="button"
       aria-label={tagsLabel}
       className={cn(
-        "relative inline-flex shrink-0 cursor-pointer items-center justify-center bg-foreground-light transition-colors",
-        "hover:bg-sidebar-accent/80 focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none",
+        "relative inline-flex shrink-0 cursor-pointer items-center justify-center transition-colors",
         isSidebar
-          ? cn(
-              "size-6 rounded-sm",
-              activeTagFilterCount > 0 && "bg-sidebar-accent/80"
-            )
+          ? cn(sidebarButtonClass, "data-[state=open]:bg-general-border")
           : cn(
               "size-9 rounded-md border bg-white hover:bg-secondary",
+              "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none",
               activeTagFilterCount > 0
                 ? "border-general-border-four shadow-sm"
                 : "border-general-border-three shadow-xs"
@@ -129,6 +131,7 @@ export function DashboardTagFilterMenu({
       {isSidebar ? (
         <Filter
           className="size-3.5"
+          strokeWidth={1.5}
           aria-hidden
         />
       ) : (
@@ -185,14 +188,14 @@ export function DashboardTagFilterMenu({
                 aria-label="Retry loading tags"
                 onClick={() => void dashboardTags.refetch()}
                 className={cn(
-                  "inline-flex shrink-0 cursor-pointer items-center justify-center bg-foreground-light hover:bg-sidebar-accent/80",
+                  "inline-flex shrink-0 cursor-pointer items-center justify-center",
                   isSidebar
-                    ? "size-6 rounded-sm"
+                    ? sidebarButtonClass
                     : "size-9 rounded-md border border-general-border-three bg-white shadow-xs hover:bg-secondary"
                 )}
               >
                 {isSidebar ? (
-                  <Filter className="size-3.5" />
+                  <Filter className="size-3.5" strokeWidth={1.5} aria-hidden />
                 ) : (
                   <Tag className="size-[13.25px] text-general-muted-foreground" />
                 )}

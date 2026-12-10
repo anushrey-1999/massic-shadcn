@@ -149,6 +149,7 @@ function AgentWorkspace({
   const pendingPlanClearRef = useRef<string | null>(null);
   const entryRef = useRef<string | null>(null);
   const autoSubmitRef = useRef<string | null>(null);
+  const [entryBlocked, setEntryBlocked] = useState(false);
   const citationsReturnFocus = useRef<HTMLElement | null>(null);
   const entrySurfaceRaw = searchParams.get("surface");
   const entryActionRaw = searchParams.get("action");
@@ -193,11 +194,17 @@ function AgentWorkspace({
   const ids =
     plan && planRef ? allPlanIds(plan.plan_json ?? [], planRef.type) : [];
   useEffect(() => {
-    if (!entrySurface || !preferredAction || entryThreadId || chat.conversation)
+    // Plan links navigate in place, so a cleared entry must allow the same action to open again.
+    if (!preferredAction) {
+      entryRef.current = null;
+      autoSubmitRef.current = null;
       return;
+    }
+    if (!entrySurface || entryThreadId || chat.conversation) return;
     const key = `${entrySurface}:${preferredAction}:${entryPlanId ?? ""}`;
     if (entryRef.current === key) return;
     entryRef.current = key;
+    setView("chat");
     const expectedType =
       entrySurface === "webpages" ? "webpage_plan" : "social_channels_plan";
     if (preferredAction === "create") {
@@ -305,6 +312,25 @@ function AgentWorkspace({
     planRef,
     preferredAction,
   ]);
+  // A plan link that arrives during a turn opens its draft but never sends later on its own.
+  useEffect(() => {
+    if (!autoSubmit || !entrySurface || !preferredAction || !chat.runningKey)
+      return;
+    const key = `${entrySurface}:${preferredAction}:${entryPlanId ?? ""}`;
+    if (autoSubmitRef.current === key) return;
+    autoSubmitRef.current = key;
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.delete("submit");
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`,
+    );
+    setEntryBlocked(true);
+  }, [autoSubmit, chat.runningKey, entryPlanId, entrySurface, preferredAction]);
+  useEffect(() => {
+    if (!chat.runningKey) setEntryBlocked(false);
+  }, [chat.runningKey]);
   useEffect(() => {
     if (!plan) return;
     const filtered = chat.draft.selectedIds.filter((id) => ids.includes(id));
@@ -411,9 +437,10 @@ function AgentWorkspace({
     chat.activeKey.startsWith("draft:") &&
     !chat.messages.length &&
     chat.runningKey !== chat.activeKey;
-  // Switching mode remounts the workspace, which would stop a running turn.
+  // Mode changes stay locked during a turn; opening the running turn's own thread remounts safely because the run lives in the store.
   const routeToMode = (next: AgentChatMode, thread?: string) => {
-    if (modeDisabled || next === mode) return;
+    const openingRun = !!thread && thread === chat.runningKey;
+    if (next === mode || (modeDisabled && !openingRun)) return;
     setChangingMode(true);
     const params = new URLSearchParams(searchParams.toString());
     for (const key of ["thread", "surface", "action", "plan", "submit", "view"])
@@ -815,6 +842,12 @@ function AgentWorkspace({
                         Open that chat
                       </button>{" "}
                       to view or stop it.
+                    </p>
+                  )}
+                  {entryBlocked && (
+                    <p role="status" className="text-xs text-muted-foreground">
+                      Finish or stop the current response before starting this
+                      plan.
                     </p>
                   )}
                   {!chat.knownThread &&

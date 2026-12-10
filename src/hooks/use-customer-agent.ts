@@ -21,7 +21,7 @@ export const visitorCreditsKey = (businessId: string) =>
   ["massic-agent", businessId, "credits", "visitor"] as const;
 export const visitorSiteKey = (businessId: string) =>
   ["massic-agent", businessId, "site-key", "visitor"] as const;
-const playbookKey = (businessId: string) =>
+export const playbookKey = (businessId: string) =>
   ["massic-agent", businessId, "document", "receptionist_playbook"] as const;
 const visitorLeadsKey = (businessId: string, status: LeadStatus | null) =>
   ["massic-agent", businessId, "visitor-leads", status ?? "all"] as const;

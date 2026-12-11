@@ -7,24 +7,28 @@ import { useMutation, useQueries, useQueryClient, type UseQueryResult } from "@t
 import { isAxiosError } from "axios";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { MassicAmoebaLoader } from "@/components/ui/massic-amoeba-loader";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useFeatureActionGuard } from "@/hooks/use-permissions";
 import {
-  ARCHITECTURE_INSTRUCTIONS_LIMIT,
   architectureContentKey,
-  architectureRequestError,
   useWebsiteArchitectureContent,
 } from "@/hooks/use-website-architecture-content";
-import { architecturePreviewHref, getArchitectureAction } from "@/lib/website-architecture-navigation";
-import type { ArchitectureContentArtifact } from "@/types/website-architecture-content-types";
+import {
+  architecturePreviewHref,
+  formatArchitectureSlug,
+  getArchitectureAction,
+} from "@/lib/website-architecture-navigation";
+import type {
+  ArchitectureContentArtifact,
+  ArchitectureContentMode,
+} from "@/types/website-architecture-content-types";
 import type {
   WebsiteArchitecturePage,
   WebsiteArchitectureScope,
 } from "@/types/website-architecture-types";
+import { ArchitectureInstructionsDialog } from "./architecture-instructions-dialog";
 
 type ArtifactQuery = UseQueryResult<ArchitectureContentArtifact | null, Error>;
 const lastGenerationFailed = "The last page generation failed.";
@@ -164,7 +168,11 @@ export function WebsiteArchitectureActions({
 
   const mutation = useMutation({
     retry: false,
-    mutationFn: async (request: { pageId: string; instructions: string }) => {
+    mutationFn: async (request: {
+      pageId: string;
+      instructions: string;
+      mode: ArchitectureContentMode;
+    }) => {
       const queryKey = architectureContentKey(businessId, request.pageId);
       await client.cancelQueries({ queryKey, exact: true });
       try {
@@ -197,10 +205,14 @@ export function WebsiteArchitectureActions({
     setSelected(null);
   }, [businessId, mutation.isPending, router, search, selected, selectedReady, selectedStatus, v2Scope]);
 
-  const submit = (page: WebsiteArchitecturePage, instructions: string) => {
+  const submit = (
+    page: WebsiteArchitecturePage,
+    instructions: string,
+    mode: ArchitectureContentMode,
+  ) => {
     if (submitLock.current || !guardGenerate()) return;
     submitLock.current = true;
-    mutation.mutate({ pageId: page.page_id, instructions }, {
+    mutation.mutate({ pageId: page.page_id, instructions, mode }, {
       onSuccess: (inFlight) => {
         router.push(architecturePreviewHref(businessId, page, search, inFlight, v2Scope));
         setSelected(null);
@@ -231,15 +243,21 @@ export function WebsiteArchitectureActions({
         if (!open && !submitLock.current) setSelected(null);
       }}>
         {selected && selectedQuery && (
-          <ContentDialog
+          <ArchitectureInstructionsDialog
             key={selected.page_id}
-            page={selected}
+            title={`${getArchitectureAction(selected)} page`}
+            target={[
+              selected.title?.trim() || selected.name?.trim(),
+              formatArchitectureSlug(selected.final_url || selected.current_url),
+            ].filter(Boolean).join(" · ")}
+            action={getArchitectureAction(selected)}
+            mode="auto"
             query={selectedQuery}
             starting={mutation.isPending}
             opening={selectedReady}
             startError={mutation.error}
             lastFailureMessage={v2Scope === "new-pages" ? lastRunFailureMessage(getArchitectureAction(selected)) : undefined}
-            submit={(instructions) => submit(selected, instructions)}
+            submit={(instructions, mode) => submit(selected, instructions, mode)}
             restoreFocus={(event) => {
               if (!trigger.current?.isConnected) return;
               event.preventDefault();
@@ -249,82 +267,5 @@ export function WebsiteArchitectureActions({
         )}
       </Dialog>
     </ContentActions.Provider>
-  );
-}
-
-function ContentDialog({
-  page, query, starting, opening, startError, lastFailureMessage = "The last request failed.", submit, restoreFocus,
-}: {
-  page: WebsiteArchitecturePage;
-  query: ArtifactQuery;
-  starting: boolean;
-  opening: boolean;
-  startError: Error | null;
-  lastFailureMessage?: string;
-  submit: (instructions: string) => void;
-  restoreFocus: (event: Event) => void;
-}) {
-  const [instructions, setInstructions] = useState("");
-  const action = getArchitectureAction(page);
-  const checking = query.isFetching || query.isPending;
-  const failed = query.data?.request_status === "error";
-  const busy = checking || starting || opening;
-
-  return (
-    <DialogContent className="gap-0 p-0 sm:max-w-[520px]" onCloseAutoFocus={restoreFocus}>
-      <header className="space-y-1 border-b px-4 py-4 pr-12">
-        <DialogTitle className="text-xl font-medium">{action} page</DialogTitle>
-        <DialogDescription className="break-words">{page.title || page.name}</DialogDescription>
-      </header>
-      <form aria-busy={busy} onSubmit={(event) => {
-        event.preventDefault();
-        if (!busy && !query.isError) submit(instructions);
-      }}>
-        <div className="space-y-3 px-4 pt-4">
-          {checking || opening ? (
-            <div className="space-y-2" aria-hidden>
-              <Skeleton className="h-4 w-32 motion-reduce:animate-none" />
-              <Skeleton className="h-22 w-full motion-reduce:animate-none" />
-            </div>
-          ) : query.isError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {architectureRequestError(query.error, "Couldn’t check this page.")}
-            </p>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <label htmlFor="architecture-instructions" className="text-sm font-medium">Instructions <span className="font-normal text-muted-foreground">(optional)</span></label>
-                <Textarea
-                  id="architecture-instructions"
-                  value={instructions}
-                  onChange={(event) => setInstructions(event.target.value)}
-                  maxLength={ARCHITECTURE_INSTRUCTIONS_LIMIT}
-                  placeholder="What should this page emphasize or avoid?"
-                  rows={4}
-                  disabled={starting}
-                />
-              </div>
-              {(startError || failed) && (
-                <p role="alert" className="text-sm text-destructive">
-                  {startError ? architectureRequestError(startError, "Couldn’t start this request.") : lastFailureMessage}
-                </p>
-              )}
-            </>
-          )}
-        </div>
-        <DialogFooter className="px-4 py-4 sm:justify-start">
-          {busy ? (
-            <Button type="button" disabled className="disabled:opacity-60">
-              <MassicAmoebaLoader size={16} label={null} />
-              {starting ? "Starting…" : opening ? "Opening…" : "Checking page…"}
-            </Button>
-          ) : query.isError ? (
-            <Button type="button" onClick={() => void query.refetch()}>Check again</Button>
-          ) : (
-            <Button type="submit">{startError || failed ? "Try again" : action}</Button>
-          )}
-        </DialogFooter>
-      </form>
-    </DialogContent>
   );
 }

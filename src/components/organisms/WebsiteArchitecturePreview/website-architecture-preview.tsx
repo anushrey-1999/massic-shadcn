@@ -24,7 +24,11 @@ import {
   useWebsiteArchitectureContent,
 } from "@/hooks/use-website-architecture-content";
 import { cn } from "@/lib/utils";
-import { architectureListHref, architectureRequestHref } from "@/lib/website-architecture-navigation";
+import {
+  architectureListHref,
+  architectureRequestHref,
+  formatArchitectureSlug,
+} from "@/lib/website-architecture-navigation";
 import type {
   ArchitectureContentArtifact,
   ArchitectureContentMode,
@@ -68,6 +72,7 @@ export function WebsiteArchitecturePreview({ businessId, pageId }: { businessId:
   const backHref = architectureListHref(businessId, search);
   const backLabel = search.get("architectureOrigin") === "v2" ? "Web" : "Web Architecture";
   const title = search.get("title")?.trim().slice(0, 200);
+  const slug = formatArchitectureSlug(search.get("slug"));
   const runParam = search.get("run");
   const run = runParam === "generate" || runParam === "optimize" ? runParam : undefined;
   const site = profileData?.Website?.trim().replace(/^sc-domain:/i, "");
@@ -84,6 +89,7 @@ export function WebsiteArchitecturePreview({ businessId, pageId }: { businessId:
         profileName={profileData?.Name || profileData?.DisplayName || "Business"}
         site={siteUrl}
         title={title}
+        slug={slug}
         run={run}
         scrollRegion={scrollRegion}
         backHref={backHref}
@@ -94,7 +100,7 @@ export function WebsiteArchitecturePreview({ businessId, pageId }: { businessId:
 }
 
 function PreviewWorkspace({
-  pageKey, businessId, pageId, profileName, site, title, run, scrollRegion, backHref, backLabel,
+  pageKey, businessId, pageId, profileName, site, title, slug, run, scrollRegion, backHref, backLabel,
 }: {
   pageKey: string;
   businessId: string;
@@ -102,6 +108,7 @@ function PreviewWorkspace({
   profileName: string;
   site?: string;
   title?: string;
+  slug?: string;
   run?: "generate" | "optimize";
   scrollRegion: RefObject<HTMLDivElement | null>;
   backHref: string;
@@ -154,11 +161,11 @@ function PreviewWorkspace({
       </div>
       <CopydeskWorkspace sidePanel={sidePanel}>
         <div ref={scrollRegion} className="flex h-full min-h-0 flex-col overflow-y-auto px-4 pt-4 pb-5 [overflow-anchor:none] sm:px-6">
-          <div className="flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-4">
+          <div className="flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-3">
             <EntitlementsGuard
               entitlement="web"
               businessId={businessId}
-              loadingFallback={<><PreviewBack href={backHref} /><PreviewLoading title={title} message={run === "optimize" ? "Optimizing page…" : run === "generate" ? "Generating page…" : "Loading preview…"} /></>}
+              loadingFallback={<><PreviewBack href={backHref} /><PreviewLoading title={title || slug} message={run === "optimize" ? "Optimizing page…" : run === "generate" ? "Generating page…" : "Loading preview…"} /></>}
             >
               <PreviewContent
                 key={pageKey}
@@ -166,6 +173,7 @@ function PreviewWorkspace({
                 pageId={pageId}
                 site={site}
                 title={title}
+                slug={slug}
                 run={run}
                 scrollRegion={scrollRegion}
                 backHref={backHref}
@@ -182,12 +190,13 @@ function PreviewWorkspace({
 }
 
 function PreviewContent({
-  businessId, pageId, site, title, run, scrollRegion, backHref, activeInsightsTab, onOpenInsights, onArtifact,
+  businessId, pageId, site, title, slug, run, scrollRegion, backHref, activeInsightsTab, onOpenInsights, onArtifact,
 }: {
   businessId: string;
   pageId: string;
   site?: string;
   title?: string;
+  slug?: string;
   run?: "generate" | "optimize";
   scrollRegion: RefObject<HTMLDivElement | null>;
   backHref: string;
@@ -215,11 +224,15 @@ function PreviewContent({
     refetchInterval: false,
   });
   const rounds = [...(source.data?.answered ?? []), ...(artifact?.answered ?? [])];
-  const pageTitle = title || artifact?.assembly?.page?.h1?.trim() ||
+  const optimize = artifact?.action ? artifact.action === "OPTIMIZE" : run === "optimize";
+  const pageTitle = title ||
+    artifact?.assembly?.page?.h1?.trim() ||
+    artifact?.assembly?.meta?.title_tag?.trim() ||
     (!v2 ? artifact?.package?.page?.h1?.trim() || artifact?.package?.page?.title_tag?.trim() : undefined) ||
     (artifact?.origin === "ad_hoc" ? "New page" : undefined);
-  const optimize = artifact?.action ? artifact.action === "OPTIMIZE" : run === "optimize";
   const currentUrl = artifact?.inputs?.page?.current_url?.trim();
+  const finalUrl = artifact?.inputs?.page?.final_url?.trim();
+  const pageSlug = formatArchitectureSlug(optimize ? (currentUrl || finalUrl) : (finalUrl || currentUrl)) || slug;
   const regenerateUrl = optimize || artifact?.origin === "published_page" ? currentUrl : undefined;
   const regenerate = useMutation({
     retry: false,
@@ -240,6 +253,7 @@ function PreviewContent({
         const tab = search.get("architectureTab");
         router.replace(architectureRequestHref(businessId, result.page_id, search, {
           title: pageTitle,
+          slug: pageSlug,
           run: optimize ? "optimize" : "generate",
           v2Scope: origin === "v2" ? tab === "optimize" ? "optimize" : "new-pages" : undefined,
         }));
@@ -291,12 +305,17 @@ function PreviewContent({
     onArtifact(artifact ?? null);
   }, [artifact, onArtifact]);
 
+  const headingTitle = pageTitle || pageSlug || "Page preview";
+  const regenerateTarget = [pageTitle, pageSlug && pageSlug !== pageTitle ? pageSlug : undefined]
+    .filter(Boolean)
+    .join(" · ") || regenerateUrl || "Page preview";
+
   const round = paused ? artifact.questions : null;
   if (round && Array.isArray(round.questions) && round.questions.length) {
     return (
       <>
         <PreviewBack href={backHref} />
-        <PreviewTitle title={pageTitle || "Page preview"} />
+        <PreviewTitle title={headingTitle} />
         <ArchitectureQuestions
           key={JSON.stringify([round.stage, round.asked_at, round.questions])}
           round={round}
@@ -314,7 +333,7 @@ function PreviewContent({
     return (
       <section className="space-y-3 border-b pb-5">
         <PreviewBack href={backHref} />
-        <PreviewTitle title={pageTitle || "Page preview"} />
+        <PreviewTitle title={headingTitle} />
         <p role="alert" className="flex items-start gap-2 text-sm text-destructive">
           <CircleAlert aria-hidden className="size-4 shrink-0" />
           {architectureRequestError(query.error, paused ? "The questions for this request could not be loaded." : "Couldn’t check this page.")}
@@ -339,7 +358,7 @@ function PreviewContent({
     return (
       <>
         <PreviewBack href={backHref} />
-        <PreviewLoading title={pageTitle} message={message} />
+        <PreviewLoading title={pageTitle || pageSlug} message={message} />
         <ArchitectureQuestionHistory rounds={rounds} />
       </>
     );
@@ -383,10 +402,23 @@ function PreviewContent({
           ) : undefined}
           footer={rounds.length > 0 ? <div className="border-t border-general-border px-4 py-5 sm:px-8"><ArchitectureQuestionHistory rounds={rounds} /></div> : undefined}
           toolbarStart={
-          <div className="flex min-w-0 items-center gap-1">
+          <div className="flex min-w-0 items-center gap-2">
             <PreviewBack href={backHref} />
-            <Typography variant="h4" className="shrink-0">Page</Typography>
-            {pageTitle && <Typography variant="muted" className="ml-2 truncate text-xs">{pageTitle}</Typography>}
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <Typography
+                variant="h4"
+                className="text-[15px] leading-5 font-medium text-general-foreground [overflow-wrap:anywhere]"
+              >
+                {pageTitle || pageSlug || "Page"}
+              </Typography>
+              {pageTitle && pageSlug && pageSlug !== pageTitle && (
+                <p className="text-xs leading-4 text-general-muted-foreground [overflow-wrap:anywhere]">
+                  <span>{optimize || artifact.origin === "published_page" ? "Live URL" : "Suggested slug"}</span>
+                  <span aria-hidden className="mx-1.5 text-general-muted-foreground/50">·</span>
+                  <span className="text-general-secondary-foreground/80">{pageSlug}</span>
+                </p>
+              )}
+            </div>
           </div>
         } docStartActions={editable && <HelpMeWriteButton />} docEndActions={
           canRegenerate && (
@@ -408,7 +440,7 @@ function PreviewContent({
               {regenerateOpen && (
                 <ArchitectureInstructionsDialog
                   title="Regenerate page"
-                  target={pageTitle || regenerateUrl || "Page preview"}
+                  target={regenerateTarget}
                   action="Regenerate"
                   mode={artifact.mode ?? "auto"}
                   starting={regenerate.isPending}
@@ -472,7 +504,7 @@ function PreviewContent({
         <>
           <section className="space-y-2 border-b pb-5">
             <PreviewBack href={backHref} />
-            <PreviewTitle title={pageTitle || "Page preview"} />
+            <PreviewTitle title={headingTitle} />
             <p role={failure || destination != null ? "alert" : "status"} className="text-sm text-foreground/75">
               {resultMessage}
             </p>

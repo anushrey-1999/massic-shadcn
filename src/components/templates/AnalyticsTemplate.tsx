@@ -9,6 +9,8 @@ import {
 } from "@/components/organisms/analytics/OrganicPerformanceSection";
 import { AnalyticsToolbar, type AnalyticsScope } from "@/components/organisms/analytics/AnalyticsToolbar";
 import { AITrafficSection } from "@/components/organisms/analytics/AITrafficSection";
+import { GoogleAiVisibilitySection } from "@/components/organisms/analytics/GoogleAiVisibilitySection";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   PeriodSelector,
   PrimaryDriversSheet,
@@ -207,13 +209,34 @@ function normalizeBrandTerms(raw: unknown): string[] {
   return [];
 }
 
+type AiSubTab = "google-ai" | "ai-traffic";
+
+function parseAnalyticsUrlTabs(tabParam: string | null): {
+  scope: AnalyticsScope;
+  aiSubTab: AiSubTab;
+} {
+  if (tabParam === "ai-traffic") {
+    return { scope: "ai", aiSubTab: "ai-traffic" };
+  }
+  if (tabParam === "ai") {
+    return { scope: "ai", aiSubTab: "google-ai" };
+  }
+  if (tabParam === "organic") {
+    return { scope: "organic", aiSubTab: "google-ai" };
+  }
+  return { scope: "all", aiSubTab: "google-ai" };
+}
+
 export function AnalyticsTemplate() {
   const searchParams = useSearchParams();
+  const initialTabs = parseAnalyticsUrlTabs(searchParams.get("tab"));
   const [selectedPeriod, setSelectedPeriod] =
     useState<TimePeriodValue>("3 months");
-  const [selectedTab, setSelectedTab] = useState<AnalyticsScope>(
-    searchParams.get("tab") === "ai-traffic" ? "ai-traffic" : searchParams.get("tab") === "organic" ? "organic" : "all"
-  );
+  const [selectedTab, setSelectedTab] = useState<AnalyticsScope>(initialTabs.scope);
+  const [aiSubTab, setAiSubTab] = useState<AiSubTab>(initialTabs.aiSubTab);
+  const isAiTab = selectedTab === "ai";
+  const isGoogleAiView = isAiTab && aiSubTab === "google-ai";
+  const isAiTrafficView = isAiTab && aiSubTab === "ai-traffic";
   const ga4TrafficScope = selectedTab === "organic" ? "organic" : "all";
   const [groupBy, setGroupBy] = useState<AnalyticsGroupBy>("day");
   const [availableGroupByOptions, setAvailableGroupByOptions] =
@@ -236,6 +259,17 @@ export function AnalyticsTemplate() {
   const [aiVisibleLines, setAiVisibleLines] = useState<Record<string, boolean>>({ clicks: true, sessions: false });
   const handleAILineToggle = useCallback((key: string, checked: boolean) => {
     setAiVisibleLines((current) => {
+      if (!checked && Object.values(current).filter(Boolean).length <= 1) return current;
+      return { ...current, [key]: checked };
+    });
+  }, []);
+
+  const [gscAiVisibleLines, setGscAiVisibleLines] = useState<Record<string, boolean>>({
+    impressions: true,
+    clicks: true,
+  });
+  const handleGscAiLineToggle = useCallback((key: string, checked: boolean) => {
+    setGscAiVisibleLines((current) => {
       if (!checked && Object.values(current).filter(Boolean).length <= 1) return current;
       return { ...current, [key]: checked };
     });
@@ -304,7 +338,7 @@ export function AnalyticsTemplate() {
   const { fetchStrategyTopicKeywords } = useStrategy(businessId || "");
   const urlTopicName = searchParams.get("topicName")?.trim() || "";
   const hasLegacyQueryTerms = searchParams.getAll("query_term").length > 0;
-  const shouldResolveTopicKeywords = selectedTab !== "ai-traffic" && urlTopicName.length > 0 && !hasLegacyQueryTerms;
+  const shouldResolveTopicKeywords = !isAiTab && urlTopicName.length > 0 && !hasLegacyQueryTerms;
 
   const {
     data: topicKeywords = [],
@@ -325,7 +359,7 @@ export function AnalyticsTemplate() {
   useEffect(() => {
     if (
       businessId &&
-      selectedTab !== "ai-traffic" &&
+      !isAiTab &&
       !isGa4DataBlocked &&
       !profileDataLoading &&
       !ga4ScopeQuery.isLoading
@@ -431,8 +465,11 @@ export function AnalyticsTemplate() {
     topicKeywords.length === 0;
 
   useEffect(() => {
-    const tab = searchParams.get("tab");
-    setSelectedTab(tab === "ai-traffic" ? "ai-traffic" : tab === "organic" ? "organic" : "all");
+    const parsed = parseAnalyticsUrlTabs(searchParams.get("tab"));
+    setSelectedTab(parsed.scope);
+    if (parsed.scope === "ai") {
+      setAiSubTab(parsed.aiSubTab);
+    }
   }, [searchParams]);
 
   const handleOverviewFilterSelect = useCallback((filter: DeepdiveFilter) => {
@@ -457,12 +494,15 @@ export function AnalyticsTemplate() {
 
   const handleTabChange = useCallback(
     (value: string) => {
-      if (!["all", "organic", "ai-traffic"].includes(value)) return;
+      if (!["all", "organic", "ai"].includes(value)) return;
       const nextTab = value as AnalyticsScope;
 
       if (nextTab === selectedTab) return;
 
       setSelectedTab(nextTab);
+      if (nextTab === "ai") {
+        setAiSubTab("google-ai");
+      }
 
       const params = new URLSearchParams(searchParams.toString());
       for (const key of ["query", "query_term", "query_label", "topicName", "page", "content_group", "content_group_type", "keyword_scope"]) params.delete(key);
@@ -472,6 +512,21 @@ export function AnalyticsTemplate() {
       router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
     },
     [selectedTab, searchParams, router, pathname]
+  );
+
+  const handleAiSubTabChange = useCallback(
+    (value: string) => {
+      if (value !== "google-ai" && value !== "ai-traffic") return;
+      if (value === aiSubTab) return;
+      setAiSubTab(value);
+
+      const params = new URLSearchParams(searchParams.toString());
+      for (const key of ["page", "content_group", "content_group_type"]) params.delete(key);
+      params.set("tab", value === "ai-traffic" ? "ai-traffic" : "ai");
+      const query = params.toString();
+      router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    },
+    [aiSubTab, searchParams, router, pathname]
   );
 
   useEffect(() => {
@@ -494,7 +549,7 @@ export function AnalyticsTemplate() {
     "3 months",
   ] as const;
   useEffect(() => {
-    if (!isGscIngestionActive || selectedTab === "ai-traffic") return;
+    if (!isGscIngestionActive || isAiTab) return;
     if (!INGESTION_ALLOWED_PERIODS.includes(selectedPeriod as any)) {
       setSelectedPeriod("3 months");
     }
@@ -589,12 +644,12 @@ export function AnalyticsTemplate() {
                 (option) => !availableGroupByOptions.includes(option)
               )}
               className="w-auto cursor-pointer"
-              ingestionActive={selectedTab !== "ai-traffic" && isGscIngestionActive}
-              disabled={isGa4DataBlocked}
+              ingestionActive={!isAiTab && isGscIngestionActive}
+              disabled={!isGoogleAiView && isGa4DataBlocked}
             />
           }
           filterChips={
-            selectedTab !== "ai-traffic" && filters.length > 0 ? (
+            !isAiTrafficView && filters.length > 0 ? (
               <OrganicDeepdiveHeader
                 filters={filters}
                 onRemoveFilter={removeFilter}
@@ -633,22 +688,120 @@ export function AnalyticsTemplate() {
           reportsDisabled={!businessId}
           indexingDisabled={!businessId}
           smartSitemapDisabled={!businessId}
-          contentGroupsDisabled={!businessId || isGa4DataBlocked || selectedTab === "ai-traffic"}
+          contentGroupsDisabled={!businessId || (!isGoogleAiView && isGa4DataBlocked) || isAiTrafficView}
           keywordScope={keywordScope}
           onKeywordScopeChange={handleKeywordScopeChange}
           showKeywordScope={selectedTab === "organic"}
-          metricKeys={selectedTab === "ai-traffic" ? ["clicks", "sessions"] : headerMetricKeys}
-          metricLabels={selectedTab === "ai-traffic" ? { clicks: "AI Assistant sessions", sessions: "Organic Search sessions" } : undefined}
-          visibleLines={selectedTab === "ai-traffic" ? aiVisibleLines : visibleLines}
-          onLineToggle={selectedTab === "ai-traffic" ? handleAILineToggle : handleChartLineToggle}
-          isIngestionActive={selectedTab === "ai-traffic" ? isGa4DataBlocked : isToolbarDataBlocked}
-          isDataBlocked={isGa4DataBlocked}
+          metricKeys={
+            isAiTrafficView
+              ? ["clicks", "sessions"]
+              : isGoogleAiView
+                ? ["impressions", "clicks"]
+                : headerMetricKeys
+          }
+          metricLabels={
+            isAiTrafficView
+              ? { clicks: "AI Assistant sessions", sessions: "Organic Search sessions" }
+              : undefined
+          }
+          visibleLines={
+            isAiTrafficView
+              ? aiVisibleLines
+              : isGoogleAiView
+                ? gscAiVisibleLines
+                : visibleLines
+          }
+          onLineToggle={
+            isAiTrafficView
+              ? handleAILineToggle
+              : isGoogleAiView
+                ? handleGscAiLineToggle
+                : handleChartLineToggle
+          }
+          isIngestionActive={isAiTrafficView ? isGa4DataBlocked : isGoogleAiView ? false : isToolbarDataBlocked}
+          isDataBlocked={isGoogleAiView ? false : isGa4DataBlocked}
+          showDisplay={true}
         />
       </div>
 
       {/* Tab Content */}
       <div className="w-full max-w-[1224px] flex flex-col">
-        {isGa4DataBlocked ? (
+        {isAiTab ? (
+          <>
+            <div className="px-7 pt-4 pb-2">
+              <Tabs value={aiSubTab} onValueChange={handleAiSubTabChange}>
+                <TabsList className="h-auto rounded-[10px] bg-general-border p-1">
+                  <TabsTrigger
+                    value="google-ai"
+                    className="h-auto min-h-8 rounded-[8px] px-3.5 py-1.5 text-sm font-medium text-general-foreground data-[state=active]:bg-white data-[state=active]:shadow-[0px_1px_2px_-1px_rgba(0,0,0,0.1),0px_1px_3px_0px_rgba(0,0,0,0.1)]"
+                  >
+                    Google AI Visibility
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="ai-traffic"
+                    className="h-auto min-h-8 rounded-[8px] px-3.5 py-1.5 text-sm font-medium text-general-foreground data-[state=active]:bg-white data-[state=active]:shadow-[0px_1px_2px_-1px_rgba(0,0,0,0.1),0px_1px_3px_0px_rgba(0,0,0,0.1)]"
+                  >
+                    AI Referral Traffic
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
+            {isGoogleAiView ? (
+              <GoogleAiVisibilitySection
+                businessId={businessId}
+                period={selectedPeriod}
+                groupBy={groupBy}
+                visibleLines={gscAiVisibleLines}
+                filters={filtersForApi}
+                onSelectFilter={handleOverviewFilterSelect}
+                onOpenCustomContentGroups={() => setCustomContentGroupsOpen(true)}
+                onAvailableGroupingsChange={setAvailableGroupByOptions}
+              />
+            ) : isGa4DataBlocked ? (
+              <Ga4IngestionPanel
+                status={ga4IngestionStatus}
+                stage={
+                  ga4ScopeQuery.data?.stage ??
+                  profileForGa4Scope?.Ga4IngestionStage ??
+                  null
+                }
+                progress={ga4ScopeQuery.data?.progress}
+                error={
+                  ga4ScopeQuery.data?.error ??
+                  profileForGa4Scope?.Ga4IngestionError ??
+                  null
+                }
+                retryError={ga4ScopeQuery.saveError?.message}
+                isRetrying={ga4ScopeQuery.isSaving}
+                canRetry={Boolean(businessId && ga4ScopeQuery.data)}
+                onRetry={() => {
+                  if (!businessId || !ga4ScopeQuery.data) return;
+                  void ga4ScopeQuery
+                    .updateScope({
+                      businessUniqueId: businessId,
+                      pagePathScope: ga4ScopeQuery.data.desiredPagePathScope,
+                    })
+                    .catch(() => undefined);
+                }}
+                onEditScope={() => {
+                  if (!businessId) return;
+                  router.push(
+                    `/settings?ga4ScopeBusinessId=${encodeURIComponent(businessId)}`
+                  );
+                }}
+              />
+            ) : (
+              <AITrafficSection
+                businessId={businessId}
+                period={selectedPeriod}
+                groupBy={groupBy}
+                scopeRevision={desiredGa4ScopeRevision}
+                visibleLines={aiVisibleLines}
+                onAvailableGroupingsChange={setAvailableGroupByOptions}
+              />
+            )}
+          </>
+        ) : isGa4DataBlocked ? (
           <Ga4IngestionPanel
             status={ga4IngestionStatus}
             stage={
@@ -680,15 +833,6 @@ export function AnalyticsTemplate() {
                 `/settings?ga4ScopeBusinessId=${encodeURIComponent(businessId)}`
               );
             }}
-          />
-        ) : selectedTab === "ai-traffic" ? (
-          <AITrafficSection
-            businessId={businessId}
-            period={selectedPeriod}
-            groupBy={groupBy}
-            scopeRevision={desiredGa4ScopeRevision}
-            visibleLines={aiVisibleLines}
-            onAvailableGroupingsChange={setAvailableGroupByOptions}
           />
         ) : topicKeywordLookupPending ? (
           <div className="p-7">

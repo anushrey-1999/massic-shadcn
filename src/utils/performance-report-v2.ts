@@ -171,6 +171,8 @@ export function applyPerformanceReportV2EditedFields<T>(payload: T): T {
   }
 
   for (const [path, value] of Object.entries(editedFields)) {
+    // The headline renderer reads these overrides directly from edited_fields.
+    if (path === "plain_english_paragraph.title" || path === "plain_english_paragraph.body") continue;
     setValueAtPath(nextPayload, path, value);
   }
 

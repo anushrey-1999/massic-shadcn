@@ -152,6 +152,7 @@ function invalidateGa4Consumers(queryClient: ReturnType<typeof useQueryClient>) 
       const rootKey = query.queryKey[0];
       return (
         typeof rootKey === "string" &&
+        rootKey !== GA4_SCOPE_QUERY_KEY &&
         /(ga4|analytics|conversion|driver|health|anomal|report|ai-traffic)/i.test(rootKey)
       );
     },
@@ -207,13 +208,9 @@ export function useGa4Scope(
     enabled: options.enabled !== false && Boolean(businessUniqueId),
     staleTime: 30_000,
     refetchOnWindowFocus: true,
-    refetchInterval: (activeQuery) => {
-      const settings = activeQuery.state.data;
-      return isGa4ScopeReplacementActive(settings) ||
-        isGa4ScopeReplacementPending(settings)
-        ? 3_000
-        : false;
-    },
+    // A failed replacement stays pending until the user retries, so poll only while it is running.
+    refetchInterval: (activeQuery) =>
+      isGa4ScopeReplacementActive(activeQuery.state.data) ? 3_000 : false,
   });
 
   const updateMutation = useMutation<Ga4ScopeSettings, Error, UpdateGa4ScopeInput>({
@@ -232,9 +229,7 @@ export function useGa4Scope(
   });
 
   useEffect(() => {
-    const nextActive =
-      isGa4ScopeReplacementActive(query.data) ||
-      isGa4ScopeReplacementPending(query.data);
+    const nextActive = isGa4ScopeReplacementActive(query.data);
     const previousActive = previousActiveRef.current;
     previousActiveRef.current = nextActive;
 

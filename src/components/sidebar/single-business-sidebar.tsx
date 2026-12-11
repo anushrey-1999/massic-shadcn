@@ -34,9 +34,16 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { useAppSidebarCollapsed } from './use-app-sidebar-collapsed'
-import { BusinessIcon, FooterAction, NavItem, SIDEBAR_ITEM_CLASS } from './sidebar-nav-items'
+import {
+  BusinessIcon,
+  FooterAction,
+  NavItem,
+  SIDEBAR_GROUP_LABEL_CLASS,
+  SIDEBAR_ITEM_CLASS,
+} from './sidebar-nav-items'
 
-export default function SingleBusinessSidebar() {
+export default function SingleBusinessSidebar({ drawerClose }: { drawerClose?: React.ReactNode }) {
+  const inDrawer = Boolean(drawerClose)
   const pathname = usePathname()
   const router = useRouter()
   const logout = useLogout()
@@ -44,7 +51,8 @@ export default function SingleBusinessSidebar() {
 
   const { profiles, sidebarDataLoading } = useBusinessProfiles()
 
-  const [isCollapsed, setIsCollapsed] = useAppSidebarCollapsed()
+  const [desktopCollapsed, setIsCollapsed] = useAppSidebarCollapsed()
+  const isCollapsed = !inDrawer && desktopCollapsed
   const [showLogoutDialog, setShowLogoutDialog] = React.useState(false)
 
   const userName = user?.username || user?.email || 'User'
@@ -61,10 +69,10 @@ export default function SingleBusinessSidebar() {
   const renderBusiness = () => {
     if (sidebarDataLoading) {
       return (
-        <SidebarMenu className="gap-2">
+        <SidebarMenu className="gap-1">
           {[1, 2, 3].map((i) => (
             <SidebarMenuItem key={i}>
-              <div className={cn('flex items-center gap-2 py-2', isCollapsed ? 'justify-center' : 'pl-3')}>
+              <div className={cn('flex h-8 items-center gap-2', isCollapsed ? 'justify-center' : 'px-3')}>
                 <Skeleton className="h-4 w-4 rounded-xs shrink-0" />
                 {!isCollapsed && <Skeleton className="h-4 w-24" />}
               </div>
@@ -76,7 +84,7 @@ export default function SingleBusinessSidebar() {
 
     if (!business) {
       return (
-        <SidebarMenu className="gap-2">
+        <SidebarMenu className="gap-1">
           <NavItem
             href="/signup"
             icon={Link2}
@@ -91,20 +99,18 @@ export default function SingleBusinessSidebar() {
     const analyticsHref = `/business/${business.UniqueId}/analytics`
 
     return (
-      <SidebarMenu className="gap-2">
+      <SidebarMenu className="gap-1">
         <SidebarMenuItem>
           <SidebarMenuButton
             asChild
-            className={cn(SIDEBAR_ITEM_CLASS, isCollapsed ? 'justify-center pl-0' : 'pl-3')}
+            className={cn(SIDEBAR_ITEM_CLASS, isCollapsed && 'justify-center px-0')}
             title={businessName}
           >
             <Link href={analyticsHref}>
               <BusinessIcon website={business.Website} name={businessName} />
-              {!isCollapsed && (
-                <span className="truncate font-medium text-general-unofficial-foreground-alt">
-                  {businessName}
-                </span>
-              )}
+              <span className={cn('min-w-0 truncate font-medium', isCollapsed && 'sr-only')}>
+                {businessName}
+              </span>
             </Link>
           </SidebarMenuButton>
         </SidebarMenuItem>
@@ -128,41 +134,45 @@ export default function SingleBusinessSidebar() {
 
   return (
     <>
-      <div className="relative h-svh shrink-0">
-        <button
-          onClick={() => setIsCollapsed(!isCollapsed)}
-          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className="absolute top-4 -right-3 z-30 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-foreground-light border border-general-border hover:bg-general-border transition-colors cursor-pointer shadow-sm"
-        >
-          {isCollapsed
-            ? <ChevronRight className="h-4 w-4" />
-            : <ChevronLeft className="h-4 w-4" />
-          }
-        </button>
+      <div className={cn('relative shrink-0', inDrawer ? 'h-full min-h-0' : 'h-svh')}>
+        {!inDrawer && (
+          <button
+            type="button"
+            onClick={() => setIsCollapsed(!isCollapsed)}
+            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="absolute top-4 -right-3 z-30 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-foreground-light border border-sidebar-border hover:bg-general-border focus-visible:ring-2 focus-visible:ring-sidebar-ring transition-colors cursor-pointer shadow-xs"
+          >
+            {isCollapsed
+              ? <ChevronRight className="h-4 w-4" />
+              : <ChevronLeft className="h-4 w-4" />
+            }
+          </button>
+        )}
         <Sidebar
           collapsible="none"
-          className="h-screen bg-foreground-light py-3 overflow-x-hidden transition-[width] duration-200"
-          style={{ width: isCollapsed ? '3.5rem' : undefined }}
+          className="h-full border-sidebar-border bg-sidebar py-3 overflow-x-hidden transition-[width] duration-200 motion-reduce:transition-none"
+          style={{ width: inDrawer ? '100%' : isCollapsed ? '3.5rem' : undefined }}
         >
           <SidebarHeader className={cn('shrink-0 pb-3', isCollapsed ? 'px-0' : 'px-4')}>
-            <div className={cn('flex items-center', isCollapsed ? 'justify-center' : 'justify-start')}>
+            <div className={cn('flex items-center', isCollapsed ? 'justify-center' : 'justify-between gap-2')}>
               {isCollapsed ? (
                 <img src="/massic-logo-green.svg" alt="Massic" className="h-6 w-6 opacity-60" style={{ filter: 'brightness(0)' }} />
               ) : (
-                <h1 className="text-lg font-semibold text-foreground">Massic</h1>
+                <h1 className="text-lg font-medium text-foreground">Massic</h1>
               )}
+              {drawerClose}
             </div>
           </SidebarHeader>
 
           <div className={cn(isCollapsed ? 'px-1' : 'px-4')}>
-            <Separator className="bg-general-border" />
+            <Separator className="bg-sidebar-border" />
           </div>
 
           <SidebarContent className="flex-1 flex flex-col overflow-hidden gap-0">
             <SidebarGroup className={cn('py-3', isCollapsed ? 'px-1' : 'px-4')}>
               {!isCollapsed && (
                 <div className="flex items-center justify-between py-3">
-                  <SidebarGroupLabel className="h-auto px-0 text-xs text-general-muted-foreground">
+                  <SidebarGroupLabel className={SIDEBAR_GROUP_LABEL_CLASS}>
                     Business
                   </SidebarGroupLabel>
                   <span className="rounded-sm bg-general-border px-1.5 py-0.5 text-[11px] font-medium text-general-muted-foreground">
@@ -175,22 +185,20 @@ export default function SingleBusinessSidebar() {
           </SidebarContent>
 
           <div className={cn(isCollapsed ? 'px-1' : 'px-4')}>
-            <Separator className="bg-general-border" />
+            <Separator className="bg-sidebar-border" />
           </div>
 
           <SidebarFooter className={cn('pt-3 pb-0 shrink-0', isCollapsed ? 'px-1' : 'px-4')}>
             {!isCollapsed && (
               <div className="mb-1">
-                <p className="truncate text-sm font-medium text-general-muted-foreground">{userName}</p>
+                <p className="truncate text-sm text-general-muted-foreground" title={userName}>{userName}</p>
               </div>
             )}
             <SidebarMenu>
               <FooterAction
                 icon={LogOut}
                 label="Logout"
-                isActive={false}
                 onClick={() => setShowLogoutDialog(true)}
-                className="text-general-muted-foreground"
                 isCollapsed={isCollapsed}
               />
             </SidebarMenu>
@@ -206,11 +214,11 @@ export default function SingleBusinessSidebar() {
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setShowLogoutDialog(false)}>
+              <Button variant="outline" disabled={logout.isPending} onClick={() => setShowLogoutDialog(false)}>
                 Cancel
               </Button>
-              <Button variant="destructive" onClick={confirmLogout} disabled={logout.isPending}>
-                Logout
+              <Button variant="destructive" disabled={logout.isPending} onClick={confirmLogout}>
+                {logout.isPending ? 'Logging out…' : 'Logout'}
               </Button>
             </DialogFooter>
           </DialogContent>

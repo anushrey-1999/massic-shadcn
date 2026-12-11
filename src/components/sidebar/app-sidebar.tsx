@@ -1,8 +1,7 @@
 'use client'
 
 import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react'
-import { createPortal } from 'react-dom'
-import { Home, LineChart, Settings, LogOut, Plus, Search, ChevronRight, X, ChevronLeft } from 'lucide-react'
+import { Home, LineChart, Settings, LogOut, Plus, Search, ChevronRight, X, ChevronLeft, ListFilter } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useLogout } from '@/hooks/use-auth'
@@ -13,7 +12,7 @@ import { useAuthStore } from '@/store/auth-store'
 import { useBusinessStore } from '@/store/business-store'
 import { useScrollBlurEffect } from '@/hooks/use-scroll-blur-effect'
 import { toast } from 'sonner'
-import { isBusinessAnalyticsRoute, isBusinessProfileRoute } from '@/lib/business-navigation'
+import { isBusinessAnalyticsRoute } from '@/lib/business-navigation'
 import { cn } from '@/lib/utils'
 import {
   Sidebar,
@@ -29,7 +28,6 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
-  SidebarSeparator,
 } from '@/components/ui/sidebar'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -44,53 +42,29 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useCan } from '@/hooks/use-permissions'
 import { useAppSidebarCollapsed } from './use-app-sidebar-collapsed'
-import { BusinessIcon, FooterAction, NavItem } from './sidebar-nav-items'
+import { BusinessIcon, FooterAction, NavItem, SIDEBAR_GROUP_LABEL_CLASS, SIDEBAR_ITEM_CLASS, SIDEBAR_SUB_ITEM_CLASS } from './sidebar-nav-items'
 import { DashboardTagFilterMenu } from '@/components/molecules/home/DashboardTagFilterMenu'
 
-export default function AppSidebar() {
+export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactNode }) {
+  const inDrawer = Boolean(drawerClose)
   const pathname = usePathname()
   const router = useRouter()
   const logout = useLogout()
   const { user } = useAuthStore()
   const canManageLinkedBusinesses = useCan('canManageLinkedBusinesses')
 
+  const sidebarToggleRef = useRef<HTMLButtonElement>(null)
+  const searchButtonRef = useRef<HTMLButtonElement>(null)
+  const restoreSearchFocus = useRef(false)
   const businessesScrollRef = useRef<HTMLDivElement>(null)
 
-  const [isCollapsed, setIsCollapsed] = useAppSidebarCollapsed()
-
-  const [flyoutBusinessId, setFlyoutBusinessId] = useState<string | null>(null)
-  const [flyoutTop, setFlyoutTop] = useState(0)
-  const flyoutTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const openFlyout = useCallback((uniqueId: string, el: HTMLElement) => {
-    if (flyoutTimeoutRef.current) clearTimeout(flyoutTimeoutRef.current)
-    const rect = el.getBoundingClientRect()
-    const flyoutHeight = 300
-    const viewportHeight = window.innerHeight
-    const spaceBelow = viewportHeight - rect.top
-    
-    let topPosition = rect.top
-    if (spaceBelow < flyoutHeight && rect.top > flyoutHeight) {
-      topPosition = Math.max(16, rect.bottom - flyoutHeight)
-    }
-    
-    setFlyoutTop(topPosition)
-    setFlyoutBusinessId(uniqueId)
-  }, [])
-
-  const scheduleFlyoutClose = useCallback(() => {
-    flyoutTimeoutRef.current = setTimeout(() => setFlyoutBusinessId(null), 150)
-  }, [])
-
-  const cancelFlyoutClose = useCallback(() => {
-    if (flyoutTimeoutRef.current) clearTimeout(flyoutTimeoutRef.current)
-  }, [])
-
-  useEffect(() => () => {
-    if (flyoutTimeoutRef.current) clearTimeout(flyoutTimeoutRef.current)
-  }, [])
+  const [desktopCollapsed, setIsCollapsed] = useAppSidebarCollapsed()
+  const isCollapsed = !inDrawer && desktopCollapsed
+  const [openBusinessMenu, setOpenBusinessMenu] = useState<string | null>(null)
 
   const {
     profiles,
@@ -295,10 +269,18 @@ export default function AppSidebar() {
   }
 
   const handleSearchClose = () => {
+    restoreSearchFocus.current = true
     setIsSearchMode(false)
     setSearchQuery('')
   }
 
+
+  useEffect(() => {
+    if (!isSearchMode && restoreSearchFocus.current) {
+      searchButtonRef.current?.focus()
+      restoreSearchFocus.current = false
+    }
+  }, [isSearchMode])
 
   const [showLogoutDialog, setShowLogoutDialog] = useState(false)
 
@@ -318,50 +300,45 @@ export default function AppSidebar() {
     setShowLogoutDialog(true)
   }
 
-  const footerItems = [
-    {
-      href: '/settings',
-      icon: Settings,
-      label: 'Settings',
-    },
-    {
-      icon: LogOut,
-      label: 'Logout',
-      onClick: handleLogout,
-      className: 'text-general-muted-foreground',
-    },
-  ]
-
   return (
     <>
-      <div className="relative h-svh shrink-0">
-        <button
-          onClick={() => setIsCollapsed(!isCollapsed)}
-          className="absolute top-4 -right-3 z-30 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-foreground-light border border-general-border hover:bg-general-border transition-colors cursor-pointer shadow-sm"
-        >
-          {isCollapsed
-            ? <ChevronRight className="h-4 w-4" />
-            : <ChevronLeft className="h-4 w-4" />
-          }
-        </button>
+      <div className={cn('relative shrink-0', inDrawer ? 'h-full min-h-0' : 'h-svh')}>
+        {!inDrawer && (
+          <button
+            type="button"
+            ref={sidebarToggleRef}
+            onClick={() => {
+              setOpenBusinessMenu(null)
+              setIsCollapsed(!isCollapsed)
+            }}
+            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="absolute top-4 -right-3 z-30 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-foreground-light border border-sidebar-border hover:bg-general-border focus-visible:ring-2 focus-visible:ring-sidebar-ring transition-colors cursor-pointer shadow-xs"
+          >
+            {isCollapsed
+              ? <ChevronRight className="h-4 w-4" />
+              : <ChevronLeft className="h-4 w-4" />
+            }
+          </button>
+        )}
         <Sidebar
           collapsible="none"
-          className="h-screen bg-foreground-light py-3 overflow-x-hidden transition-[width] duration-200"
-          style={{ width: isCollapsed ? '3.5rem' : undefined }}
+          className="h-full border-sidebar-border bg-sidebar py-3 overflow-x-hidden transition-[width] duration-200 motion-reduce:transition-none"
+          style={{ width: inDrawer ? '100%' : isCollapsed ? '3.5rem' : undefined }}
         >
           <SidebarHeader className={cn('shrink-0 pb-3', isCollapsed ? 'px-0' : 'px-4')}>
-            <div className={cn('flex items-center', isCollapsed ? 'justify-center' : 'justify-start')}>
+            <div className={cn('flex items-center', isCollapsed ? 'justify-center' : 'justify-between gap-2')}>
               {isCollapsed ? (
                 <img src="/massic-logo-green.svg" alt="Massic" className="h-6 w-6 opacity-60" style={{ filter: 'brightness(0)' }} />
               ) : (
-                <h1 className="text-lg font-semibold text-foreground">Massic</h1>
+                <h1 className="text-lg font-medium text-foreground">Massic</h1>
               )}
+              {drawerClose}
             </div>
           </SidebarHeader>
         <SidebarContent className="flex-1 flex flex-col overflow-hidden gap-0">
           <SidebarGroup className={cn('shrink-0 py-0 pb-3', isCollapsed ? 'px-1' : 'px-4')}>
             <SidebarGroupContent>
-              <SidebarMenu className="gap-2">
+              <SidebarMenu className="gap-1">
                 {navItems.map((item) => {
                   if (item.href !== '/pitches') {
                     return (
@@ -397,11 +374,11 @@ export default function AppSidebar() {
                             asChild
                             isActive={false}
                             className={cn(
-                              'py-4 cursor-pointer hover:bg-general-border hover:text-general-unofficial-foreground-alt data-[active=true]:bg-general-border data-[active=true]:text-general-unofficial-foreground-alt',
-                              isCollapsed ? 'justify-center pl-0' : 'pl-3'
+                              SIDEBAR_ITEM_CLASS,
+                              isCollapsed ? 'justify-center px-0' : 'px-3'
                             )}
                           >
-                            <Link href={getPitchSubItemHref('reports')}>
+                            <Link href={getPitchSubItemHref('reports')} aria-label={businessLabel}>
                               <div className={cn('flex items-center gap-2', !isCollapsed && 'min-w-0 flex-1')}>
                                 <BusinessIcon
                                   website={pitchBusinessProfile?.Website}
@@ -409,7 +386,7 @@ export default function AppSidebar() {
                                 />
                                 {!isCollapsed && (
                                   <span
-                                    className="truncate font-medium text-general-unofficial-foreground-alt"
+                                    className="truncate"
                                     title={businessLabel}
                                   >
                                     {businessLabel}
@@ -420,15 +397,15 @@ export default function AppSidebar() {
                           </SidebarMenuButton>
 
                           {!isCollapsed && (
-                            <SidebarMenuSub className="ml-5 mt-0.5 border-l-2 border-general-border">
+                            <SidebarMenuSub className="ml-5 mt-0.5">
                               {pitchBusinessSubItems.map((subItem) => (
                                 <SidebarMenuSubItem key={subItem.slug}>
                                   <SidebarMenuSubButton
                                     asChild
                                     isActive={isPitchSubItemActive(subItem.slug)}
-                                    className="w-full cursor-pointer py-4 text-general-muted-foreground hover:bg-general-border hover:text-general-unofficial-foreground-alt data-[active=true]:bg-general-border data-[active=true]:text-general-unofficial-foreground-alt"
+                                    className={SIDEBAR_SUB_ITEM_CLASS}
                                   >
-                                    <Link href={getPitchSubItemHref(subItem.slug)}>
+                                    <Link href={getPitchSubItemHref(subItem.slug)} aria-current={isPitchSubItemActive(subItem.slug) ? 'page' : undefined}>
                                       <span>{subItem.label}</span>
                                     </Link>
                                   </SidebarMenuSubButton>
@@ -446,7 +423,7 @@ export default function AppSidebar() {
           </SidebarGroup>
 
           <div className={cn(isCollapsed ? 'px-1' : 'px-4')}>
-            <Separator className="bg-general-border" />
+            <Separator className="bg-sidebar-border" />
           </div>
 
           <SidebarGroup className="flex-1 flex flex-col overflow-hidden py-3 p-0">
@@ -455,7 +432,11 @@ export default function AppSidebar() {
                 {isSearchMode ? (
                   <div className="flex items-center gap-2 flex-1">
                     <Input
-                      placeholder="Search businesses..."
+                      placeholder="Search businesses…"
+                      aria-label="Search businesses"
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape') handleSearchClose()
+                      }}
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="flex-1 h-8 text-sm"
@@ -464,27 +445,34 @@ export default function AppSidebar() {
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label="Close business search"
                       onClick={handleSearchClose}
-                      className="h-6 w-6 bg-foreground-light hover:bg-sidebar-accent/80 rounded-sm"
+                      className="size-6 rounded-sm bg-secondary hover:bg-general-border"
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <X className="size-4" strokeWidth={1.5} aria-hidden />
                     </Button>
                   </div>
                 ) : (
                   <>
-                    <SidebarGroupLabel className="flex-1 text-xs text-general-muted-foreground">
+                    <SidebarGroupLabel className={cn(SIDEBAR_GROUP_LABEL_CLASS, 'flex-1')}>
                       Businesses
                     </SidebarGroupLabel>
                     <div className="flex items-center gap-2 ml-auto">
                       {canManageLinkedBusinesses && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => router.push('/create-business')}
-                          className="h-6 w-6 bg-foreground-light hover:bg-sidebar-accent/80 rounded-sm"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </Button>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Add business"
+                              onClick={() => router.push('/create-business')}
+                              className="size-6 rounded-sm bg-secondary hover:bg-general-border"
+                            >
+                              <Plus className="size-4" strokeWidth={1.5} aria-hidden />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>Add business</TooltipContent>
+                        </Tooltip>
                       )}
                       <DashboardTagFilterMenu
                         tagVisibility={tagVisibility}
@@ -492,14 +480,21 @@ export default function AppSidebar() {
                         dashboardTags={dashboardTags}
                         variant="sidebar"
                       />
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={handleSearchClick}
-                        className="h-6 w-6 bg-foreground-light hover:bg-sidebar-accent/80 rounded-sm"
-                      >
-                        <Search className="h-3.5 w-3.5" />
-                      </Button>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            ref={searchButtonRef}
+                            aria-label="Search businesses"
+                            onClick={handleSearchClick}
+                            className="size-6 rounded-sm bg-secondary hover:bg-general-border"
+                          >
+                            <Search className="size-4" strokeWidth={1.5} aria-hidden />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Search businesses</TooltipContent>
+                      </Tooltip>
                     </div>
                   </>
                 )}
@@ -512,11 +507,23 @@ export default function AppSidebar() {
                 onScroll={handleScroll}
               >
                 <SidebarMenu className={cn('gap-1 pb-3', isCollapsed ? 'px-1' : 'px-4')}>
+                  {isCollapsed && canManageLinkedBusinesses && (
+                    <SidebarMenuItem>
+                      <SidebarMenuButton
+                        onClick={() => router.push('/create-business')}
+                        aria-label="Add business"
+                        title="Add business"
+                        className={cn(SIDEBAR_ITEM_CLASS, 'justify-center px-0')}
+                      >
+                        <Plus className="size-4" strokeWidth={1.5} aria-hidden />
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
                   {sidebarDataLoading || isTagVisibilityLoading ? (
                     <>
                       {[1, 2, 3].map((i) => (
                         <SidebarMenuItem key={i}>
-                          <div className={cn('flex items-center gap-2', isCollapsed && 'justify-center')}>
+                          <div className={cn('flex h-8 items-center gap-2', isCollapsed ? 'justify-center' : 'px-3')}>
                             <Skeleton className="h-4 w-4 rounded-xs shrink-0" />
                             {!isCollapsed && <Skeleton className="h-4 w-24" />}
                           </div>
@@ -534,122 +541,159 @@ export default function AppSidebar() {
                               : 'No active businesses found'}
                         </div>
                       </SidebarMenuItem>
-                    ) : null
+                    ) : (
+                      <SidebarMenuItem>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <SidebarMenuButton
+                              type="button"
+                              aria-label="Show business search and filters"
+                              className={cn(SIDEBAR_ITEM_CLASS, 'justify-center px-0')}
+                              onClick={() => {
+                                setIsCollapsed(false)
+                                if (!isSearchMode) sidebarToggleRef.current?.focus()
+                              }}
+                            >
+                              <ListFilter aria-hidden />
+                            </SidebarMenuButton>
+                          </TooltipTrigger>
+                          <TooltipContent>No businesses to show. Open search and filters.</TooltipContent>
+                        </Tooltip>
+                      </SidebarMenuItem>
+                    )
                   ) : (
                     <>
-                      {isCollapsed && canManageLinkedBusinesses && (
-                        <SidebarMenuItem>
-                          <SidebarMenuButton
-                            onClick={() => router.push('/create-business')}
-                            className="py-4 cursor-pointer hover:bg-general-border hover:text-general-unofficial-foreground-alt justify-center pl-0"
-                          >
-                            <Plus className="h-5 w-5 shrink-0" />
-                          </SidebarMenuButton>
-                        </SidebarMenuItem>
-                      )}
                       {filteredProfiles.map((business) => {
-                      const isOpen = expandedBusinessId === business.UniqueId
-                      return (
-                        <Collapsible
-                          key={business.UniqueId}
-                          open={isCollapsed ? false : isOpen}
-                          onOpenChange={(open) => toggleBusiness(business.UniqueId, open)}
-                        >
-                          <SidebarMenuItem>
-                            <div
-                              className="relative"
-                              onMouseEnter={(e) => isCollapsed && openFlyout(business.UniqueId, e.currentTarget)}
-                              onMouseLeave={() => isCollapsed && scheduleFlyoutClose()}
-                            >
+                        const isOpen = expandedBusinessId === business.UniqueId
+                        const isCurrentBusiness = pathname.startsWith(`/business/${business.UniqueId}/`)
+                        const businessName = business.Name || business.DisplayName
+                        const closeBusinessMenu = isCollapsed ? () => setOpenBusinessMenu(null) : undefined
+                        const settingsLinks = [
+                          { label: 'Profile', slug: 'profile' },
+                          { label: 'Agents', slug: 'customer-agent' },
+                        ].map(({ label, slug }) => {
+                          const href = `/business/${business.UniqueId}/${slug}`
+                          return { label, href, isCurrent: pathname === href || pathname.startsWith(`${href}/`) }
+                        })
+                        const businessLinks = (
+                          <SidebarMenuSub className={isCollapsed ? 'm-0 translate-x-0 border-0 p-0' : 'ml-5 mt-0.5'}>
+                            {businessSubItems.map((subItem) => {
+                              const subItemHref = `/business/${business.UniqueId}/${subItem.slug}`
+                              const itemBasePath = `/business/${business.UniqueId}/${subItem.slug}`
+                              let isActive = false
+                              if (subItem.slug === 'analytics') {
+                                isActive = isBusinessAnalyticsRoute(pathname, business.UniqueId)
+                              } else {
+                                isActive = pathname.startsWith(itemBasePath)
+                              }
+
+                              return (
+                                <SidebarMenuSubItem key={subItem.slug}>
+                                  <SidebarMenuSubButton
+                                    asChild
+                                    isActive={isActive}
+                                    className={SIDEBAR_SUB_ITEM_CLASS}
+                                  >
+                                    <Link onClick={closeBusinessMenu} href={subItemHref} aria-current={isActive ? 'page' : undefined}>
+                                      <span>{subItem.label}</span>
+                                    </Link>
+                                  </SidebarMenuSubButton>
+                                </SidebarMenuSubItem>
+                              )
+                            })}
+                            <SidebarMenuSubItem>
+                              <SidebarMenuSubButton
+                                asChild
+                                className={SIDEBAR_SUB_ITEM_CLASS}
+                              >
+                                <Link onClick={closeBusinessMenu} href={`/business/${business.UniqueId}/profile`}>
+                                  <span>Settings</span>
+                                </Link>
+                              </SidebarMenuSubButton>
+                              {settingsLinks.some(({ isCurrent }) => isCurrent) && (
+                                <SidebarMenuSub className="ml-3 mt-0.5">
+                                  {settingsLinks.map(({ label, href, isCurrent }) => (
+                                    <SidebarMenuSubItem key={href}>
+                                      <SidebarMenuSubButton
+                                        asChild
+                                        isActive={isCurrent}
+                                        className={SIDEBAR_SUB_ITEM_CLASS}
+                                      >
+                                        <Link onClick={closeBusinessMenu} href={href} aria-current={isCurrent ? 'page' : undefined}>
+                                          {label}
+                                        </Link>
+                                      </SidebarMenuSubButton>
+                                    </SidebarMenuSubItem>
+                                  ))}
+                                </SidebarMenuSub>
+                              )}
+                            </SidebarMenuSubItem>
+                          </SidebarMenuSub>
+                        )
+
+                        if (isCollapsed) {
+                          return (
+                            <SidebarMenuItem key={business.UniqueId}>
+                              <Popover
+                                open={openBusinessMenu === business.UniqueId}
+                                onOpenChange={(open) => setOpenBusinessMenu(open ? business.UniqueId : null)}
+                              >
+                                <PopoverTrigger asChild>
+                                  <SidebarMenuButton
+                                    isActive={isCurrentBusiness || openBusinessMenu === business.UniqueId}
+                                    aria-label={businessName}
+                                    className={cn(SIDEBAR_ITEM_CLASS, 'justify-center px-0')}
+                                  >
+                                    <BusinessIcon website={business.Website} name={businessName} />
+                                  </SidebarMenuButton>
+                                </PopoverTrigger>
+                                <PopoverContent
+                                  side="right"
+                                  align="start"
+                                  aria-label={businessName}
+                                  className="max-h-[var(--radix-popover-content-available-height)] w-52 overflow-y-auto p-2"
+                                >
+                                  <p className="truncate px-2 py-1.5 text-sm font-medium">{businessName}</p>
+                                  {businessLinks}
+                                </PopoverContent>
+                              </Popover>
+                            </SidebarMenuItem>
+                          )
+                        }
+
+                        return (
+                          <Collapsible
+                            key={business.UniqueId}
+                            open={isOpen}
+                            onOpenChange={(open) => toggleBusiness(business.UniqueId, open)}
+                          >
+                            <SidebarMenuItem>
                               <CollapsibleTrigger asChild>
                                 <SidebarMenuButton
-                                  isActive={isCollapsed && pathname.startsWith(`/business/${business.UniqueId}/`)}
                                   data-business-id={business.UniqueId}
-                                  className={cn(
-                                    'py-4 group/business w-full cursor-pointer overflow-hidden rounded-md data-[active=true]:bg-general-border',
-                                    isCollapsed ? 'justify-center pl-0' : 'pl-3 justify-between'
-                                  )}
+                                  aria-label={businessName}
+                                  className={cn(SIDEBAR_ITEM_CLASS, 'group/business justify-between')}
                                 >
-                                  <div className={cn('flex items-center gap-2', !isCollapsed && 'min-w-0 flex-1')}>
-                                    <BusinessIcon website={business.Website} name={business.Name} />
-                                    {!isCollapsed && (
-                                      <span className="truncate font-medium text-general-unofficial-foreground-alt" title={business.Name || business.DisplayName}>
-                                        {business.Name || business.DisplayName}
-                                      </span>
-                                    )}
+                                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                                    <BusinessIcon website={business.Website} name={businessName} />
+                                    <span className="truncate" title={businessName}>{businessName}</span>
                                   </div>
-                                  {!isCollapsed && (
-                                    <ChevronRight className={`shrink-0 ml-auto h-4 w-4 text-general-border-three opacity-0 group-hover/business:opacity-100 transition-all duration-200 ${isOpen ? 'rotate-90 opacity-100' : ''}`} />
-                                  )}
+                                  <ChevronRight
+                                    className={cn(
+                                      'ml-auto size-[13.25px]! text-general-muted-foreground transition-transform motion-reduce:transition-none',
+                                      !isOpen && !isCurrentBusiness && 'opacity-0 group-hover/business:opacity-100',
+                                      isOpen && 'rotate-90'
+                                    )}
+                                    strokeWidth={1.5}
+                                    aria-hidden
+                                  />
                                 </SidebarMenuButton>
                               </CollapsibleTrigger>
-                            </div>
-                            {!isCollapsed && (
-                              <CollapsibleContent>
-                                <SidebarMenuSub className="ml-5 mt-0.5 border-l-2 border-general-border">
-                                  {businessSubItems.map((subItem) => {
-                                    const subItemHref = `/business/${business.UniqueId}/${subItem.slug}`
-                                    const itemBasePath = `/business/${business.UniqueId}/${subItem.slug}`
-                                    let isActive = false
-                                    if (subItem.slug === 'analytics') {
-                                      isActive = isBusinessAnalyticsRoute(pathname, business.UniqueId)
-                                    } else {
-                                      isActive = pathname.startsWith(itemBasePath)
-                                    }
-                                    
-                                    return (
-                                      <SidebarMenuSubItem key={subItem.slug}>
-                                        <SidebarMenuSubButton
-                                          asChild
-                                          isActive={isActive}
-                                          className="w-full cursor-pointer py-4 text-general-muted-foreground hover:bg-general-border hover:text-general-unofficial-foreground-alt data-[active=true]:bg-general-border data-[active=true]:text-general-unofficial-foreground-alt"
-                                        >
-                                          <Link href={subItemHref}>
-                                            <span>{subItem.label}</span>
-                                          </Link>
-                                        </SidebarMenuSubButton>
-                                      </SidebarMenuSubItem>
-                                    )
-                                  })}
-                                  <SidebarMenuSubItem>
-                                    <SidebarMenuSubButton
-                                      asChild
-                                      isActive={isBusinessProfileRoute(pathname, business.UniqueId)}
-                                      className="w-full cursor-pointer py-4 text-general-muted-foreground hover:bg-general-border hover:text-general-unofficial-foreground-alt data-[active=true]:bg-general-border data-[active=true]:text-general-unofficial-foreground-alt"
-                                    >
-                                      <Link href={`/business/${business.UniqueId}/profile`}>
-                                        <span>Settings</span>
-                                      </Link>
-                                    </SidebarMenuSubButton>
-                                    {isBusinessProfileRoute(pathname, business.UniqueId) && (
-                                      <SidebarMenuSub className="ml-3 mt-0.5 border-l border-general-border">
-                                        {[
-                                          { label: 'Profile', slug: 'profile' },
-                                          { label: 'Agents', slug: 'customer-agent' },
-                                        ].map((item) => {
-                                          const href = `/business/${business.UniqueId}/${item.slug}`
-                                          return (
-                                            <SidebarMenuSubItem key={item.slug}>
-                                              <SidebarMenuSubButton
-                                                asChild
-                                                isActive={pathname.startsWith(href)}
-                                                className="w-full cursor-pointer py-4 text-general-muted-foreground hover:bg-general-border hover:text-general-unofficial-foreground-alt data-[active=true]:bg-general-border data-[active=true]:text-general-unofficial-foreground-alt"
-                                              >
-                                                <Link href={href}>{item.label}</Link>
-                                              </SidebarMenuSubButton>
-                                            </SidebarMenuSubItem>
-                                          )
-                                        })}
-                                      </SidebarMenuSub>
-                                    )}
-                                  </SidebarMenuSubItem>
-                                </SidebarMenuSub>
-                              </CollapsibleContent>
-                            )}
-                          </SidebarMenuItem>
-                        </Collapsible>
-                      )
-                    })}
+                              <CollapsibleContent>{businessLinks}</CollapsibleContent>
+                            </SidebarMenuItem>
+                          </Collapsible>
+                        )
+                      })}
                     </>
                   )}
                 </SidebarMenu>
@@ -662,116 +706,27 @@ export default function AppSidebar() {
           </SidebarGroup>
         </SidebarContent>
         <div className={cn(isCollapsed ? 'px-1' : 'px-4')}>
-          <Separator className="bg-general-border" />
+          <Separator className="bg-sidebar-border" />
         </div>
 
         <SidebarFooter className={cn('pt-3 pb-0 shrink-0', isCollapsed ? 'px-1' : 'px-4')}>
           {!isCollapsed && (
             <div className="mb-1">
-              <p className="text-sm font-medium text-general-muted-foreground">{userName}</p>
+              <p className="truncate text-sm text-general-muted-foreground" title={userName}>{userName}</p>
             </div>
           )}
-          <SidebarMenu className="">
-            {footerItems.map((item) => (
-              <FooterAction
-                key={item.label}
-                href={item.href}
-                icon={item.icon}
-                label={item.label}
-                isActive={item.href ? pathname === item.href : false}
-                onClick={item.onClick}
-                className={item.className}
-                isCollapsed={isCollapsed}
-              />
-            ))}
+          <SidebarMenu>
+            <NavItem
+              href="/settings"
+              icon={Settings}
+              label="Settings"
+              isActive={pathname === '/settings'}
+              isCollapsed={isCollapsed}
+            />
+            <FooterAction icon={LogOut} label="Logout" onClick={handleLogout} isCollapsed={isCollapsed} />
           </SidebarMenu>
         </SidebarFooter>
       </Sidebar>
-
-      {isCollapsed && flyoutBusinessId && typeof document !== 'undefined' && createPortal(
-        (() => {
-          const business = filteredProfiles.find((b) => b.UniqueId === flyoutBusinessId)
-          if (!business) return null
-          return (
-            <div
-              className="fixed z-50 bg-white border border-general-border rounded-lg shadow-lg py-2 min-w-[180px] max-h-[calc(100vh-32px)] overflow-y-auto"
-              style={{ left: 'calc(3.5rem + 6px)', top: flyoutTop }}
-              onMouseEnter={cancelFlyoutClose}
-              onMouseLeave={scheduleFlyoutClose}
-            >
-              <div className="px-3 py-1.5 flex items-center gap-2">
-                <BusinessIcon website={business.Website} name={business.Name} />
-                <p className="text-xs font-semibold text-foreground truncate max-w-[140px]">
-                  {business.Name || business.DisplayName}
-                </p>
-              </div>
-              <div className="h-px bg-general-border mx-2 mb-1 mt-1" />
-              {businessSubItems.map((subItem) => {
-                const subItemHref = `/business/${business.UniqueId}/${subItem.slug}`
-                let isActive = false
-                if (subItem.slug === 'analytics') {
-                  isActive = isBusinessAnalyticsRoute(pathname, business.UniqueId)
-                } else {
-                  isActive = pathname.startsWith(subItemHref)
-                }
-                return (
-                  <Link
-                    key={subItem.slug}
-                    href={subItemHref}
-                    onClick={() => setFlyoutBusinessId(null)}
-                    className={cn(
-                      'flex items-center px-3 py-1.5 text-sm rounded-md mx-1 cursor-pointer transition-colors',
-                      isActive
-                        ? 'bg-general-border font-medium text-general-unofficial-foreground-alt'
-                        : 'text-general-muted-foreground hover:bg-general-border hover:text-general-unofficial-foreground-alt'
-                    )}
-                  >
-                    {subItem.label}
-                  </Link>
-                )
-              })}
-              <Link
-                href={`/business/${business.UniqueId}/profile`}
-                onClick={() => setFlyoutBusinessId(null)}
-                className={cn(
-                  'mx-1 flex cursor-pointer items-center rounded-md px-3 py-1.5 text-sm transition-colors',
-                  isBusinessProfileRoute(pathname, business.UniqueId)
-                    ? 'bg-general-border font-medium text-general-unofficial-foreground-alt'
-                    : 'text-general-muted-foreground hover:bg-general-border hover:text-general-unofficial-foreground-alt'
-                )}
-              >
-                <span>Settings</span>
-              </Link>
-              {isBusinessProfileRoute(pathname, business.UniqueId) && (
-                <div className="ml-4 border-l border-general-border pl-1">
-                  {[
-                    { label: 'Profile', slug: 'profile' },
-                    { label: 'Agents', slug: 'customer-agent' },
-                  ].map((item) => {
-                    const href = `/business/${business.UniqueId}/${item.slug}`
-                    return (
-                      <Link
-                        key={item.slug}
-                        href={href}
-                        onClick={() => setFlyoutBusinessId(null)}
-                        className={cn(
-                          'mx-1 flex cursor-pointer rounded-md px-3 py-1.5 text-sm transition-colors',
-                          pathname.startsWith(href)
-                            ? 'bg-general-border font-medium text-general-unofficial-foreground-alt'
-                            : 'text-general-muted-foreground hover:bg-general-border hover:text-general-unofficial-foreground-alt'
-                        )}
-                      >
-                        {item.label}
-                      </Link>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-          )
-        })(),
-        document.body
-      )}
 
       <Dialog open={showLogoutDialog} onOpenChange={setShowLogoutDialog}>
         <DialogContent>
@@ -782,11 +737,11 @@ export default function AppSidebar() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowLogoutDialog(false)}>
+            <Button variant="outline" disabled={logout.isPending} onClick={() => setShowLogoutDialog(false)}>
               Cancel
             </Button>
-            <Button variant="destructive" onClick={confirmLogout}>
-              Logout
+            <Button variant="destructive" disabled={logout.isPending} onClick={confirmLogout}>
+              {logout.isPending ? 'Logging out…' : 'Logout'}
             </Button>
           </DialogFooter>
         </DialogContent>

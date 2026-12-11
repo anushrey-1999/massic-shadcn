@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react'
 import Link from 'next/link'
+import { ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
 import { normalizeDomainForFavicon } from '@/utils/utils'
@@ -9,7 +10,13 @@ import { normalizeDomainForFavicon } from '@/utils/utils'
 const FAVICON_URL = 'https://www.google.com/s2/favicons?domain='
 
 export const SIDEBAR_ITEM_CLASS =
-  'py-4 cursor-pointer hover:bg-general-border hover:text-general-unofficial-foreground-alt data-[active=true]:bg-general-border data-[active=true]:text-general-unofficial-foreground-alt'
+  'h-8 cursor-pointer rounded-sm px-3 text-general-unofficial-foreground-alt hover:bg-general-border hover:text-general-foreground data-[active=true]:bg-general-border data-[active=true]:text-general-foreground focus-visible:ring-inset'
+
+export const SIDEBAR_SUB_ITEM_CLASS =
+  'h-8 cursor-pointer rounded-sm text-general-muted-foreground hover:bg-general-border hover:text-general-foreground data-[active=true]:bg-general-border data-[active=true]:font-medium data-[active=true]:text-general-foreground focus-visible:ring-inset'
+
+export const SIDEBAR_GROUP_LABEL_CLASS =
+  'h-auto px-0 text-[10px] font-medium uppercase tracking-[1.5px] text-general-muted-foreground'
 
 interface BusinessIconProps {
   website?: string
@@ -24,7 +31,7 @@ export function BusinessIcon({ website, name }: BusinessIconProps) {
 
   if (!normalizedDomain || imgError) {
     return (
-      <div className="flex h-4 w-4 shrink-0 items-center justify-center rounded-xs border border-dashed border-black dark:border-white text-[9px] font-medium text-sidebar-foreground aspect-square">
+      <div className="flex h-4 w-4 shrink-0 items-center justify-center rounded-xs border border-dashed border-sidebar-border text-[9px] font-medium text-sidebar-foreground aspect-square">
         {fallbackInitial}
       </div>
     )
@@ -46,7 +53,7 @@ export function BusinessIcon({ website, name }: BusinessIconProps) {
 
 interface NavItemProps {
   href: string
-  icon: React.ComponentType<{ className?: string }>
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>
   label: string
   isActive: boolean
   isCollapsed?: boolean
@@ -58,11 +65,14 @@ export function NavItem({ href, icon: Icon, label, isActive, isCollapsed }: NavI
       <SidebarMenuButton
         asChild
         isActive={isActive}
-        className={cn(SIDEBAR_ITEM_CLASS, isCollapsed ? 'justify-center pl-0' : 'pl-3')}
+        className={cn(SIDEBAR_ITEM_CLASS, isCollapsed && 'justify-center px-0')}
       >
-        <Link href={href}>
-          <Icon className="h-5 w-5 shrink-0" />
-          {!isCollapsed && <span className="font-medium text-general-unofficial-foreground-alt">{label}</span>}
+        <Link href={href} aria-current={isActive ? 'page' : undefined} title={isCollapsed ? label : undefined}>
+          <Icon className="size-[13.25px]!" strokeWidth={1.5} aria-hidden />
+          <span className={cn('min-w-0 truncate', isCollapsed && 'sr-only')}>{label}</span>
+          {isActive && !isCollapsed && (
+            <ChevronRight className="ml-auto size-[13.25px]!" strokeWidth={1.5} aria-hidden />
+          )}
         </Link>
       </SidebarMenuButton>
     </SidebarMenuItem>
@@ -70,49 +80,24 @@ export function NavItem({ href, icon: Icon, label, isActive, isCollapsed }: NavI
 }
 
 interface FooterActionProps {
-  href?: string
-  icon: React.ComponentType<{ className?: string }>
+  icon: NavItemProps['icon']
   label: string
-  isActive: boolean
-  onClick?: () => void
-  className?: string
-  isCollapsed?: boolean
+  onClick: () => void
+  isCollapsed: boolean
 }
 
-export function FooterAction({ href, icon: Icon, label, isActive, onClick, className, isCollapsed }: FooterActionProps) {
-  const isLogout = label === 'Logout'
-  const labelClassName = isLogout
-    ? 'transition-colors group-hover:text-general-unofficial-foreground-alt'
-    : 'text-general-unofficial-foreground-alt'
+export function FooterAction({ icon: Icon, label, onClick, isCollapsed }: FooterActionProps) {
   return (
     <SidebarMenuItem>
-      {onClick ? (
-        <SidebarMenuButton
-          onClick={onClick}
-          isActive={isActive}
-          className={cn(
-            `group py-4 cursor-pointer w-full hover:bg-general-border data-[active=true]:bg-general-border ${className ?? ''}`,
-            isCollapsed ? 'justify-center pl-0' : 'pl-3'
-          )}
-        >
-          <Icon className="h-5 w-5 shrink-0" />
-          {!isCollapsed && <span className={labelClassName}>{label}</span>}
-        </SidebarMenuButton>
-      ) : (
-        <SidebarMenuButton
-          asChild
-          isActive={isActive}
-          className={cn(
-            `group py-4 cursor-pointer hover:bg-general-border data-[active=true]:bg-general-border ${className ?? ''}`,
-            isCollapsed ? 'justify-center pl-0' : 'pl-3'
-          )}
-        >
-          <Link href={href!}>
-            <Icon className="h-5 w-5 shrink-0" />
-            {!isCollapsed && <span className={labelClassName}>{label}</span>}
-          </Link>
-        </SidebarMenuButton>
-      )}
+      <SidebarMenuButton
+        type="button"
+        onClick={onClick}
+        className={cn(SIDEBAR_ITEM_CLASS, 'text-general-muted-foreground', isCollapsed && 'justify-center px-0')}
+        title={isCollapsed ? label : undefined}
+      >
+        <Icon className="size-[13.25px]!" strokeWidth={1.5} aria-hidden />
+        <span className={cn(isCollapsed && 'sr-only')}>{label}</span>
+      </SidebarMenuButton>
     </SidebarMenuItem>
   )
 }

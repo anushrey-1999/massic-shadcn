@@ -1,24 +1,27 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import {
-  AgentAPIError,
   agentKeys,
-  cancelTurn,
   errorMessage,
   getLatestThread,
   getMessages,
-  startChatStream,
-  streamErrorMessage,
 } from "./agent-api";
 import {
   buildChatRequest,
   findAcceptedTurn,
   mergeMessages,
 } from "./agent-model";
-import { parseAgentStream } from "./agent-sse";
-import { createStreamPublisher } from "./stream-publisher";
-import { reduceAgentEvent } from "./agent-stream-state";
+import {
+  agentRunSlotKey,
+  clearAgentRun,
+  clearAgentRunError,
+  getAgentRun,
+  registerAgentRunListener,
+  startAgentRun,
+  stopAgentRun,
+  useAgentRun,
+} from "./agent-run-store";
 import { useAgentHistory } from "./use-agent-history";
 import {
   attachmentsReady,
@@ -29,7 +32,6 @@ import {
 } from "./agent-uploads";
 import type {
   AgentConversation,
-  AgentCreditsResponse,
   AgentId,
   AgentMessage,
   AgentThreadTag,
@@ -40,6 +42,8 @@ export type ChatDraft = { input: string; attachments: PendingAttachment[] };
 type Options = {
   agentId: AgentId;
   tag: AgentThreadTag;
+  /** Run slot shared by every mode of one surface; defaults to `tag`. */
+  slot?: string;
   /** Thread tags shown in the conversation list; defaults to `tag`. */
   listTags?: AgentThreadTag[];
   threadId: string | null;
@@ -52,63 +56,73 @@ type Options = {
   ) => ChatRequest;
   onTurnEnd?: (message: AgentMessage, thread: string) => void;
   onSettled?: () => Promise<void>;
+  settleKeys?: (message: AgentMessage) => QueryKey[];
 };
 const emptyDraft = (): ChatDraft => ({ input: "", attachments: [] });
-type Running = {
-  key: string;
-  thread?: string;
-  turn?: string;
-  controller: AbortController;
-  stopRequested: boolean;
-  cancelSent: boolean;
-};
 
-/** This controller is mounted per business. Async work captures its own conversation, never the visible chat. */
+/** This controller is mounted per business. The turn itself lives in the run store and survives unmount. */
 export function useAgentChat(business: string, options: Options) {
   const optionsRef = useRef(options);
   optionsRef.current = options;
   const queryClient = useQueryClient();
   const threadId = options.threadId;
+  const slot = options.slot ?? options.tag;
+  const slotKey = agentRunSlotKey(business, slot);
+  const run = useAgentRun(business, slot);
   const changeThread = (thread: string | null, previousKey?: string) =>
     optionsRef.current.onThreadChange(thread, previousKey);
-  const [draftId, setDraftId] = useState("draft:initial");
+  // A turn started before the page unmounted may still be waiting for thread_meta.
+  const [draftId, setDraftId] = useState(() => {
+    const pending = getAgentRun(business, slot);
+    return pending?.tag === options.tag && pending.key.startsWith("draft:")
+      ? pending.key
+      : "draft:initial";
+  });
   const activeKey = threadId ?? draftId;
   const [presentationKeys, setPresentationKeys] = useState<
     Record<string, string>
   >({});
-  const presentationKey = presentationKeys[activeKey] ?? activeKey;
+  const presentationKey =
+    presentationKeys[activeKey] ??
+    (run?.key === activeKey ? run.presentationKey : activeKey);
   const activeRef = useRef(activeKey);
   activeRef.current = activeKey;
   const [drafts, setDrafts] = useState<Record<string, ChatDraft>>({});
   const draftsRef = useRef(drafts);
   const uploads = useRef(new Map<string, AbortController>());
-  const [recovery, setRecovery] = useState<{
-    key: string;
-    thread?: string;
-    turn?: string;
-    message: string;
-    fileIds: string[];
-    startedAt: number;
-  } | null>(null);
   const [reconciling, setReconciling] = useState(false);
-  const [live, setLive] = useState<Record<string, AgentMessage[]>>({});
   const [localThreads, setLocalThreads] = useState<
     Record<string, AgentConversation>
   >({});
-  const [runningKey, setRunningKey] = useState<string | null>(null);
-  const [stopping, setStopping] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [creditWarning, setCreditWarning] = useState(false);
-  const running = useRef<Running | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const runningKey = run?.status === "running" ? run.key : null;
+  const stopping = run?.status === "running" && run.stopping;
+  const recovery = run?.recovery ?? null;
+  const error = localError ?? run?.error ?? null;
+  const setError = useCallback(
+    (value: string | null) => {
+      setLocalError(value);
+      if (value === null) clearAgentRunError(business, slot);
+    },
+    [business, slot],
+  );
   const mounted = useRef(true);
   const listTags = options.listTags ?? [options.tag];
   const listTagsKey = [...listTags].sort().join(",");
+  const runConversation =
+    run?.conversation && listTags.includes(run.tag)
+      ? run.conversation
+      : undefined;
   const history = useAgentHistory(
     business,
     threadId,
     options.tag,
     options.enabled ?? true,
-    localThreads[threadId ?? ""] ? threadId! : options.confirmedThread,
+    threadId &&
+      (localThreads[threadId] ||
+        (runConversation?.id === threadId && run?.tag === options.tag))
+      ? threadId
+      : options.confirmedThread,
     listTags,
   );
   const conversations = useMemo(() => {
@@ -122,15 +136,21 @@ export function useAgentChat(business: string, options: Options) {
           updatedAt: Date.parse(t.updated_at),
           tag: t.tag,
         });
+    if (runConversation)
+      all.set(runConversation.id, {
+        ...all.get(runConversation.id),
+        ...runConversation,
+      });
     for (const t of Object.values(localThreads))
       all.set(t.id, { ...all.get(t.id), ...t });
     return [...all.values()].sort((a, b) => b.updatedAt - a.updatedAt);
-  }, [history.threads.data, localThreads, listTagsKey]);
+  }, [history.threads.data, localThreads, listTagsKey, runConversation]);
   const conversation = conversations.find((c) => c.id === activeKey);
   const draft = drafts[activeKey] ?? emptyDraft();
+  const runMessages = run?.key === activeKey ? run.messages : undefined;
   const messages = useMemo(
-    () => mergeMessages(history.hydrated, live[activeKey] ?? []),
-    [history.hydrated, live, activeKey],
+    () => mergeMessages(history.hydrated, runMessages ?? []),
+    [history.hydrated, runMessages],
   );
   const knownThread = !threadId || history.threadAllowed;
   // A deep link may point beyond the first thread page; keep paging until it appears.
@@ -205,7 +225,7 @@ export function useAgentChat(business: string, options: Options) {
     }
   };
   const addFiles = (files: File[]) => {
-    if (running.current || recovery) return;
+    if (runningKey || recovery) return;
     try {
       validateAgentFiles(
         files,
@@ -237,61 +257,57 @@ export function useAgentChat(business: string, options: Options) {
     const item = draftsRef.current[activeKey]?.attachments.find(
       (file) => file.id === id,
     );
-    if (item?.status === "error" && !running.current)
-      void upload(activeKey, item);
+    if (item?.status === "error" && !runningKey) void upload(activeKey, item);
   };
-  const requestStop = useCallback(
-    async (run: Running) => {
-      if (run.cancelSent) return;
-      if (!run.thread || !run.turn) {
-        run.stopRequested = true;
-        return;
-      }
-      run.cancelSent = true;
-      try {
-        await cancelTurn(business, run.thread, run.turn);
-      } catch (error) {
-        run.cancelSent = false;
-        throw error;
-      }
-    },
-    [business],
-  );
-  const stop = async () => {
-    const run = running.current;
-    if (!run || stopping) return;
-    setStopping(true);
-    setError(null);
-    try {
-      await requestStop(run);
-    } catch (e) {
-      setError(`Could not stop the response. ${errorMessage(e)}`);
-      setStopping(false);
-    }
-  };
+  const stop = () => stopAgentRun(business, slot);
+  // Uploads belong to the draft and stop with the page; the turn keeps running in the store.
   useEffect(() => {
     mounted.current = true;
+    const pending = uploads.current;
     return () => {
       mounted.current = false;
-      for (const controller of uploads.current.values()) controller.abort();
-      const run = running.current;
-      if (run)
-        void requestStop(run)
-          .catch(() => {})
-          .finally(() => run.controller.abort());
+      for (const controller of pending.values()) controller.abort();
     };
-  }, [requestStop]);
+  }, []);
+  useEffect(
+    () =>
+      registerAgentRunListener(slotKey, {
+        onKeyChange: (oldKey, newKey) => {
+          setPresentationKeys((prev) => ({
+            ...prev,
+            [newKey]: prev[oldKey] ?? oldKey,
+          }));
+          updateDraftAt(newKey, () => draftsRef.current[oldKey] ?? emptyDraft());
+          if (activeRef.current === oldKey) {
+            activeRef.current = newKey;
+            optionsRef.current.onThreadChange(newKey, oldKey);
+          }
+        },
+        onTurnEnd: (message, thread) =>
+          optionsRef.current.onTurnEnd?.(message, thread),
+        onSettled: async () => {
+          await optionsRef.current.onSettled?.();
+        },
+        onRejected: (key, restored) =>
+          updateDraftAt(key, (value) => ({
+            ...value,
+            input: value.input || restored.input,
+            attachments: restored.attachments,
+          })),
+      }),
+    [slotKey, updateDraftAt],
+  );
 
   const send = async (
     message?: string,
     sendOptions?: { omitView?: boolean },
   ) => {
+    const current = getAgentRun(business, slot);
     if (
-      running.current ||
+      (current && current.status !== "settled") ||
       !business ||
       !knownThread ||
-      options.enabled === false ||
-      recovery
+      options.enabled === false
     )
       return;
     const originalDraft = draftsRef.current[activeKey] ?? emptyDraft();
@@ -326,243 +342,31 @@ export function useAgentChat(business: string, options: Options) {
       setError(errorMessage(e));
       return;
     }
-    const requestKey = activeKey;
-    const run: Running = {
-      key: requestKey,
-      thread: threadId ?? undefined,
-      controller: new AbortController(),
-      stopRequested: false,
-      cancelSent: false,
-    };
-    running.current = run;
-    setRunningKey(run.key);
     setError(null);
-    setStopping(false);
-    const now = Date.now();
-    let user: AgentMessage = {
-      id: `pending:${now}-user`,
-      presentationId: `pending:${now}-user`,
-      role: "user",
-      content: request.message,
-      createdAt: now,
-      view: request.metadata?.view,
+    const started = startAgentRun({
+      business,
+      slot,
+      tag: optionsRef.current.tag,
+      key: activeKey,
+      presentationKey: presentationKeys[activeKey] ?? activeKey,
+      thread: threadId ?? undefined,
+      title: conversation?.title,
+      request,
       attachments: originalDraft.attachments.map((file) => file.attachment!),
-    };
-    let assistant: AgentMessage = {
-      id: `pending:${now}-assistant`,
-      presentationId: `pending:${now}-assistant`,
-      role: "assistant",
-      content: "",
-      createdAt: now + 1,
-      activity: [],
-    };
-    setLive((prev) => ({
-      ...prev,
-      [run.key]: [...(prev[run.key] ?? []), user, assistant],
-    }));
-    updateDraftAt(run.key, (value) => ({
+      restoreDraft: {
+        input: originalDraft.input || request.message,
+        attachments: originalDraft.attachments,
+      },
+      listTags: optionsRef.current.listTags ?? [optionsRef.current.tag],
+      queryClient,
+      settleKeys: optionsRef.current.settleKeys,
+    });
+    updateDraftAt(activeKey, (value) => ({
       ...value,
       input: "",
       attachments: [],
     }));
-    // Publish accumulated text at a bounded cadence without replaying tokens.
-    const publish = () => {
-      if (!mounted.current) return;
-      const snapshot = assistant;
-      setLive((prev) => ({
-        ...prev,
-        [run.key]: [...(prev[run.key] ?? []).slice(0, -2), user, snapshot],
-      }));
-    };
-    const publisher = createStreamPublisher(publish);
-    let terminal = false;
-    let rejected = false;
-    let interrupted = false;
-    let streamStarted = false;
-    let creditsInvalidated = false;
-    try {
-      const body = await startChatStream(
-        business,
-        request,
-        run.controller.signal,
-      );
-      streamStarted = true;
-      for await (const event of parseAgentStream(body)) {
-        if (running.current !== run) break;
-        const previous = assistant;
-        const previousUser = user;
-        if (event.type === "thread_meta") {
-          run.thread = event.thread_id;
-          run.turn = event.turn_id;
-          user = {
-            ...user,
-            turnId: event.turn_id,
-            id: `${event.turn_id}-user`,
-          };
-          if (run.key !== event.thread_id) {
-            const oldKey = run.key;
-            run.key = event.thread_id;
-            setPresentationKeys((prev) => ({
-              ...prev,
-              [run.key]: prev[oldKey] ?? oldKey,
-            }));
-            setLive((prev) => {
-              const next = { ...prev, [run.key]: prev[oldKey] ?? [] };
-              delete next[oldKey];
-              return next;
-            });
-            updateDraftAt(
-              run.key,
-              () => draftsRef.current[oldKey] ?? emptyDraft(),
-            );
-            if (activeRef.current === oldKey) {
-              activeRef.current = run.key;
-              changeThread(run.key, oldKey);
-            }
-            setRunningKey(run.key);
-          }
-          setLocalThreads((prev) => ({
-            ...prev,
-            [run.key]: {
-              id: run.key,
-              title:
-                event.title ??
-                (event.is_new
-                  ? request.message.slice(0, 80)
-                  : conversation?.title) ??
-                "New chat",
-              updatedAt: now,
-              tag: optionsRef.current.tag,
-            },
-          }));
-          if (run.stopRequested)
-            void requestStop(run).catch((e) => {
-              if (mounted.current) {
-                setError(errorMessage(e));
-                setStopping(false);
-              }
-            });
-        }
-        if (event.type === "thread_title")
-          setLocalThreads((prev) => ({
-            ...prev,
-            [event.thread_id]: {
-              ...prev[event.thread_id],
-              id: event.thread_id,
-              title: event.title,
-              updatedAt: now,
-              tag: prev[event.thread_id]?.tag ?? optionsRef.current.tag,
-            },
-          }));
-        if (event.type === "error" && (event.depth ?? 0) === 0) {
-          rejected = !run.turn;
-          const friendly = streamErrorMessage(event.code, event.message);
-          assistant = reduceAgentEvent(assistant, {
-            ...event,
-            message: friendly,
-          });
-          setError(friendly);
-        } else {
-          assistant = reduceAgentEvent(assistant, event);
-        }
-        if (event.type === "turn_end" && (event.depth ?? 0) === 0) {
-          terminal = true;
-          setCreditWarning(event.credit_warning === true);
-          const balance = event.credit_balance;
-          if (typeof balance === "number" && Number.isFinite(balance)) {
-            queryClient.setQueryData<AgentCreditsResponse>(
-              agentKeys.credits(business),
-              (current) =>
-                current ? { ...current, balance_usd: balance } : current,
-            );
-          }
-          creditsInvalidated = true;
-          void queryClient.invalidateQueries({
-            queryKey: agentKeys.credits(business),
-          });
-          optionsRef.current.onTurnEnd?.(assistant, run.key);
-        }
-        if (assistant !== previous || user !== previousUser) {
-          publisher.schedule(
-            (!previous.content && !!assistant.content) ||
-              ["message_complete", "cancelled", "error", "turn_end"].includes(
-                event.type,
-              ),
-          );
-        }
-      }
-      if (!terminal && !rejected) {
-        throw new Error(
-          "The connection ended before the response finished. Your partial response is saved; reload this chat before retrying.",
-        );
-      }
-    } catch (e) {
-      if (!mounted.current) return;
-      rejected = e instanceof AgentAPIError;
-      interrupted = !rejected;
-      const detail = errorMessage(e);
-      assistant = {
-        ...assistant,
-        status: "error",
-        partial: !!assistant.content,
-        error: detail,
-      };
-      setError(detail);
-      if (run.thread && run.turn) await requestStop(run).catch(() => {});
-    } finally {
-      publisher.schedule(true);
-      publisher.cancel();
-      run.controller.abort();
-      if (streamStarted && !creditsInvalidated)
-        void queryClient.invalidateQueries({
-          queryKey: agentKeys.credits(business),
-        });
-      if (mounted.current) {
-        if (rejected) {
-          setLive((prev) => ({
-            ...prev,
-            [run.key]: (prev[run.key] ?? []).filter(
-              (item) => item.id !== user.id && item.id !== assistant.id,
-            ),
-          }));
-          updateDraftAt(run.key, (value) => ({
-            ...value,
-            input: value.input || originalDraft.input || request.message,
-            attachments: originalDraft.attachments,
-          }));
-        }
-        if (interrupted)
-          setRecovery({
-            key: run.key,
-            thread: run.thread,
-            turn: run.turn,
-            message: request.message,
-            fileIds: request.attachments ?? [],
-            startedAt: now,
-          });
-        void queryClient.invalidateQueries({
-          queryKey: agentKeys.threads(
-            business,
-            optionsRef.current.listTags ?? [optionsRef.current.tag],
-          ),
-        });
-        if (run.thread)
-          void queryClient.invalidateQueries({
-            queryKey: agentKeys.messages(business, run.thread),
-          });
-        try {
-          await optionsRef.current.onSettled?.();
-        } catch (error) {
-          if (mounted.current)
-            setError(`Refreshing failed. ${errorMessage(error)}`);
-        }
-        if (mounted.current) {
-          setRunningKey(null);
-          setStopping(false);
-        }
-      }
-      if (running.current === run) running.current = null;
-    }
+    await started;
   };
   const reconcile = async () => {
     if (!recovery || reconciling) return;
@@ -572,7 +376,7 @@ export function useAgentChat(business: string, options: Options) {
         recovery.thread ??
         (await getLatestThread(business, options.tag))?.thread_id;
       if (!thread) {
-        setError(
+        setLocalError(
           "The server has not confirmed whether your message was accepted. Check again or reload before retrying.",
         );
         return;
@@ -598,7 +402,7 @@ export function useAgentChat(business: string, options: Options) {
         !("status" in assistant) ||
         !["complete", "cancelled", "error"].includes(assistant.status)
       ) {
-        setError(
+        setLocalError(
           "The server has not confirmed this response finished. Check again before continuing.",
         );
         return;
@@ -624,12 +428,11 @@ export function useAgentChat(business: string, options: Options) {
       });
       await optionsRef.current.onSettled?.();
       if (mounted.current) {
-        setLive((prev) => ({ ...prev, [recovery.key]: [] }));
-        setRecovery(null);
+        clearAgentRun(business, slot);
         setError(null);
       }
     } catch (error) {
-      if (mounted.current) setError(errorMessage(error));
+      if (mounted.current) setLocalError(errorMessage(error));
     } finally {
       if (mounted.current) setReconciling(false);
     }
@@ -651,7 +454,7 @@ export function useAgentChat(business: string, options: Options) {
     ),
     stopping,
     error,
-    creditWarning,
+    creditWarning: run?.creditWarning ?? false,
     knownThread,
     setError,
     updateDraft,

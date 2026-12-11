@@ -104,11 +104,11 @@ export function AgentPlansView({ businessId, initialSurface = "webpages" }: {
   const selectedPlan = detail.data ?? preview;
   const go = (action: "refine" | "activate") => {
     if (!selectedPlan || selectedPlan.valid === false || (action === "refine" ? !guardRefine() : !guardActivate())) return;
-    window.location.assign(agentPlanHref({ businessId, surface, action, planId: selectedPlan.id, autoSubmit: action === "activate" }));
+    router.push(agentPlanHref({ businessId, surface, action, planId: selectedPlan.id, autoSubmit: action === "activate" }));
   };
   const createNewPlan = () => {
     if (!guardCreate()) return;
-    window.location.assign(agentPlanHref({ businessId, surface, action: "create" }));
+    router.push(agentPlanHref({ businessId, surface, action: "create" }));
   };
   const changeSurface = (nextSurface: PlanTab) => {
     setSurface(nextSurface);

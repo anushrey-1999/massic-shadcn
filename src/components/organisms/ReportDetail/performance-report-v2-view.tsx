@@ -5,6 +5,7 @@ import * as React from "react";
 import {
   buildPerformanceReportV2BodyHtml,
   PERFORMANCE_REPORT_V2_SCOPED_CSS,
+  splitHeadlineParagraph,
   type PerformanceReportV2TemplateContext,
 } from "@/utils/performance-report-v2-template";
 import {
@@ -78,16 +79,6 @@ function getProseOutput(context?: PerformanceReportV2TemplateContext): Record<st
   return unwrapNamedOutput(context?.llmOutputs?.prose, "prose");
 }
 
-function splitHeadlineParagraph(paragraph: string): { title: string; body: string } {
-  const cleaned = paragraph.replace(/\s+/g, " ").trim();
-  if (!cleaned) return { title: "Performance summary", body: "" };
-  const match = cleaned.match(/^[^.!?]+[.!?]/);
-  if (!match) return { title: cleaned, body: cleaned };
-  const title = match[0].trim();
-  const body = cleaned.slice(title.length).trim();
-  return { title, body: body || cleaned };
-}
-
 function normalizeEditableText(value: string, multiline: boolean): string {
   const next = value.replace(/\u00A0/g, " ").replace(/\r\n/g, "\n");
   return multiline ? next.trim() : next.replace(/\s+/g, " ").trim();
@@ -146,17 +137,9 @@ function resolveEditableFields(
   const paragraph = pickText(r.plain_english_paragraph, prose.plain_english_paragraph);
   if (paragraph) {
     values.plain_english_paragraph = paragraph;
-    const editedTitle = ef["plain_english_paragraph.title"] ?? "";
-    const editedBody = ef["plain_english_paragraph.body"] ?? "";
-    if (editedTitle || editedBody) {
-      const fallbackSplit = splitHeadlineParagraph(paragraph);
-      values["plain_english_paragraph.title"] = editedTitle || fallbackSplit.title;
-      values["plain_english_paragraph.body"] = editedBody || fallbackSplit.body;
-    } else {
-      const split = splitHeadlineParagraph(paragraph);
-      values["plain_english_paragraph.title"] = split.title;
-      values["plain_english_paragraph.body"] = split.body;
-    }
+    const { title, body } = splitHeadlineParagraph(paragraph);
+    values["plain_english_paragraph.title"] = ef["plain_english_paragraph.title"] || title;
+    values["plain_english_paragraph.body"] = ef["plain_english_paragraph.body"] || body;
   }
 
   const allChannelNotes = { ...pChannelNotes, ...rChannelNotes };

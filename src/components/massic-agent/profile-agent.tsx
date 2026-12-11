@@ -28,6 +28,10 @@ import { AgentComposer } from "./agent-composer";
 import { attachmentsReady } from "./agent-uploads";
 import { profileAgentDisabledReason } from "./profile-agent-model";
 import { useAgentChat } from "./use-agent-chat";
+import { getAgentRun } from "./agent-run-store";
+import { profileReferenceKeys } from "@/hooks/use-profile-reference";
+
+const PROFILE_RUN_TAG = "profile.update";
 
 export function useProfileAgent({
   businessId,
@@ -87,7 +91,7 @@ export function useProfileAgent({
   };
   const chat = useAgentChat(businessId, {
     agentId: "profile",
-    tag: "profile.update",
+    tag: PROFILE_RUN_TAG,
     threadId,
     confirmedThread,
     enabled:
@@ -102,7 +106,16 @@ export function useProfileAgent({
       setConfirmedThread(thread ?? undefined);
     },
     onSettled: refresh,
+    settleKeys: () => [profileReferenceKeys.business(businessId)],
   });
+  const reopenRun = () => {
+    const run = getAgentRun(businessId, PROFILE_RUN_TAG);
+    if (!run?.thread) return false;
+    setThreadId(run.thread);
+    setConfirmedThread(run.thread);
+    setOpened(true);
+    return true;
+  };
   const busy =
     !!chat.runningKey || refreshing || !!chat.recovery || !!refreshError;
   const closeAgent = () => {
@@ -113,6 +126,9 @@ export function useProfileAgent({
   const openAgent = async () => {
     // Existing operations can always be reopened to view their progress.
     if (busy) {
+      // After a remount the thread is only known to the run store.
+      if (!threadId) reopenRun();
+      setOpened(true);
       setOpen(true);
       return;
     }
@@ -132,6 +148,7 @@ export function useProfileAgent({
       if (mounted.current) setCheckingAccess(false);
     }
     setOpen(true);
+    if (reopenRun()) return;
     lookup.current?.abort();
     const controller = new AbortController();
     lookup.current = controller;

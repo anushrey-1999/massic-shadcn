@@ -1,24 +1,72 @@
+'use client'
+
 import AppSidebar from '@/components/sidebar'
-import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
+import { SidebarInset, SidebarProvider, useSidebar } from '@/components/ui/sidebar'
+import { Button } from '@/components/ui/button'
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
-import React from 'react'
+import { Menu, X } from 'lucide-react'
+import { usePathname } from 'next/navigation'
+import { useEffect, type ReactNode } from 'react'
+
+function MobileNavigation() {
+  const pathname = usePathname()
+  const { isMobile, openMobile, setOpenMobile } = useSidebar()
+
+  useEffect(() => {
+    setOpenMobile(false)
+  }, [pathname, isMobile, setOpenMobile])
+
+  return (
+    <div className="shrink-0 border-b border-sidebar-border px-4 py-2 md:hidden">
+      <Sheet open={isMobile && openMobile} onOpenChange={setOpenMobile}>
+        <SheetTrigger asChild>
+          <Button variant="outline" size="icon" aria-label="Open navigation">
+            <Menu strokeWidth={1.5} aria-hidden />
+          </Button>
+        </SheetTrigger>
+        <SheetContent
+          side="left"
+          className="h-svh w-[216px] max-w-full gap-0 bg-sidebar"
+          showClose={false}
+          aria-describedby={undefined}
+        >
+          <SheetTitle className="sr-only">Navigation</SheetTitle>
+          <AppSidebar
+            drawerClose={
+              <SheetClose asChild>
+                <Button variant="ghost" size="icon" className="size-8 bg-secondary hover:bg-general-border" aria-label="Close navigation">
+                  <X strokeWidth={1.5} aria-hidden />
+                </Button>
+              </SheetClose>
+            }
+          />
+        </SheetContent>
+      </Sheet>
+    </div>
+  )
+}
+
+function DesktopNavigation() {
+  const { isMobile } = useSidebar()
+  return isMobile ? null : <div className="hidden shrink-0 md:block"><AppSidebar /></div>
+}
 
 export default function Layout({
   children,
   fill = false,
   hideSidebarOnMobile = false,
 }: {
-  children: React.ReactNode
+  children: ReactNode
   fill?: boolean
   hideSidebarOnMobile?: boolean
 }) {
   return (
     <SidebarProvider className="h-screen overflow-hidden flex">
-      {hideSidebarOnMobile ? (
-        <div className="hidden shrink-0 md:block"><AppSidebar /></div>
-      ) : <AppSidebar />}
-      <SidebarInset className={cn('flex-1 bg-foreground-light', fill ? 'min-h-0 overflow-hidden' : 'overflow-y-auto')}>
-        <div className={fill ? 'flex h-full min-h-0 flex-col overflow-hidden' : 'min-h-full'}>
+      <DesktopNavigation />
+      <SidebarInset className={cn('min-w-0 flex-1 bg-foreground-light', fill ? 'min-h-0 overflow-hidden' : 'overflow-y-auto')}>
+        {!hideSidebarOnMobile && <MobileNavigation />}
+        <div className={fill ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'min-h-full'}>
           {children}
         </div>
       </SidebarInset>

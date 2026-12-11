@@ -63,6 +63,7 @@ import {
   resourcePlanSurface,
 } from "./agent-model";
 import { usePlannerChat } from "./use-planner-chat";
+import type { ChatDraft } from "./use-agent-chat";
 import {
   AGENT_CHAT_MODE_TAGS,
   AGENT_CHAT_MODES,
@@ -72,6 +73,12 @@ import {
 import type { AgentChatMode, AgentConversation, ResourceRef } from "./types";
 import styles from "./agent.module.css";
 
+type PendingModeDraft = {
+  businessId: string;
+  mode: AgentChatMode;
+  draft: ChatDraft;
+};
+
 export function MassicAgentShell({ businessId }: { businessId: string }) {
   const searchParams = useSearchParams();
   const requestedMode = searchParams.get("mode");
@@ -79,6 +86,23 @@ export function MassicAgentShell({ businessId }: { businessId: string }) {
   // The workspace remounts per mode; remembering the previous one lets mode-only UI animate between them.
   const [modes, setModes] = useState<{ shown: AgentChatMode; from: AgentChatMode }>({ shown: mode, from: mode });
   if (modes.shown !== mode) setModes({ shown: mode, from: modes.shown });
+  const [pendingDraft, setPendingDraft] = useState<PendingModeDraft | null>(
+    null,
+  );
+  const initialDraft =
+    pendingDraft &&
+    pendingDraft.businessId === businessId &&
+    pendingDraft.mode === mode
+      ? pendingDraft.draft
+      : undefined;
+  useEffect(() => {
+    if (
+      pendingDraft &&
+      (pendingDraft.businessId !== businessId || pendingDraft.mode === mode)
+    ) {
+      setPendingDraft(null);
+    }
+  }, [businessId, mode, pendingDraft]);
   const { profileData } = useBusinessProfileById(businessId);
   const businessName =
     profileData?.Name || profileData?.DisplayName || "Business";
@@ -108,6 +132,12 @@ export function MassicAgentShell({ businessId }: { businessId: string }) {
             businessId={businessId}
             mode={mode}
             fromMode={modes.shown === mode ? modes.from : modes.shown}
+            initialDraft={initialDraft}
+            onCarryDraft={(nextMode, draft) =>
+              setPendingDraft(
+                draft ? { businessId, mode: nextMode, draft } : null,
+              )
+            }
           />
         </AgentAttachmentsProvider>
       </div>
@@ -118,13 +148,17 @@ function AgentWorkspace({
   businessId,
   mode,
   fromMode,
+  initialDraft,
+  onCarryDraft,
 }: {
   businessId: string;
   mode: AgentChatMode;
   fromMode: AgentChatMode;
+  initialDraft?: ChatDraft;
+  onCarryDraft: (nextMode: AgentChatMode, draft: ChatDraft | null) => void;
 }) {
   const { tag, supportsPlans } = AGENT_CHAT_MODES[mode];
-  const chat = usePlannerChat(businessId, mode);
+  const chat = usePlannerChat(businessId, mode, initialDraft);
   const router = useRouter();
   const searchParams = useSearchParams();
   const qc = useQueryClient();
@@ -149,6 +183,7 @@ function AgentWorkspace({
   const pendingPlanClearRef = useRef<string | null>(null);
   const entryRef = useRef<string | null>(null);
   const autoSubmitRef = useRef<string | null>(null);
+  const [entryBlocked, setEntryBlocked] = useState(false);
   const citationsReturnFocus = useRef<HTMLElement | null>(null);
   const entrySurfaceRaw = searchParams.get("surface");
   const entryActionRaw = searchParams.get("action");
@@ -193,11 +228,17 @@ function AgentWorkspace({
   const ids =
     plan && planRef ? allPlanIds(plan.plan_json ?? [], planRef.type) : [];
   useEffect(() => {
-    if (!entrySurface || !preferredAction || entryThreadId || chat.conversation)
+    // Plan links navigate in place, so a cleared entry must allow the same action to open again.
+    if (!preferredAction) {
+      entryRef.current = null;
+      autoSubmitRef.current = null;
       return;
+    }
+    if (!entrySurface || entryThreadId || chat.conversation) return;
     const key = `${entrySurface}:${preferredAction}:${entryPlanId ?? ""}`;
     if (entryRef.current === key) return;
     entryRef.current = key;
+    setView("chat");
     const expectedType =
       entrySurface === "webpages" ? "webpage_plan" : "social_channels_plan";
     if (preferredAction === "create") {
@@ -305,6 +346,25 @@ function AgentWorkspace({
     planRef,
     preferredAction,
   ]);
+  // A plan link that arrives during a turn opens its draft but never sends later on its own.
+  useEffect(() => {
+    if (!autoSubmit || !entrySurface || !preferredAction || !chat.runningKey)
+      return;
+    const key = `${entrySurface}:${preferredAction}:${entryPlanId ?? ""}`;
+    if (autoSubmitRef.current === key) return;
+    autoSubmitRef.current = key;
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.delete("submit");
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`,
+    );
+    setEntryBlocked(true);
+  }, [autoSubmit, chat.runningKey, entryPlanId, entrySurface, preferredAction]);
+  useEffect(() => {
+    if (!chat.runningKey) setEntryBlocked(false);
+  }, [chat.runningKey]);
   useEffect(() => {
     if (!plan) return;
     const filtered = chat.draft.selectedIds.filter((id) => ids.includes(id));
@@ -411,9 +471,16 @@ function AgentWorkspace({
     chat.activeKey.startsWith("draft:") &&
     !chat.messages.length &&
     chat.runningKey !== chat.activeKey;
-  // Switching mode remounts the workspace, which would stop a running turn.
+  // Mode changes stay locked during a turn; opening the running turn's own thread remounts safely because the run lives in the store.
   const routeToMode = (next: AgentChatMode, thread?: string) => {
-    if (modeDisabled || next === mode) return;
+    const openingRun = !!thread && thread === chat.runningKey;
+    if (next === mode || (modeDisabled && !openingRun)) return;
+    const carryDraft =
+      !thread &&
+      (chat.draft.input.length > 0 || chat.draft.attachments.length > 0)
+        ? { input: chat.draft.input, attachments: chat.draft.attachments }
+        : null;
+    onCarryDraft(next, carryDraft);
     setChangingMode(true);
     const params = new URLSearchParams(searchParams.toString());
     for (const key of ["thread", "surface", "action", "plan", "submit", "view"])
@@ -815,6 +882,12 @@ function AgentWorkspace({
                         Open that chat
                       </button>{" "}
                       to view or stop it.
+                    </p>
+                  )}
+                  {entryBlocked && (
+                    <p role="status" className="text-xs text-muted-foreground">
+                      Finish or stop the current response before starting this
+                      plan.
                     </p>
                   )}
                   {!chat.knownThread &&

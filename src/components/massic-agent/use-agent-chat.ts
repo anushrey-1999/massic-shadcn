@@ -47,6 +47,7 @@ type Options = {
   /** Thread tags shown in the conversation list; defaults to `tag`. */
   listTags?: AgentThreadTag[];
   threadId: string | null;
+  initialDraft?: ChatDraft;
   enabled?: boolean;
   confirmedThread?: string;
   onThreadChange: (thread: string | null, previousKey?: string) => void;
@@ -87,7 +88,12 @@ export function useAgentChat(business: string, options: Options) {
     (run?.key === activeKey ? run.presentationKey : activeKey);
   const activeRef = useRef(activeKey);
   activeRef.current = activeKey;
-  const [drafts, setDrafts] = useState<Record<string, ChatDraft>>({});
+  const [drafts, setDrafts] = useState<Record<string, ChatDraft>>(
+    (): Record<string, ChatDraft> =>
+      options.initialDraft && !options.threadId && draftId === "draft:initial"
+        ? { [draftId]: options.initialDraft }
+        : {},
+  );
   const draftsRef = useRef(drafts);
   const uploads = useRef(new Map<string, AbortController>());
   const [reconciling, setReconciling] = useState(false);

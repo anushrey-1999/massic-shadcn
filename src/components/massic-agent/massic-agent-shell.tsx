@@ -63,6 +63,7 @@ import {
   resourcePlanSurface,
 } from "./agent-model";
 import { usePlannerChat } from "./use-planner-chat";
+import type { ChatDraft } from "./use-agent-chat";
 import {
   AGENT_CHAT_MODE_TAGS,
   AGENT_CHAT_MODES,
@@ -72,6 +73,12 @@ import {
 import type { AgentChatMode, AgentConversation, ResourceRef } from "./types";
 import styles from "./agent.module.css";
 
+type PendingModeDraft = {
+  businessId: string;
+  mode: AgentChatMode;
+  draft: ChatDraft;
+};
+
 export function MassicAgentShell({ businessId }: { businessId: string }) {
   const searchParams = useSearchParams();
   const requestedMode = searchParams.get("mode");
@@ -79,6 +86,23 @@ export function MassicAgentShell({ businessId }: { businessId: string }) {
   // The workspace remounts per mode; remembering the previous one lets mode-only UI animate between them.
   const [modes, setModes] = useState<{ shown: AgentChatMode; from: AgentChatMode }>({ shown: mode, from: mode });
   if (modes.shown !== mode) setModes({ shown: mode, from: modes.shown });
+  const [pendingDraft, setPendingDraft] = useState<PendingModeDraft | null>(
+    null,
+  );
+  const initialDraft =
+    pendingDraft &&
+    pendingDraft.businessId === businessId &&
+    pendingDraft.mode === mode
+      ? pendingDraft.draft
+      : undefined;
+  useEffect(() => {
+    if (
+      pendingDraft &&
+      (pendingDraft.businessId !== businessId || pendingDraft.mode === mode)
+    ) {
+      setPendingDraft(null);
+    }
+  }, [businessId, mode, pendingDraft]);
   const { profileData } = useBusinessProfileById(businessId);
   const businessName =
     profileData?.Name || profileData?.DisplayName || "Business";
@@ -108,6 +132,12 @@ export function MassicAgentShell({ businessId }: { businessId: string }) {
             businessId={businessId}
             mode={mode}
             fromMode={modes.shown === mode ? modes.from : modes.shown}
+            initialDraft={initialDraft}
+            onCarryDraft={(nextMode, draft) =>
+              setPendingDraft(
+                draft ? { businessId, mode: nextMode, draft } : null,
+              )
+            }
           />
         </AgentAttachmentsProvider>
       </div>
@@ -118,13 +148,17 @@ function AgentWorkspace({
   businessId,
   mode,
   fromMode,
+  initialDraft,
+  onCarryDraft,
 }: {
   businessId: string;
   mode: AgentChatMode;
   fromMode: AgentChatMode;
+  initialDraft?: ChatDraft;
+  onCarryDraft: (nextMode: AgentChatMode, draft: ChatDraft | null) => void;
 }) {
   const { tag, supportsPlans } = AGENT_CHAT_MODES[mode];
-  const chat = usePlannerChat(businessId, mode);
+  const chat = usePlannerChat(businessId, mode, initialDraft);
   const router = useRouter();
   const searchParams = useSearchParams();
   const qc = useQueryClient();
@@ -441,6 +475,12 @@ function AgentWorkspace({
   const routeToMode = (next: AgentChatMode, thread?: string) => {
     const openingRun = !!thread && thread === chat.runningKey;
     if (next === mode || (modeDisabled && !openingRun)) return;
+    const carryDraft =
+      !thread &&
+      (chat.draft.input.length > 0 || chat.draft.attachments.length > 0)
+        ? { input: chat.draft.input, attachments: chat.draft.attachments }
+        : null;
+    onCarryDraft(next, carryDraft);
     setChangingMode(true);
     const params = new URLSearchParams(searchParams.toString());
     for (const key of ["thread", "surface", "action", "plan", "submit", "view"])

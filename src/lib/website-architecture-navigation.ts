@@ -23,6 +23,33 @@ export function getArchitectureAction(page: WebsiteArchitecturePage) {
   return page.current_url?.trim() ? "Optimize" : "Generate";
 }
 
+export function formatArchitectureSlug(raw?: string | null): string | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed) return undefined;
+
+  let pathname = trimmed;
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      pathname = new URL(trimmed).pathname;
+    } catch {
+      pathname = trimmed;
+    }
+  } else {
+    pathname = trimmed.split(/[?#]/, 1)[0] ?? trimmed;
+  }
+
+  let decoded = pathname;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    decoded = pathname;
+  }
+
+  const normalized = decoded.trim();
+  if (!normalized) return undefined;
+  return normalized.startsWith("/") ? normalized : `/${normalized}`;
+}
+
 function tableParams(search: Pick<URLSearchParams, "get">) {
   const params = new URLSearchParams();
   for (const key of [...Object.values(ARCHITECTURE_QUERY_KEYS), ...Object.values(OPTIMIZE_QUERY_KEYS)]) {
@@ -40,16 +67,18 @@ export function architecturePreviewHref(
   v2Scope?: WebsiteArchitectureScope,
 ) {
   const title = page.title?.trim() || page.name?.trim();
+  const slug = formatArchitectureSlug(page.final_url || page.current_url);
   const run = inFlight ? getArchitectureAction(page).toLowerCase() : undefined;
-  return architectureRequestHref(businessId, page.page_id, search, { title, run, v2Scope });
+  return architectureRequestHref(businessId, page.page_id, search, { title, slug, run, v2Scope });
 }
 
 export function architectureRequestHref(
   businessId: string,
   pageId: string,
   search: Pick<URLSearchParams, "get">,
-  { title, run, v2Scope, handoff }: {
+  { title, slug, run, v2Scope, handoff }: {
     title?: string;
+    slug?: string;
     run?: string;
     v2Scope?: WebsiteArchitectureScope;
     handoff?: boolean;
@@ -57,6 +86,8 @@ export function architectureRequestHref(
 ) {
   const params = tableParams(search);
   if (title) params.set("title", title.slice(0, 200));
+  const normalizedSlug = formatArchitectureSlug(slug);
+  if (normalizedSlug) params.set("slug", normalizedSlug.slice(0, 200));
   if (run) params.set("run", run);
   if (v2Scope) {
     params.set("architectureOrigin", "v2");

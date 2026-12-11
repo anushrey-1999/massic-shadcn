@@ -116,7 +116,7 @@ export function WebsiteArchitectureRenderer({
     <ArchitecturePreviewSite.Provider value={site}>
     <ArchitectureFieldTagContext.Provider value={exportRef ? NO_FIELD_TAGS : fieldTags}>
       {!exportRef && (
-        <div className="flex shrink-0 items-center justify-between gap-3">
+        <div className="flex shrink-0 items-center justify-between gap-4">
           <div className="min-w-0 flex-1">{toolbarStart}</div>
           <div className="flex shrink-0 items-center gap-2">
             {actions}

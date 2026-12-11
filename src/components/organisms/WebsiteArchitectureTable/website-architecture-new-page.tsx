@@ -2,8 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import * as RadioGroupPrimitive from "@radix-ui/react-radio-group";
-import { Compass, Plus, Zap } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -19,14 +18,10 @@ import {
 import { architectureRequestHref } from "@/lib/website-architecture-navigation";
 import type { ArchitectureContentMode } from "@/types/website-architecture-content-types";
 import type { WebsiteArchitectureScope } from "@/types/website-architecture-types";
+import { ArchitectureModeField } from "./architecture-instructions-dialog";
 
 const actionClass = "transition-colors active:opacity-80 disabled:opacity-60 motion-reduce:transition-none";
 const focusClass = "focus-visible:ring-1 focus-visible:ring-ring/40";
-
-const MODES = [
-  { value: "auto", label: "Auto", Icon: Zap, description: "Massic makes routine decisions and only asks when it needs your input." },
-  { value: "guided", label: "Guided", Icon: Compass, description: "Massic checks in at key decisions so you can steer the page." },
-] as const satisfies ReadonlyArray<{ value: ArchitectureContentMode; label: string; Icon: typeof Zap; description: string }>;
 
 export function WebsiteArchitectureNewPage({ businessId, scope }: {
   businessId: string;
@@ -97,32 +92,7 @@ export function WebsiteArchitectureNewPage({ businessId, scope }: {
                 placeholder="For example, a page about bookkeeping for small businesses"
               />
             </div>
-            <fieldset className="space-y-1.5" disabled={busy}>
-              <legend id={`${id}-mode`} className="mb-1.5 text-sm font-medium">Mode</legend>
-              <RadioGroupPrimitive.Root
-                value={mode}
-                onValueChange={(value: ArchitectureContentMode) => setMode(value)}
-                aria-labelledby={`${id}-mode`}
-                aria-describedby={`${id}-mode-help`}
-                disabled={busy}
-                orientation="horizontal"
-                className="inline-grid grid-cols-2 gap-0.5 rounded-lg bg-muted p-0.5"
-              >
-                {MODES.map(({ value, label, Icon }) => (
-                  <RadioGroupPrimitive.Item
-                    key={value}
-                    value={value}
-                    className="inline-flex h-8 min-w-28 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-transparent px-3 text-sm text-general-muted-foreground transition-colors hover:text-general-foreground outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60 data-[state=checked]:border-general-border data-[state=checked]:bg-white data-[state=checked]:font-medium data-[state=checked]:text-general-foreground data-[state=checked]:shadow-xs motion-reduce:transition-none"
-                  >
-                    <Icon aria-hidden className="size-3.5" />
-                    {label}
-                  </RadioGroupPrimitive.Item>
-                ))}
-              </RadioGroupPrimitive.Root>
-              <p id={`${id}-mode-help`} aria-live="polite" className="text-[13px] text-general-muted-foreground">
-                {MODES.find((item) => item.value === mode)?.description}
-              </p>
-            </fieldset>
+            <ArchitectureModeField value={mode} onChange={setMode} disabled={busy} />
             {showInstructions ? (
               <div className="space-y-1.5">
                 <div className="flex items-baseline justify-between gap-2">

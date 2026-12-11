@@ -20,6 +20,7 @@ import { decodePath } from "@/lib/smart-sitemap";
 import { architectureRequestHref } from "@/lib/website-architecture-navigation";
 import type {
   ArchitectureContentArtifact,
+  ArchitectureContentMode,
   ArchitectureContentTag,
 } from "@/types/website-architecture-content-types";
 
@@ -195,18 +196,23 @@ export function WebV2OptimizeActions({
 
   const buildHref = (page: SmartSitemapListPage, pageId: string, inFlight = false) =>
     architectureRequestHref(businessId, pageId, search, {
-      title: decodePath(page.path),
+      slug: decodePath(page.path),
       run: inFlight ? "optimize" : undefined,
       v2Scope: "optimize",
     });
 
   const mutation = useMutation({
     retry: false,
-    mutationFn: async (request: { page: SmartSitemapListPage; instructions: string }) => {
+    mutationFn: async (request: {
+      page: SmartSitemapListPage;
+      instructions: string;
+      mode: ArchitectureContentMode;
+    }) => {
       try {
         const artifact = await startByUrl({
           url: request.page.path,
           instructions: request.instructions,
+          mode: request.mode,
         });
         return {
           pageId: artifact.page_id,
@@ -241,10 +247,10 @@ export function WebV2OptimizeActions({
     setSelected(null);
   }, [mutation.isPending, router, selected, selectedPageId, selectedReady, selectedStatus]);
 
-  const submit = (page: SmartSitemapListPage, instructions: string) => {
+  const submit = (page: SmartSitemapListPage, instructions: string, mode: ArchitectureContentMode) => {
     if (submitLock.current || !guardGenerate()) return;
     submitLock.current = true;
-    mutation.mutate({ page, instructions }, {
+    mutation.mutate({ page, instructions, mode }, {
       onSuccess: ({ pageId, inFlight }) => {
         void client.invalidateQueries({ queryKey: ["website-architecture-tags", businessId] });
         router.push(buildHref(page, pageId, inFlight));
@@ -278,12 +284,13 @@ export function WebV2OptimizeActions({
             title="Optimize page"
             target={decodePath(selected.path)}
             action="Optimize"
+            mode="auto"
             query={selectedQuery}
             starting={mutation.isPending}
             opening={selectedReady}
             startError={mutation.error}
             lastFailureMessage={lastOptimizationFailed}
-            submit={(instructions) => submit(selected, instructions)}
+            submit={(instructions, mode) => submit(selected, instructions, mode)}
             restoreFocus={(event) => {
               if (!trigger.current?.isConnected) return;
               event.preventDefault();

@@ -48,7 +48,7 @@ export function RecommendedTacticsBlock({ tactics, onTacticChange }: Recommended
                       onChange={(e) =>
                         onTacticChange(idx, { ...t, tactic: e.target.value })
                       }
-                      className="w-full bg-transparent text-sm font-semibold text-general-foreground outline-none rounded-md px-1 -mx-1 focus-visible:ring-2 focus-visible:ring-ring"
+                      className="w-full bg-transparent text-sm font-semibold text-general-foreground outline-none rounded-md px-1 -mx-1 massic-focus"
                       placeholder="Tactic title"
                     />
 
@@ -57,7 +57,7 @@ export function RecommendedTacticsBlock({ tactics, onTacticChange }: Recommended
                         content={t.context}
                         placeholder="Add context..."
                         isEditable={true}
-                        editorClassName="tactics-editor min-h-0 border-0 bg-transparent p-0 text-sm text-general-muted-foreground focus-visible:ring-0 focus-visible:ring-offset-0"
+                        editorClassName="tactics-editor min-h-0 border-0 bg-transparent p-0 text-sm text-general-muted-foreground focus-visible:ring-0"
                         onChange={(markdown) =>
                           onTacticChange(idx, { ...t, context: markdown })
                         }

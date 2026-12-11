@@ -304,6 +304,7 @@ export function ReviewsTemplate({ businessId, businessName }: ReviewsTemplatePro
                       <Search className="h-4 w-4 text-general-muted-foreground" />
                     </InputGroupAddon>
                     <InputGroupInput
+                      type="search"
                       placeholder="Search"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}

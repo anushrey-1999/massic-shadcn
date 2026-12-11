@@ -11,7 +11,7 @@ export default function LayoutWrapper({
   children: React.ReactNode
 }) {
   const pathname = usePathname()
-  const fillViewport = isAgentRoute(pathname) || isBusinessProfileRoute(pathname)
+  const fillViewport = pathname === '/' || isAgentRoute(pathname) || isBusinessProfileRoute(pathname)
   const shouldUseEmptyLayout =
     routesWithoutSidebar.includes(pathname) ||
     routePrefixesWithoutSidebar.some((prefix) => pathname.startsWith(prefix))

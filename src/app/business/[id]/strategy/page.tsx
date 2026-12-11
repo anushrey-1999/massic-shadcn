@@ -382,29 +382,30 @@ function StrategyEntitledContent({ businessId }: { businessId: string }) {
   );
 
   const subtabLabelClass =
-    "flex h-8 cursor-pointer items-center rounded-[10px] px-4 text-sm font-normal text-foreground transition-colors hover:bg-white/40";
+    "flex h-8 cursor-pointer items-center rounded-(--massic-radius-control) px-2.5 text-sm text-general-muted-foreground transition-colors hover:bg-general-border hover:text-foreground massic-focus";
   const activeSubtabGroupClass =
-    "inline-flex h-8 items-center gap-1 rounded-[10px] bg-white pr-1 shadow-[0_1px_4px_rgba(0,0,0,0.2)]";
+    "inline-flex h-8 items-center gap-1 rounded-(--massic-radius-control) bg-background pr-1 shadow-(--massic-shadow)";
   const activeSubtabLabelClass =
-    "flex h-8 cursor-pointer items-center rounded-[10px] px-4 text-sm font-normal text-foreground";
+    "flex h-8 cursor-pointer items-center rounded-(--massic-radius-control) px-2.5 text-sm font-medium text-foreground massic-focus";
   const subtabIconClass =
-    "flex h-7 w-7 cursor-pointer items-center justify-center rounded-md transition-colors";
+    "flex size-6 cursor-pointer items-center justify-center rounded-(--massic-radius-control) transition-colors massic-focus";
   const activeSubtabIconClass =
-    "bg-general-primary text-general-primary-foreground";
+    "bg-general-border text-foreground";
   const inactiveSubtabIconClass =
-    "text-foreground hover:bg-general-border";
+    "text-general-muted-foreground hover:bg-secondary hover:text-foreground";
 
   const strategyViewControls = (
     <div
       role="group"
       aria-label="Strategy detail and view controls"
-      className="inline-flex h-[40px] shrink-0 items-center rounded-[14px] bg-general-border p-1 text-foreground"
+      className="inline-flex h-10 shrink-0 items-center rounded-(--massic-radius-surface) bg-secondary p-1 text-foreground"
     >
       {topicTab === "detailed" ? (
         <div className={activeSubtabGroupClass}>
           <button
             type="button"
             onClick={() => handleTopicTabChange("detailed")}
+            aria-pressed={true}
             className={activeSubtabLabelClass}
           >
             Detailed
@@ -412,6 +413,7 @@ function StrategyEntitledContent({ businessId }: { businessId: string }) {
           <button
             type="button"
             aria-label="Show detailed list"
+            aria-pressed={strategyView === "list"}
             onClick={() => handleStrategyViewChange("list")}
             className={cn(
               subtabIconClass,
@@ -425,6 +427,7 @@ function StrategyEntitledContent({ businessId }: { businessId: string }) {
           <button
             type="button"
             aria-label="Show detailed map"
+            aria-pressed={strategyView === "bubble"}
             onClick={() => handleStrategyViewChange("bubble")}
             className={cn(
               subtabIconClass,
@@ -440,6 +443,7 @@ function StrategyEntitledContent({ businessId }: { businessId: string }) {
         <button
           type="button"
           onClick={() => handleTopicTabChange("detailed")}
+          aria-pressed={false}
           className={subtabLabelClass}
         >
           Detailed
@@ -450,6 +454,7 @@ function StrategyEntitledContent({ businessId }: { businessId: string }) {
           <button
             type="button"
             onClick={() => handleTopicTabChange("overview")}
+            aria-pressed={true}
             className={activeSubtabLabelClass}
           >
             Overview
@@ -457,6 +462,7 @@ function StrategyEntitledContent({ businessId }: { businessId: string }) {
           <button
             type="button"
             aria-label="Show overview list"
+            aria-pressed={overviewView === "table"}
             onClick={() => handleOverviewViewChange("table")}
             className={cn(
               subtabIconClass,
@@ -470,6 +476,7 @@ function StrategyEntitledContent({ businessId }: { businessId: string }) {
           <button
             type="button"
             aria-label="Show overview map"
+            aria-pressed={overviewView === "bubble"}
             onClick={() => handleOverviewViewChange("bubble")}
             className={cn(
               subtabIconClass,
@@ -483,6 +490,7 @@ function StrategyEntitledContent({ businessId }: { businessId: string }) {
           <button
             type="button"
             aria-label="Show overview scatter"
+            aria-pressed={overviewView === "scatter"}
             onClick={() => handleOverviewViewChange("scatter")}
             className={cn(
               subtabIconClass,
@@ -498,6 +506,7 @@ function StrategyEntitledContent({ businessId }: { businessId: string }) {
         <button
           type="button"
             onClick={() => handleTopicTabChange("overview")}
+          aria-pressed={false}
           className={subtabLabelClass}
         >
           Overview

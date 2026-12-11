@@ -1,9 +1,11 @@
 "use client"
 
 import * as React from "react"
-import * as TooltipPrimitive from "@radix-ui/react-tooltip"
+import { cn } from "cn"
+import { Tooltip as TooltipPrimitive } from "radix-ui"
+import { Tooltip as AnimatedTooltip } from "@animate-ui/react/primitives/radix-ui/tooltip"
 
-import { cn } from "@/lib/utils"
+const AnimatedTooltipContext = React.createContext(false)
 
 function TooltipProvider({
   delayDuration = 0,
@@ -19,54 +21,50 @@ function TooltipProvider({
 }
 
 function Tooltip({
+  animated = false,
   ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Root>) {
+}: React.ComponentProps<typeof TooltipPrimitive.Root> & { animated?: boolean }) {
+  const Root = animated ? AnimatedTooltip.Root : TooltipPrimitive.Root
   return (
-    <TooltipProvider>
-      <TooltipPrimitive.Root data-slot="tooltip" {...props} />
-    </TooltipProvider>
+    <AnimatedTooltipContext.Provider value={animated}>
+      <Root data-slot="tooltip" {...props} />
+    </AnimatedTooltipContext.Provider>
   )
 }
 
 function TooltipTrigger({
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
+  const Trigger = React.useContext(AnimatedTooltipContext) ? AnimatedTooltip.Trigger : TooltipPrimitive.Trigger
+  return <Trigger data-slot="tooltip-trigger" {...props} />
 }
 
 function TooltipContent({
   className,
   sideOffset = 0,
-  hideArrow = false,
-  arrowClassName,
   children,
   ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Content> & {
-  hideArrow?: boolean
-  arrowClassName?: string
-}) {
+}: React.ComponentProps<typeof TooltipPrimitive.Content>) {
+  const animated = React.useContext(AnimatedTooltipContext)
+  const { Portal, Content, Arrow } = animated ? AnimatedTooltip : TooltipPrimitive
+
   return (
-    <TooltipPrimitive.Portal>
-      <TooltipPrimitive.Content
+    <Portal>
+      <Content
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          "bg-foreground text-background animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 w-fit origin-(--radix-tooltip-content-transform-origin) rounded-md px-3 py-1.5 text-xs text-balance",
+          "z-50 inline-flex w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin) items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-xs text-background has-data-[slot=kbd]:pr-1.5 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm",
+          !animated && "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}
       >
         {children}
-        {!hideArrow && (
-          <TooltipPrimitive.Arrow
-            className={cn("z-50 fill-foreground", arrowClassName)}
-            width={10}
-            height={5}
-          />
-        )}
-      </TooltipPrimitive.Content>
-    </TooltipPrimitive.Portal>
+        <Arrow className="z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground" />
+      </Content>
+    </Portal>
   )
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
+export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger }

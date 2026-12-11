@@ -26,7 +26,7 @@ export function TierBlock({
         <input
           value={tierLabel}
           onChange={(e) => onTierLabelChange(e.target.value)}
-          className="w-full bg-transparent text-base font-semibold text-general-primary outline-none rounded-md px-1 -mx-1 focus-visible:ring-2 focus-visible:ring-ring"
+          className="w-full bg-transparent text-base font-semibold text-general-primary outline-none rounded-md px-1 -mx-1 massic-focus"
           placeholder="Tier label"
         />
 
@@ -35,7 +35,7 @@ export function TierBlock({
             content={why}
             placeholder="Why does this tier matter?"
             isEditable={true}
-            editorClassName="min-h-0 border-0 bg-transparent p-0 text-sm text-general-secondary-foreground focus-visible:ring-0 focus-visible:ring-offset-0"
+            editorClassName="min-h-0 border-0 bg-transparent p-0 text-sm text-general-secondary-foreground focus-visible:ring-0"
             onChange={(markdown) => onWhyChange(markdown)}
           />
         </div>

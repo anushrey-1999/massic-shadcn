@@ -294,7 +294,7 @@ export function Ga4ScopeControl({
               ) : null}
 
               {isImporting ? (
-                <Alert variant="info">
+                <Alert>
                   <Loader2 className="absolute left-4 top-3.5 size-4 animate-spin" aria-hidden="true" />
                   <div className="pl-6">
                     <AlertTitle>{formatStage(data?.stage)}</AlertTitle>
@@ -415,7 +415,7 @@ export function Ga4ScopeControl({
               {mode === "path" ? (
                 <div className="space-y-2">
                   <Label htmlFor={`ga4-scope-path-${controlId}`}>Landing-page path</Label>
-                  <div className="flex min-w-0 items-center rounded-lg border border-input bg-background shadow-xs focus-within:ring-2 focus-within:ring-ring">
+                  <div className="flex min-w-0 items-center rounded-lg border border-input bg-background shadow-xs focus-within:massic-focus-border">
                     <span className="max-w-[55%] truncate border-r px-3 text-sm text-muted-foreground">
                       {domain}
                     </span>
@@ -523,7 +523,7 @@ export function Ga4ScopeControl({
                 </DialogDescription>
               </DialogHeader>
 
-              <Alert variant="warning">
+              <Alert>
                 <TriangleAlert className="absolute left-4 top-3.5 size-4" aria-hidden="true" />
                 <div className="pl-6">
                   <AlertTitle>This starts a full Analytics reimport</AlertTitle>

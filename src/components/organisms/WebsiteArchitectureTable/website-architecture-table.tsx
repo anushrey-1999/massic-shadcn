@@ -76,10 +76,10 @@ export function WebsiteArchitectureTable({
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <DataTableSearch value={search} onChange={onSearchChange} placeholder="Search pages, titles..." />
             <Tabs value={quickTypeFilter} onValueChange={onQuickTypeFilterChange}>
-              <TabsList className="h-9 rounded-md p-1">
-                <TabsTrigger value="all" className="h-7 rounded px-2.5 text-xs">All</TabsTrigger>
-                <TabsTrigger value="editorial" className="h-7 rounded px-2.5 text-xs">Blogs</TabsTrigger>
-                <TabsTrigger value="other" className="h-7 rounded px-2.5 text-xs">Other pages</TabsTrigger>
+              <TabsList aria-label="Website page type">
+                <TabsTrigger value="all">All</TabsTrigger>
+                <TabsTrigger value="editorial">Blogs</TabsTrigger>
+                <TabsTrigger value="other">Other pages</TabsTrigger>
               </TabsList>
             </Tabs>
             <DataTableFilterList table={table} shallow={shallow} debounceMs={debounceMs} throttleMs={throttleMs} align="start" />

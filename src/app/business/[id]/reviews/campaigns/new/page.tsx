@@ -901,7 +901,7 @@ Thank you for your time and support.
         <Card className="bg-white shadow-none border-none rounded-lg py-6 px-4">
           <CardContent className="p-0">
             <div className="grid grid-cols-2 gap-4">
-              <Card variant="profileCard">
+              <Card>
                 <CardContent>
                   <GenericInput<CampaignFormData>
                     form={form as any}
@@ -915,7 +915,7 @@ Thank you for your time and support.
                 </CardContent>
               </Card>
 
-              <Card variant="profileCard">
+              <Card>
                 <CardContent>
                   <GenericInput<CampaignFormData>
                     form={form as any}
@@ -930,7 +930,7 @@ Thank you for your time and support.
               </Card>
 
               <div>
-                <Card variant="profileCard">
+                <Card>
                   <CardContent>
                     <GenericInput<CampaignFormData>
                       form={form as any}
@@ -957,7 +957,7 @@ Thank you for your time and support.
                 </p>
               </div>
 
-              <Card variant="profileCard">
+              <Card>
                 <CardContent>
                   <Typography variant="small" className="text-general-foreground font-medium mb-2">
                     Timezone

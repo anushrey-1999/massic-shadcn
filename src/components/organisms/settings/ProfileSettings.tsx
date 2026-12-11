@@ -194,7 +194,7 @@ export function ProfileSettings({ linkedBusinessesOnly = false }: ProfileSetting
 
   return (
     <div className="space-y-6">
-      <Card variant="profileCard" className="p-4 bg-white border-none">
+      <Card className="p-4 bg-white border-none">
         <CardHeader className="pb-6">
           <CardTitle>
             <Typography variant="h4">Agency Info</Typography>
@@ -213,7 +213,7 @@ export function ProfileSettings({ linkedBusinessesOnly = false }: ProfileSetting
                 <agencyForm.Field
                   name="agencyName"
                   children={(field) => (
-                    <Card variant="profileCard">
+                    <Card>
                       <CardContent>
                         <GenericInput<AgencyFormData>
                           formField={field}
@@ -233,7 +233,7 @@ export function ProfileSettings({ linkedBusinessesOnly = false }: ProfileSetting
                 <agencyForm.Field
                   name="agencyWebsite"
                   children={(field) => (
-                    <Card variant="profileCard">
+                    <Card>
                       <CardContent>
                         <GenericInput<AgencyFormData>
                           formField={field}
@@ -253,7 +253,7 @@ export function ProfileSettings({ linkedBusinessesOnly = false }: ProfileSetting
                 <agencyForm.Field
                   name="emailAddress"
                   children={(field) => (
-                    <Card variant="profileCard">
+                    <Card>
                       <CardContent>
                         <GenericInput<AgencyFormData>
                           formField={field}
@@ -274,7 +274,7 @@ export function ProfileSettings({ linkedBusinessesOnly = false }: ProfileSetting
                 <agencyForm.Field
                   name="logo"
                   children={(logoField) => (
-                    <Card variant="profileCard">
+                    <Card>
                       <CardContent>
                         <div
                           onClick={() => {
@@ -369,7 +369,7 @@ export function ProfileSettings({ linkedBusinessesOnly = false }: ProfileSetting
       </Card>
 
       {canManageLinkedBusinesses && (
-        <Card variant="profileCard" className="p-4 bg-white border-none">
+        <Card className="p-4 bg-white border-none">
           <CardHeader className="pb-6 flex items-center justify-between">
             <CardTitle className="flex items-center justify-between">
               <Typography variant="h4">Linked Google Accounts</Typography>

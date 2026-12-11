@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { DataTable } from "@/components/ui/table";
+import { DataTable } from "@/components/ui/data-table";
 import type { LandscapeRow } from "@/types/landscape-types";
 import { getLandscapeTableColumns } from "./landscape-table-columns";
 

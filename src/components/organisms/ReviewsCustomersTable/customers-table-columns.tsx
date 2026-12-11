@@ -154,8 +154,6 @@ function WithTooltip({
       <TooltipContent
         sideOffset={6}
         className={contentClassName}
-        hideArrow={hideArrow}
-        arrowClassName={arrowClassName}
       >
         {content}
       </TooltipContent>
@@ -295,7 +293,6 @@ export function getCustomersTableColumns(
           <WithTooltip
             content={tooltipContent}
             contentClassName="max-w-none rounded-xl border bg-popover p-0 text-popover-foreground shadow-lg"
-            arrowClassName="fill-popover"
           >
             <div
               className="min-w-0"

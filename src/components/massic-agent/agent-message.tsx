@@ -66,7 +66,7 @@ function CitationChip({
     <Popover>
       <PopoverTrigger asChild>
         <button
-          className="mx-0.5 inline-flex size-5 cursor-pointer items-center justify-center rounded bg-secondary align-super font-mono text-[10px] text-general-muted-foreground transition-colors hover:bg-general-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-general-primary/30"
+          className="mx-0.5 inline-flex size-5 cursor-pointer items-center justify-center rounded bg-secondary align-super font-mono text-[10px] text-general-muted-foreground transition-colors hover:bg-general-border/80 focus-visible:outline-none massic-focus"
           aria-label={`Open reference ${number}`}
         >
           {number}
@@ -100,7 +100,7 @@ function AgentExternalLink({
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center gap-1 rounded px-0.5 text-general-primary underline decoration-general-primary/40 underline-offset-2 transition-colors hover:bg-general-primary/5 hover:decoration-general-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-general-primary/30"
+      className="inline-flex items-center gap-1 rounded px-0.5 text-general-primary underline decoration-general-primary/40 underline-offset-2 transition-colors hover:bg-general-primary/5 hover:decoration-general-primary focus-visible:outline-none massic-focus"
     >
       <SourceFavicon sourceName={href} className="size-3" />
       {label}
@@ -165,7 +165,7 @@ function ActivityTimeline({
       {hasHidden && (
         <button
           type="button"
-          className="w-fit cursor-pointer text-[10px] font-medium leading-[1.5] tracking-[0.15px] text-general-muted-foreground transition-colors hover:text-general-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-general-primary/30"
+          className="w-fit cursor-pointer text-[10px] font-medium leading-[1.5] tracking-[0.15px] text-general-muted-foreground transition-colors hover:text-general-foreground focus-visible:outline-none massic-focus"
           onClick={() => setShowAll(true)}
         >
           Show more
@@ -174,7 +174,7 @@ function ActivityTimeline({
       {showAll && activity.length > 3 && (
         <button
           type="button"
-          className="w-fit cursor-pointer text-[10px] font-medium leading-[1.5] tracking-[0.15px] text-general-muted-foreground transition-colors hover:text-general-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-general-primary/30"
+          className="w-fit cursor-pointer text-[10px] font-medium leading-[1.5] tracking-[0.15px] text-general-muted-foreground transition-colors hover:text-general-foreground focus-visible:outline-none massic-focus"
           onClick={() => setShowAll(false)}
         >
           Show less
@@ -218,7 +218,7 @@ function SpecialistActivity({
 }) {
   return (
     <Collapsible defaultOpen className="group/specialist min-w-0">
-      <CollapsibleTrigger className="flex min-h-7 w-fit max-w-full cursor-pointer items-center gap-1.5 rounded text-[10px] font-medium leading-[1.5] tracking-[0.15px] text-general-muted-foreground transition-colors hover:text-general-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-general-primary/30">
+      <CollapsibleTrigger className="flex min-h-7 w-fit max-w-full cursor-pointer items-center gap-1.5 rounded text-[10px] font-medium leading-[1.5] tracking-[0.15px] text-general-muted-foreground transition-colors hover:text-general-foreground focus-visible:outline-none massic-focus">
         <span>{label}</span>
         <ChevronDown
           className="size-3.5 shrink-0 transition-transform duration-200 group-data-[state=open]/specialist:rotate-180 motion-reduce:transition-none"
@@ -336,7 +336,7 @@ export const AgentMessageView = memo(function AgentMessageView({
         <Collapsible className="group w-full">
           <CollapsibleTrigger
             disabled={!activity.length}
-            className="flex min-h-8 w-fit max-w-full cursor-pointer list-none items-center gap-2 text-xs leading-[1.5] tracking-[0.18px] text-general-muted-foreground transition-colors hover:text-general-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-general-primary/30 disabled:cursor-default disabled:hover:text-general-muted-foreground"
+            className="flex min-h-8 w-fit max-w-full cursor-pointer list-none items-center gap-2 text-xs leading-[1.5] tracking-[0.18px] text-general-muted-foreground transition-colors hover:text-general-foreground focus-visible:outline-none massic-focus disabled:cursor-default disabled:hover:text-general-muted-foreground"
           >
             {streaming && (
               <MassicAmoebaLoader
@@ -448,7 +448,7 @@ export const AgentMessageView = memo(function AgentMessageView({
             data-state={isOpen ? "open" : "closed"}
             onClick={() => onOpenPlan(part.resource)}
             className={cn(
-              "group/plan flex w-full cursor-pointer items-center gap-2.5 rounded-lg border bg-general-primary-foreground p-2 text-left shadow-sm transition-[background-color,border-color,box-shadow] [transition-duration:160ms] ease-out hover:border-general-primary/25 hover:bg-general-primary/5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-general-primary/30 motion-reduce:transition-none",
+              "group/plan flex w-full cursor-pointer items-center gap-2.5 rounded-lg border bg-general-primary-foreground p-2 text-left shadow-sm transition-[background-color,border-color,box-shadow] [transition-duration:160ms] ease-out hover:border-general-primary/25 hover:bg-general-primary/5 hover:shadow-md focus-visible:outline-none massic-focus motion-reduce:transition-none",
               isOpen
                 ? "border-general-primary/30 bg-general-primary/5 shadow-sm"
                 : "border-general-border",

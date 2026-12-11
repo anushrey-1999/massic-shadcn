@@ -3,7 +3,7 @@ import * as React from "react";
 
 import { DataTablePagination } from "./data-table-pagination";
 import {
-  TableElement,
+  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -73,7 +73,7 @@ export function DataTable<TData>({
       )}
 
       {/* Table container - Scrollable with max-height, no horizontal scroll */}
-      <div className="relative flex-1 min-h-0 rounded-md border overflow-hidden">
+      <div className="relative flex-1 min-h-0 rounded-(--massic-radius-surface) border border-general-border overflow-hidden">
         {isFetching && !showLoading && (
           <div className="absolute inset-0 bg-background/50 backdrop-blur-[1px] z-20 flex items-center justify-center">
             <div className="flex flex-col items-center justify-center gap-2">
@@ -86,7 +86,7 @@ export function DataTable<TData>({
           "h-full w-full overflow-y-auto",
           disableHorizontalScroll ? "overflow-x-hidden" : "overflow-x-auto"
         )}>
-          <TableElement
+          <Table
             className={cn(
               "w-full",
               disableHorizontalScroll ? "table-auto max-w-full" : "table-fixed"
@@ -104,6 +104,7 @@ export function DataTable<TData>({
                       <TableHead
                         key={header.id}
                         colSpan={header.colSpan}
+                        data-sorted={sortState ? true : undefined}
                         className={cn(
                           getAlignmentClass(
                             header.column.columnDef.meta as
@@ -111,7 +112,6 @@ export function DataTable<TData>({
                             | undefined,
                           ),
                           canSort && "p-0",
-                          sortState && "bg-accent",
                         )}
                         style={
                           disableHorizontalScroll
@@ -184,10 +184,10 @@ export function DataTable<TData>({
                       key={row.id}
                       data-row-id={row.id}
                       data-selected-row={isSelected ? row.id : undefined}
+                      data-state={highlightSelectedRow && isSelected ? "selected" : undefined}
                       className={cn(
                         "group",
-                        onRowClick && "cursor-pointer hover:bg-muted/70",
-                        highlightSelectedRow && isSelected && "bg-primary/10"
+                        onRowClick && "cursor-pointer"
                       )}
                       onClick={(e) => {
                         // Prevent row click if a button or inside a button is clicked
@@ -243,7 +243,7 @@ export function DataTable<TData>({
                 </TableRow>
               )}
             </TableBody>
-          </TableElement>
+          </Table>
         </div>
       </div>
 

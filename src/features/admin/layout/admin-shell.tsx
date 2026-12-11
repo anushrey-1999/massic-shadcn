@@ -94,7 +94,7 @@ function NavContent({
           href="/admin"
           aria-label={collapsed ? "Massic admin overview" : undefined}
           className={cn(
-            "group flex min-w-0 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70",
+            "group flex min-w-0 items-center rounded-md focus-visible:outline-none massic-focus",
             collapsed ? "justify-center" : "gap-2",
           )}
         >
@@ -159,7 +159,7 @@ function NavContent({
                 aria-current={active ? "page" : undefined}
                 aria-label={collapsed ? item.label : undefined}
                 className={cn(
-                  "group flex h-8 items-center gap-2 rounded-md border border-transparent px-3 text-sm text-white/72 transition-all duration-200 hover:bg-white/8 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70",
+                  "group flex h-8 items-center gap-2 rounded-md border border-transparent px-3 text-sm text-white/72 transition-all duration-200 hover:bg-white/8 hover:text-white focus-visible:outline-none massic-focus",
                   collapsed && "justify-center gap-0 px-0",
                   active &&
                     "border-white/12 bg-white/14 font-medium text-white shadow-xs",

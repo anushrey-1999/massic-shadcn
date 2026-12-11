@@ -145,7 +145,7 @@ export function ChatLauncher({ businessId, businessName }: Props) {
         className={cn(
           "fixed bottom-6 right-6 z-50 h-12 w-12 rounded-full p-0 shadow-lg",
           "bg-primary text-primary-foreground hover:bg-primary/90",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          "focus-visible:outline-none massic-focus",
           ui === "mini" ? "ring-2 ring-ring ring-offset-2 ring-offset-background" : ""
         )}
         aria-label="Ask Massic"

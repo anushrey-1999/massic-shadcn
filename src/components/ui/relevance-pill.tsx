@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { Typography } from "./typography";
 
 type RelevanceVariant = "pill" | "meter";
 
@@ -60,7 +59,7 @@ export function RelevancePill({ score, className, color, variant = "pill", label
       className={cn(
         "inline-flex items-center",
         variant === "pill"
-          ? "gap-1 px-2 py-[3.5px] rounded-lg border border-general-border bg-white"
+          ? "gap-1 rounded-(--massic-radius-small) border border-general-border bg-white px-2 py-0.5"
           : "gap-[5px]",
         className
       )}
@@ -84,12 +83,7 @@ export function RelevancePill({ score, className, color, variant = "pill", label
         })}
       </div>
       {variant === "pill" ? (
-        <Typography
-          variant="p"
-          className="text-foreground leading-[150%]"
-        >
-          {value}
-        </Typography>
+        <span className="text-sm leading-5 text-foreground">{value}</span>
       ) : (
         <span className="text-[10px] font-medium leading-[1.5] text-general-muted-foreground">
           {value}

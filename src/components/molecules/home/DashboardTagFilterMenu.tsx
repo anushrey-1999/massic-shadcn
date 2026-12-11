@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Check, Filter, Pencil, Tag } from "lucide-react";
 
 import { DashboardTagsSheet } from "@/components/molecules/home/DashboardTagsSheet";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,10 +32,8 @@ type DashboardTagFilterMenuProps = {
   variant?: "home" | "sidebar";
 };
 
-const MENU_CONTENT_CLASS =
-  "border-general-border min-w-[220px] rounded-md bg-white p-1 shadow-lg";
 const MENU_ITEM_CLASS =
-  "text-general-unofficial-foreground-alt focus:text-general-foreground h-[34px] cursor-pointer gap-2 rounded-md px-2.5 text-sm focus:bg-secondary";
+  "gap-2";
 
 function MenuCheckbox({ checked }: { checked: boolean }) {
   return (
@@ -111,53 +109,36 @@ export function DashboardTagFilterMenu({
     setTagSheetOpen(true);
   };
 
-  const trigger = (
+  const trigger = isSidebar ? (
     <button
       type="button"
       aria-label={tagsLabel}
       className={cn(
         "relative inline-flex shrink-0 cursor-pointer items-center justify-center transition-colors",
-        isSidebar
-          ? cn(sidebarButtonClass, "data-[state=open]:bg-general-border")
-          : cn(
-              "size-9 rounded-md border bg-white hover:bg-secondary",
-              "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none",
-              activeTagFilterCount > 0
-                ? "border-general-border-four shadow-sm"
-                : "border-general-border-three shadow-xs"
-            )
+        sidebarButtonClass,
+        "data-[state=open]:bg-general-border"
       )}
     >
-      {isSidebar ? (
-        <Filter
-          className="size-3.5"
-          strokeWidth={1.5}
-          aria-hidden
-        />
-      ) : (
-        <Tag
-          className="size-[13.25px] text-general-muted-foreground"
-          strokeWidth={1.5}
-          aria-hidden
-        />
-      )}
+      <Filter className="size-3.5" strokeWidth={1.5} aria-hidden />
       {activeTagFilterCount > 0 ? (
-        <span
-          className={cn(
-            "bg-general-foreground absolute inline-flex items-center justify-center rounded-full font-medium leading-none text-white",
-            isSidebar
-              ? "-top-1 -right-1 h-3.5 min-w-3.5 px-0.5 text-[9px]"
-              : "-top-1 -right-1 h-4 min-w-4 px-1 text-[10px]"
-          )}
-        >
+        <span className="absolute -top-1 -right-1 inline-flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-general-foreground px-0.5 text-[9px] font-medium leading-none text-white">
           {activeTagFilterCount}
         </span>
       ) : null}
     </button>
+  ) : (
+    <Button variant="outline" size="lg" type="button" aria-label={`Tags: ${tagsLabel}`}>
+      <Tag className="text-muted-foreground" aria-hidden />
+      Tags
+      {activeTagFilterCount > 0 && (
+        <span className="tabular-nums text-general-muted-foreground">{activeTagFilterCount}</span>
+      )}
+    </Button>
   );
 
   const menuTrigger = (
     <Tooltip
+      animated={isSidebar}
       open={tooltipOpen && !menuOpen && !tagSheetOpen}
       onOpenChange={setTooltipOpen}
     >
@@ -181,7 +162,7 @@ export function DashboardTagFilterMenu({
         <Skeleton className={cn(isSidebar ? "size-6 rounded-sm" : "size-9 rounded-md")} />
       ) : isError ? (
         <div className={cn(!isSidebar && "text-general-muted-foreground flex min-h-9 items-center gap-2 text-sm")}>
-          <Tooltip>
+          <Tooltip animated={isSidebar}>
             <TooltipTrigger asChild>
               <button
                 type="button"
@@ -215,6 +196,7 @@ export function DashboardTagFilterMenu({
         </div>
       ) : (
         <DropdownMenu
+          animated
           open={menuOpen}
           onOpenChange={open => {
             if (open) dismissedByOutsidePointer.current = false;
@@ -226,7 +208,7 @@ export function DashboardTagFilterMenu({
           <DropdownMenuContent
             align="end"
             sideOffset={6}
-            className={MENU_CONTENT_CLASS}
+            className="min-w-[220px]"
             onPointerDownOutside={() => {
               dismissedByOutsidePointer.current = true;
             }}

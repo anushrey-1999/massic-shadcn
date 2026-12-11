@@ -3,7 +3,6 @@
 import { useMemo, useId } from "react"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Area, AreaChart, XAxis, YAxis } from "recharts"
-import { Skeleton } from "@/components/ui/skeleton"
 import { calculateTrailingMovingAverage } from "@/utils/analytics-chart-grouping"
 
 export type PreviewGraphRow = {
@@ -265,8 +264,8 @@ export function MiniAreaChart({
 
   if (data.length === 0) {
     return (
-      <div className="h-[80px] flex items-center justify-center">
-        <Skeleton className="h-[60px] w-full" />
+      <div className="flex h-16 items-center justify-center text-xs text-general-muted-foreground">
+        No trend data
       </div>
     )
   }
@@ -274,7 +273,7 @@ export function MiniAreaChart({
   const chartData = normalizedData.length > 0 ? normalizedData : data
 
   return (
-    <div className="h-[80px] w-full self-end">
+    <div className="h-16 w-full self-end">
       <ChartContainer config={miniChartConfig} className="h-full w-full">
         <AreaChart data={chartData} margin={{ top: 0, right: 4, left: 4, bottom: 0 }}>
           <defs>
@@ -381,6 +380,7 @@ export function MiniAreaChart({
             fill={`url(#${impressionsGradientId})`}
             strokeWidth={1}
             dot={false}
+            isAnimationActive={false}
           />
           <Area
             type="linear"
@@ -390,6 +390,7 @@ export function MiniAreaChart({
             fill={`url(#${clicksGradientId})`}
             strokeWidth={1}
             dot={false}
+            isAnimationActive={false}
           />
           <Area
             type="linear"
@@ -399,6 +400,7 @@ export function MiniAreaChart({
             fill={`url(#${goalsGradientId})`}
             strokeWidth={1}
             dot={false}
+            isAnimationActive={false}
           />
         </AreaChart>
       </ChartContainer>

@@ -89,7 +89,7 @@ export function FileDropzone({
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
         className={cn(
-          "flex w-full cursor-pointer items-center gap-3 rounded-md border border-dashed border-general-border bg-background p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "flex w-full cursor-pointer items-center gap-3 rounded-md border border-dashed border-general-border bg-background p-3 text-left transition-colors focus-visible:outline-none massic-focus",
           dragging && !unavailable && "border-general-primary bg-general-primary/5",
           unavailable ? "cursor-not-allowed opacity-60" : "hover:border-general-primary/50 hover:bg-general-primary-foreground"
         )}

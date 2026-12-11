@@ -100,7 +100,7 @@ export function AdminBusinessTable({
                 <td className="max-w-[280px] px-3">
                   <Link
                     href={`/admin/businesses/${row.business_id}`}
-                    className="flex min-w-0 items-center gap-2.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-general-primary"
+                    className="flex min-w-0 items-center gap-2.5 rounded focus-visible:outline-none massic-focus"
                   >
                     <AdminBusinessFavicon
                       siteUrl={row.website}
@@ -120,7 +120,7 @@ export function AdminBusinessTable({
                   {row.agency_id ? (
                     <Link
                       href={`/admin/agencies/${row.agency_id}`}
-                      className="hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-general-primary"
+                      className="hover:underline focus-visible:outline-none massic-focus"
                     >
                       {row.agency_name || "Unknown"}
                     </Link>
@@ -171,7 +171,7 @@ export function AdminBusinessTable({
                   <Link
                     href={`/admin/businesses/${row.business_id}`}
                     aria-label={`Open ${row.business_name} snapshot`}
-                    className="inline-flex size-8 items-center justify-center rounded-md text-general-muted-foreground transition-all duration-200 hover:bg-general-primary/10 hover:text-general-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-general-primary"
+                    className="inline-flex size-8 items-center justify-center rounded-md text-general-muted-foreground transition-all duration-200 hover:bg-general-primary/10 hover:text-general-primary focus-visible:outline-none massic-focus"
                   >
                     <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                   </Link>

@@ -42,7 +42,10 @@ next-env.d.ts
 
 #agent
 .agent
-.github
+/.github/*
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/massic-ui.yml
 .antigravity
 
 # Understand Anything generated knowledge graphs and temporary analysis files

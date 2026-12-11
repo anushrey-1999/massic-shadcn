@@ -2,10 +2,11 @@
 
 import * as React from 'react'
 import { List as ReactWindowList } from 'react-window'
-import { Check, ChevronsUpDown, Loader2 } from 'lucide-react'
+import { Check, Loader2 } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { SelectChevron, selectTriggerVariants } from "@/components/ui/select-trigger-variants"
 import {
   Command,
   CommandGroup,
@@ -149,6 +150,7 @@ interface LocationSelectProps {
   loading?: boolean
   className?: string
   triggerClassName?: string
+  'aria-invalid'?: React.AriaAttributes['aria-invalid']
 }
 
 export function LocationSelect({
@@ -161,6 +163,7 @@ export function LocationSelect({
   loading = false,
   className,
   triggerClassName,
+  'aria-invalid': ariaInvalid,
 }: LocationSelectProps) {
   const [open, setOpen] = React.useState(false)
   const [inputValue, setInputValue] = React.useState('')
@@ -410,23 +413,15 @@ export function LocationSelect({
             variant="outline"
             role="combobox"
             aria-expanded={open}
-            className={cn(
-              'h-10 w-full justify-between rounded-md border-input bg-white font-normal text-general-foreground shadow-none disabled:cursor-not-allowed disabled:border-general-border disabled:bg-general-primary-foreground disabled:text-general-foreground disabled:opacity-100',
-              triggerClassName
-            )}
+            aria-invalid={ariaInvalid}
+            data-placeholder={isPlaceholder || loading ? '' : undefined}
+            className={cn(selectTriggerVariants(), 'w-full', triggerClassName)}
             disabled={disabled || loading}
           >
-            <span
-              className={cn(
-                'truncate',
-                isPlaceholder
-                  ? 'text-xs text-general-muted-foreground/70'
-                  : 'text-sm text-general-foreground'
-              )}
-            >
+            <span className="truncate">
               {loading ? 'Loading locations...' : displayValue}
             </span>
-            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+            <SelectChevron />
           </Button>
         </PopoverTrigger>
         <PopoverContent

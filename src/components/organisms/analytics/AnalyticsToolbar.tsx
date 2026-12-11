@@ -16,9 +16,6 @@ import { type AnalyticsMetricKey } from "@/utils/analytics-metrics";
 
 const DATA_READY_TOOLTIP = "Available once your data is ready";
 
-const TAB_TRIGGER_CLASS =
-  "text-general-foreground h-auto min-h-8 min-w-[72px] flex-1 gap-2 rounded-[10px] px-4 py-[5.5px] text-sm leading-[1.5] font-medium tracking-[0.07px] data-[state=active]:bg-white data-[state=active]:shadow-[0px_1px_2px_-1px_rgba(0,0,0,0.1),0px_1px_3px_0px_rgba(0,0,0,0.1)]";
-
 export type AnalyticsScope = "all" | "organic" | "ai-traffic";
 
 interface AnalyticsToolbarProps {
@@ -98,14 +95,14 @@ export function AnalyticsToolbar({
       <div className="flex flex-wrap items-center justify-between gap-4 py-2.5">
         <div className="flex flex-wrap min-w-0 items-center gap-4">
           <Tabs className="gap-0" value={scope} onValueChange={onScopeChange}>
-            <TabsList className="h-auto rounded-[12px] bg-general-border p-1">
-              <TabsTrigger value="all" className={TAB_TRIGGER_CLASS}>
+            <TabsList aria-label="Analytics scope">
+              <TabsTrigger value="all">
                 All
               </TabsTrigger>
-              <TabsTrigger value="organic" className={TAB_TRIGGER_CLASS}>
+              <TabsTrigger value="organic">
                 Organic
               </TabsTrigger>
-              <TabsTrigger value="ai-traffic" className={TAB_TRIGGER_CLASS}>
+              <TabsTrigger value="ai-traffic">
                 AI
               </TabsTrigger>
             </TabsList>
@@ -130,8 +127,7 @@ export function AnalyticsToolbar({
             <TooltipTrigger asChild>
               <span className={isIngestionActive ? "inline-flex cursor-not-allowed" : "inline-flex"}>
                 <Button
-                  size="sm"
-                  className="h-auto min-h-10 shrink-0 rounded-[8px] px-6 py-[9.5px] text-sm leading-[1.5] font-medium tracking-[0.07px]"
+                  className="shrink-0"
                   onClick={onPrimaryDrivers}
                   disabled={primaryDriversDisabled || isIngestionActive}
                   style={isIngestionActive ? { pointerEvents: "none" } : undefined}

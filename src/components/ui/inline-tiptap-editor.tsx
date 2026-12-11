@@ -191,7 +191,7 @@ export function InlineTipTapEditor({
         class: cn(
           "tiptap-content",
           "min-h-80 w-full rounded-md border bg-background p-3 text-sm outline-none",
-          "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          "massic-focus",
           editorClassName
         ),
       },

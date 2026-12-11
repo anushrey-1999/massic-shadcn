@@ -396,7 +396,7 @@ export default function BusinessTechnicalAuditPage({
               ) : (
                 <>
                   {(isPolling || (hasStartedAudit && (techAudit.notFound || techAudit.isFetching))) && (
-                    <Alert variant="info">
+                    <Alert>
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <AlertTitle>

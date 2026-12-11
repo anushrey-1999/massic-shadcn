@@ -110,7 +110,7 @@ function PageRow({ node, parent, depth, stale }: { node: SitemapTreePage; parent
           <SmartSitemapPathTooltip path={node.path}>
             <Link
               href={href}
-              className="flex min-w-0 items-baseline gap-2 rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-w-0 items-baseline gap-2 rounded-[4px] focus-visible:outline-none massic-focus"
             >
               <span className="truncate text-sm text-general-foreground">{label}</span>
               {node.isFolderIndex ? (
@@ -144,7 +144,7 @@ function FolderRow({ node, depth, stale }: { node: SitemapTreeFolder; depth: num
               onClick={() => toggle(node.path)}
               aria-expanded={open}
               aria-label={`${open ? "Collapse" : "Expand"} ${decodePath(node.path)}`}
-              className="-mr-1.5 flex size-6 shrink-0 items-center justify-center rounded-[4px] text-general-muted-foreground transition-colors hover:text-general-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="-mr-1.5 flex size-6 shrink-0 items-center justify-center rounded-[4px] text-general-muted-foreground transition-colors hover:text-general-foreground focus-visible:outline-none massic-focus"
             >
               <ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} strokeWidth={1.5} />
             </button>

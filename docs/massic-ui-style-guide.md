@@ -5,9 +5,20 @@ This is the canonical UI style guide for `massic-shadcn` coding agents. It combi
 - `massic-app-style-guide.docx`
 - `massic-website-style-guide.md`
 
-## Agent Usage Rule
+## Component reuse
 
-Before implementing or changing any UI in `massic-shadcn`, read this file and apply the relevant rules. Preserve existing app patterns first, then use this guide for visual hierarchy, copy, spacing, colors, typography, states, and interaction details.
+Massic uses shadcn/ui with the Radix Vega preset, Tailwind CSS v4, and Lucide icons. The shared components in `src/components/ui` own the Massic styles and states. Feature screens supply content, behavior, and surrounding layout.
+
+| Component family | Use |
+| --- | --- |
+| Buttons, inputs, checkboxes, menus, dialogs, sheets, and badges | Use the corresponding primitive in `src/components/ui`. Choose its existing typed variant. |
+| Tabs and filters | Use `Tabs`, `TabsList`, `TabsTrigger`, and `TabsContent` for panels. Use the shared `ToggleGroup` for adjacent filters of one dataset, as on Home. Use links for route navigation. |
+| Tables | Use the table primitives in `src/components/ui/table.tsx` for plain read-only tables. Use `src/components/filter-table` for sortable, filterable, or paginated tables. Supply columns and the data source through TanStack Table. |
+| Tokens | Use shared CSS variables for radius, border color, shadow, and focus. Keep appearance rules in the component that owns them. |
+
+Use one shared implementation per family. Reuse approved variants for meaningful interaction or density differences. Define any explicitly requested new variant in its shared component and document its purpose and relevant loading, empty, error, disabled, focus, selected, and pending states here. Reserve feature-level classes for layout such as width, alignment, placement, and responsive arrangement. Use the native hidden or file input where required to support a shared visible control.
+
+Run `npm run check:ui` for local edits. Use `npm run check:ui -- --base <target-branch>` to check a committed branch. Pull requests run the same check against their base commit. It flags new raw controls, hand-built tabs, direct primitive-library imports, and local appearance overrides it can read statically. Existing usages are compared per file against the base so they can be migrated without blocking unrelated work.
 
 ---
 
@@ -72,7 +83,7 @@ All colors are defined as CSS variables in the token system. The palette is a ne
 |  | general/input | #FFFFFF | Input fields, card backgrounds |
 |  | general/secondary | #F5F5F5 | Secondary button fill, code bg, icon button bg |
 |  | general/border / sidebar/sidebar-accent | #E5E5E5 | Borders, dividers, active nav item bg |
-|  | general/unofficial/border-3 | #D4D4D4 | Input borders, select borders |
+|  | general/unofficial/border-3 | #D4D4D4 | Outlined button borders |
 |  | general/foreground | #0A0A0A | Primary text color |
 |  | general/secondary-foreground | #171717 | Secondary text, headings |
 |  | general/muted-foreground | #737373 | Placeholder text, labels, muted content |
@@ -83,7 +94,7 @@ All colors are defined as CSS variables in the token system. The palette is a ne
 
 ### 2.2 Brand & Semantic Colors
 
-The brand primary is a dark forest green used exclusively on the primary CTA button. Status badges use semantic color pairs (background + foreground).
+Use dark forest green for primary CTAs and a muted tint of it for shared active borders. Status badges use semantic color pairs (background + foreground).
 
 | Swatch | Token | Hex | Usage |
 | --- | --- | --- | --- |
@@ -194,6 +205,8 @@ NAV ITEM STATES
 | Group label | 10px medium / #737373 / uppercase / 1.5px letter spacing — not clickable |
 | Separator | 1px horizontal line #E5E5E5, full width |
 
+Use Animate UI’s sidebar provider, container, highlight, and trigger icon. The width, labels, and toggle animate together. Animate UI’s gliding highlight follows hovered rows and sub-rows. The current route keeps its own selection fill through hover. Keep the surface color stable when a hovered row is pressed. Open business submenus using the shared animated `Collapsible`. Use the animated `Popover` for business shortcuts in the collapsed sidebar and the animated `DropdownMenu` for tag filters. Keep the route and keyboard focus available during transitions. On desktop, wait for business submenus to settle and scroll the list only as far as needed to reveal the current link. Keep the business name visible when it fits. Reveal once per navigation or expansion and cancel automatic scrolling as soon as the user scrolls manually. Respect Reduced Motion for movement and scrolling.
+
 BOTTOM USER SECTION
 
 | Username | 14px / Regular / #737373 — used as a non-clickable section label |
@@ -215,20 +228,13 @@ Appears in the 52px top bar. Items are 14px / Regular with 12px horizontal paddi
 
 ## 5.3 Tabs
 
-Horizontal tab bar, 40px total height, 4px inset padding. Can include leading icons (16px Lucide). Two tab variants appear: standalone icon+label tabs, and filter tabs with badge counters.
+Use the default Vega tab list for panel navigation. The muted container groups the choices and the selected tab uses a white surface with stronger text and a subtle shadow. Keep the `line` variant for existing underline navigation. Use the shared keyboard focus border on both styles.
 
-| Container | 40px height, no background, no border — floats above content |
-| --- | --- |
-| Tab item height | 32px (within 40px container, 4px inset) |
-| Active state | White bg, border-radius: 6px, box-shadow: shadow-xs, text #0A0A0A Medium |
-| Inactive state | No background, text #737373 Regular |
-| Icon size | 16px Lucide icon, left of label, 10px gap |
-| Counter badge | Small pill right of label — font 12px, bg #E5E5E5, border-radius 4px |
-| Spacing | 10px horizontal padding inside each tab item |
+For controls that filter one dataset, use `ToggleGroup variant="filter"`. Home uses a flat row of individual 32 px filters with 8 px corners. Use a white fill, dark text, and a subtle shadow for the selected filter. Unselected items use muted text and a light gray hover fill. Place optional counts in neutral badges 4 px after their labels. Keep the keyboard focus border visible and disabled items muted.
 
 ## 5.4 Buttons
 
-Four button variants used across the product. All have border-radius: 6–8px.
+Four button variants used across the product. Standard desktop toolbar buttons and adjacent inputs are 36 px tall. On Home, use the shared `lg` size for the main action and toolbar controls so they align at 40 px. Buttons use the 6 px control radius, and fields use the 8 px field radius.
 
 PRIMARY (CTA)
 
@@ -256,6 +262,8 @@ GHOST / OUTLINE
 
 ICON BUTTON
 
+Use the shared Button size `icon-xs` for 24 px inline actions, `icon-sm` for 32 px compact controls, and `icon` for 36 px controls. Keep the accessible label and standard focus styling in every size.
+
 | Size | 36px × 36px (standard), 32px × 32px (compact), 24px × 24px (inline) |
 | --- | --- |
 | Background | #F5F5F5 default, #E5E5E5 hover |
@@ -265,15 +273,26 @@ ICON BUTTON
 
 ## 5.5 Input & Search
 
-| Height | 36px |
+| Height | 36 px standard. Use `InputGroup size="lg"` for the 40 px Home search. |
 | --- | --- |
 | Background | #FFFFFF |
-| Border | 1px solid #D4D4D4, border-radius: 8px, shadow-xs |
-| Padding | 12px left (with 16px icon), 8px right |
+| Border | 1px solid #E5E5E5, border-radius: 8px, shadow-xs |
+| Padding | Vega field inset. Use `InputGroupAddon` for icons in a field. |
 | Placeholder | 14px / Regular / #737373 |
 | Value text | 14px / Regular / #0A0A0A |
 | Search icon | 16px Lucide "search", left inside input, #737373 |
+| Field focus and open state | Use the shared muted green border with no outer ring. Keep the border while a picker is open. Invalid fields keep a red border. Use `type="search"` for search inputs. |
 | Width | 320px standard width — can be fluid in some contexts |
+
+Use the shared select trigger styles for searchable and custom pickers. Choose the `multiLine` layout when selected values wrap. Keep a 36 px minimum height and the standard downward chevron. Leave loading, disabled, and empty states distinct from focus and selection.
+
+### Menus and filters
+
+- Apply the shared 8 px radius, 1 px surface border, and subtle shadow to menus and popovers. Set width and placement at the call site. Home menus opt into Animate UI through the shared `DropdownMenu animated` wrapper. Show the muted green border on an outline trigger while its menu is open and clear it on pointer dismissal. Preserve keyboard focus feedback after dismissal with Escape.
+- Use the shared 32 px minimum menu row, 6 px radius, and gray hover and keyboard highlight. Mark the selected value with a check. Keep disabled items visibly muted.
+- Use the shared `ToggleGroup` for Home signal filters. Animate UI’s Radix primitive slides the selected surface and gives each press a brief response. Apply filtering immediately, keep the keyboard focus border visible, and respect the system’s Reduced Motion setting. Keep labels and counts neutral and reserve status colors for dots. Omit counts while the data loads. Feature screens use the shared wrapper for motion.
+- Use the shared Animate UI `HoverCard` for contextual metric previews and a labeled trigger for opening the details. Use `Tooltip` for a short explanation or label.
+- Use a visible label and at least a 28 px click target for inline desktop checkboxes. Keep the checkbox glyph at its shared size.
 
 ## 5.6 Data Table
 
@@ -318,6 +337,8 @@ Cards are rectangular containers used to group related content. They appear in t
 | Header row | Icon (24px) + label (14px Medium) + action icon button — horizontal flex, space-between |
 | Body text | 14px / Regular / #737373 — descriptive text, 2–3 lines |
 | CTA row | Small text + arrow icon button — bottom right |
+
+Home gives Active and Onboarding separate scroll areas inside the viewport, with the greeting and filters above them. Use a white panel with the shared surface radius and let its fill separate it from the page background. Keep each 18 px medium-weight section heading and its count visible while its cards scroll. When both sections are visible and the panel is at least 58 rem wide, give Active the first two columns and Onboarding the third. Stack the scroll areas in narrower panels. A single visible section uses the full panel. Use `Card variant="dashboard"` for business cards and their loading placeholders. Use the shared 8 px surface radius, 16 px padding, 12 px gaps between cards, a white fill, and a faint outline with a slight green tint on hover. Use spacing to separate card content and keep keyboard focus visible. Respect Reduced Motion. On Active cards, show the business name and health badge in one row with at least 16 px between them. Truncate long names and make the full name available on hover. Leave 20 px between the header and body and 16 px between the aligned metrics and the trend chart. Use three equal-width, left-aligned columns with 12 px gaps for Impressions, Clicks, and Goals. Each column starts in the same place regardless of the values shown. Place each signed percentage change beside its total and let it wrap if the metric group is too narrow. Show the onboarding completion percentage beside the business name. Show onboarding as a vertical sequence of linked tasks with 8 px between rows. Use 16 px circles for every timeline marker. Use a solid green fill with a white checkmark for completed steps and an outlined circle for pending steps. Give each row a full-width click target and visible hover, press, and keyboard focus states. Keep loading, empty, and retry states inside the panel.
 
 ## 5.8 Badges & Status Tags
 
@@ -457,7 +478,9 @@ Apply these consistently across all components. States are communicated through 
 | Icon button | #F5F5F5 bg | #E5E5E5 bg | #E5E5E5 bg |
 | Table row | Transparent bg | #F5F5F5 bg | #F5F5F5 bg (if selectable) |
 | Tab item | Transparent, muted text | Slight bg tint | White bg + shadow-xs + dark text |
-| Input | #FFFFFF + D4D4D4 border | #FFFFFF + border darkens | Focus ring: 2px brand green offset |
+| Input | White with a #E5E5E5 border | Keep the resting border | Use the muted green border when focused or open |
+
+Use a muted green border for focused fields and outline menu triggers. Select and dropdown fields keep the same border while their popup is open, including when focus moves into the menu. Use the standard field dimensions for searchable selects. Controls without a visible border use a 1 px inset boundary so focus is visible without shifting layout. Preserve the destructive border when a field is invalid. Use the shared focus styling for custom interactive controls.
 
 # 8. Icon System
 
@@ -563,7 +586,7 @@ Copy-paste tokens for building prototypes. Always prefer tokens over raw hex val
 
 ❌ DON'T — Add extra colors outside the defined palette without design review.
 
-❌ DON'T — Use border-radius values other than 4, 6, or 8px.
+Use 4, 6, or 8 px for standard component radii.
 
 ❌ DON'T — Add drop shadows heavier than shadow-xs on UI components.
 

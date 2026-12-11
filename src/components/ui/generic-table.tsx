@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-table"
 import { Search, X, Filter } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { DataTable } from "./table"
+import { DataTable } from "./data-table"
 import { Input } from "./input"
 import {
   Select,

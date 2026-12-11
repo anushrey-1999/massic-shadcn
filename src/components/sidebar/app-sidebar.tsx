@@ -1,7 +1,7 @@
 'use client'
 
-import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react'
-import { Home, LineChart, Settings, LogOut, Plus, Search, ChevronRight, X, ChevronLeft, ListFilter } from 'lucide-react'
+import React, { useEffect, useState, useMemo, useRef } from 'react'
+import { Home, LineChart, Settings, LogOut, Plus, Search, ChevronRight, X, ListFilter } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useLogout } from '@/hooks/use-auth'
@@ -16,6 +16,8 @@ import { isBusinessAnalyticsRoute } from '@/lib/business-navigation'
 import { cn } from '@/lib/utils'
 import {
   Sidebar,
+  SidebarCollapseIcon,
+  useSidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
@@ -45,9 +47,38 @@ import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useCan } from '@/hooks/use-permissions'
-import { useAppSidebarCollapsed } from './use-app-sidebar-collapsed'
 import { BusinessIcon, FooterAction, NavItem, SIDEBAR_GROUP_LABEL_CLASS, SIDEBAR_ITEM_CLASS, SIDEBAR_SUB_ITEM_CLASS } from './sidebar-nav-items'
 import { DashboardTagFilterMenu } from '@/components/molecules/home/DashboardTagFilterMenu'
+
+function revealBusinessInSidebar(container: HTMLElement, trigger: HTMLElement) {
+  const section = trigger.closest('li')
+  const link = section?.querySelector<HTMLElement>('a[aria-current="page"]')
+    ?? section?.querySelector<HTMLElement>('a')
+  const viewportTop = container.getBoundingClientRect().top + container.clientTop
+  const viewportBottom = viewportTop + container.clientHeight
+  const triggerRect = trigger.getBoundingClientRect()
+  const linkRect = link?.getBoundingClientRect()
+  const padding = 8
+
+  let top = linkRect?.top ?? triggerRect.top
+  const bottom = linkRect?.bottom ?? triggerRect.bottom
+  if (bottom - triggerRect.top <= container.clientHeight - 2 * padding) {
+    top = triggerRect.top
+  }
+
+  if (top >= viewportTop && bottom <= viewportBottom) return false
+
+  const delta = top < viewportTop
+    ? top - viewportTop - padding
+    : bottom - viewportBottom + padding
+  const maxScroll = container.scrollHeight - container.clientHeight
+  const destination = Math.min(maxScroll, Math.max(0, container.scrollTop + delta))
+  if (Math.abs(destination - container.scrollTop) < 1) return false
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  container.scrollTo({ top: destination, behavior: reducedMotion ? 'instant' : 'smooth' })
+  return !reducedMotion
+}
 
 export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactNode }) {
   const inDrawer = Boolean(drawerClose)
@@ -61,9 +92,10 @@ export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactN
   const searchButtonRef = useRef<HTMLButtonElement>(null)
   const restoreSearchFocus = useRef(false)
   const businessesScrollRef = useRef<HTMLDivElement>(null)
+  const handledReveal = useRef<string | null>(null)
 
-  const [desktopCollapsed, setIsCollapsed] = useAppSidebarCollapsed()
-  const isCollapsed = !inDrawer && desktopCollapsed
+  const { open: desktopOpen, setOpen } = useSidebar()
+  const isCollapsed = !inDrawer && !desktopOpen
   const [openBusinessMenu, setOpenBusinessMenu] = useState<string | null>(null)
 
   const {
@@ -81,18 +113,76 @@ export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactN
 
   const setExpandedBusinessId = useBusinessStore((state) => state.setExpandedBusinessId)
   useEffect(() => {
-    if (!expandedBusinessId || sidebarDataLoading) return;
-    const timeout = setTimeout(() => {
-      const container = businessesScrollRef.current;
-      if (!container) return;
-      const target = container.querySelector<HTMLElement>(`[data-business-id="${expandedBusinessId}"]`);
-      if (!target) return;
-      if (!isFullyVisible(container, target)) {
-        smoothScrollToCenter(container, target);
+    const container = businessesScrollRef.current
+    if (!expandedBusinessId || isCollapsed) {
+      handledReveal.current = null
+      return
+    }
+    const request = `${pathname}:${expandedBusinessId}`
+    if (!container || sidebarDataLoading || isTagVisibilityLoading || handledReveal.current === request) return
+
+    const trigger = container.querySelector<HTMLElement>(`[data-business-id="${CSS.escape(expandedBusinessId)}"]`)
+    const list = trigger?.closest('ul')
+    if (!trigger || !list) return
+
+    let settleTimer: number
+    let deadlineTimer: number
+    let scrolling = false
+
+    const stopWatching = () => {
+      window.clearTimeout(settleTimer)
+      window.clearTimeout(deadlineTimer)
+      observer.disconnect()
+    }
+
+    const stopScrolling = () => {
+      if (scrolling) container.scrollTo({ top: container.scrollTop, behavior: 'instant' })
+      scrolling = false
+    }
+
+    const cancelReveal = () => {
+      handledReveal.current = request
+      stopWatching()
+      stopScrolling()
+    }
+
+    const reveal = () => {
+      stopWatching()
+      if (container.contains(trigger)) {
+        handledReveal.current = request
+        scrolling = revealBusinessInSidebar(container, trigger)
       }
-    }, 0);
-    return () => clearTimeout(timeout);
-  }, [expandedBusinessId, sidebarDataLoading]);
+    }
+
+    // A business may open while the previous one is still folding away.
+    const observer = new ResizeObserver(() => {
+      window.clearTimeout(settleTimer)
+      settleTimer = window.setTimeout(reveal, 80)
+    })
+    observer.observe(list)
+    settleTimer = window.setTimeout(reveal, 80)
+    deadlineTimer = window.setTimeout(reveal, 500)
+
+    const onScrollEnd = () => { scrolling = false }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(event.key)) cancelReveal()
+    }
+    container.addEventListener('wheel', cancelReveal, { passive: true })
+    container.addEventListener('touchstart', cancelReveal, { passive: true })
+    container.addEventListener('pointerdown', cancelReveal)
+    container.addEventListener('keydown', onKeyDown)
+    container.addEventListener('scrollend', onScrollEnd)
+
+    return () => {
+      stopWatching()
+      stopScrolling()
+      container.removeEventListener('wheel', cancelReveal)
+      container.removeEventListener('touchstart', cancelReveal)
+      container.removeEventListener('pointerdown', cancelReveal)
+      container.removeEventListener('keydown', onKeyDown)
+      container.removeEventListener('scrollend', onScrollEnd)
+    }
+  }, [expandedBusinessId, isCollapsed, isTagVisibilityLoading, pathname, sidebarDataLoading])
 
   const [isSearchMode, setIsSearchMode] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -210,55 +300,8 @@ export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactN
     }
   }, [pathname, isBusinessRoute, profiles, expandedBusinessId])
 
-  const isFullyVisible = (container: HTMLElement, target: HTMLElement) => {
-    const cTop = container.scrollTop
-    const cBottom = cTop + container.clientHeight
-    const tTop = target.offsetTop
-    const tBottom = tTop + target.offsetHeight
-    return tTop >= cTop && tBottom <= cBottom
-  }
-
-  const smoothScrollToCenter = (container: HTMLElement, target: HTMLElement, duration = 650) => {
-    const containerRect = container.getBoundingClientRect();
-    const targetRect = target.getBoundingClientRect();
-    const offset = 16;
-    const targetTopY = targetRect.top - containerRect.top + container.scrollTop - offset;
-    const desiredScrollTop = Math.max(0, targetTopY);
-    const maxScrollTop = container.scrollHeight - container.clientHeight;
-    const nextScrollTop = Math.max(0, Math.min(maxScrollTop, desiredScrollTop));
-    const start = container.scrollTop;
-    const change = nextScrollTop - start;
-    const startTime = performance.now();
-    function easeInOutQuad(t: number) {
-      return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
-    }
-    function animate(now: number) {
-      const elapsed = now - startTime;
-      const progress = Math.min(1, elapsed / duration);
-      const eased = easeInOutQuad(progress);
-      container.scrollTop = start + change * eased;
-      if (progress < 1) requestAnimationFrame(animate);
-    }
-    requestAnimationFrame(animate);
-  }
-
-  const handleBusinessAccordionOpen = useCallback((uniqueId: string, open: boolean) => {
-    setExpandedBusinessId(open ? uniqueId : null)
-    if (open) {
-      setTimeout(() => {
-        const container = businessesScrollRef.current
-        if (!container) return
-        const target = container.querySelector<HTMLElement>(`[data-business-id="${uniqueId}"]`)
-        if (!target) return
-        if (!isFullyVisible(container, target)) {
-          smoothScrollToCenter(container, target)
-        }
-      }, 0)
-    }
-  }, [setExpandedBusinessId])
-
   const toggleBusiness = (uniqueId: string, open: boolean) => {
-    handleBusinessAccordionOpen(uniqueId, open)
+    setExpandedBusinessId(open ? uniqueId : null)
     if (open) {
       router.push(`/business/${uniqueId}/analytics`)
     }
@@ -309,20 +352,18 @@ export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactN
             ref={sidebarToggleRef}
             onClick={() => {
               setOpenBusinessMenu(null)
-              setIsCollapsed(!isCollapsed)
+              setOpen(isCollapsed)
             }}
             aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="absolute top-4 -right-3 z-30 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-foreground-light border border-sidebar-border hover:bg-general-border focus-visible:ring-2 focus-visible:ring-sidebar-ring transition-colors cursor-pointer shadow-xs"
+            aria-expanded={!isCollapsed}
+            className="absolute top-4 -right-3 z-30 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-foreground-light border border-sidebar-border hover:bg-general-border massic-focus transition-colors cursor-pointer shadow-xs"
           >
-            {isCollapsed
-              ? <ChevronRight className="h-4 w-4" />
-              : <ChevronLeft className="h-4 w-4" />
-            }
+            <SidebarCollapseIcon />
           </button>
         )}
         <Sidebar
           collapsible="none"
-          className="h-full border-sidebar-border bg-sidebar py-3 overflow-x-hidden transition-[width] duration-200 motion-reduce:transition-none"
+          className="h-full border-sidebar-border bg-sidebar py-3 overflow-x-hidden"
           style={{ width: inDrawer ? '100%' : isCollapsed ? '3.5rem' : undefined }}
         >
           <SidebarHeader className={cn('shrink-0 pb-3', isCollapsed ? 'px-0' : 'px-4')}>
@@ -335,7 +376,7 @@ export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactN
               {drawerClose}
             </div>
           </SidebarHeader>
-        <SidebarContent className="flex-1 flex flex-col overflow-hidden gap-0">
+        <SidebarContent autoReveal={false} className="flex-1 flex flex-col overflow-hidden gap-0">
           <SidebarGroup className={cn('shrink-0 py-0 pb-3', isCollapsed ? 'px-1' : 'px-4')}>
             <SidebarGroupContent>
               <SidebarMenu className="gap-1">
@@ -430,8 +471,9 @@ export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactN
             {!isCollapsed && (
               <div className="relative flex items-center justify-between shrink-0 py-3 px-4">
                 {isSearchMode ? (
-                  <div className="flex items-center gap-2 flex-1">
+                  <div className="flex flex-1 items-center gap-2 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150">
                     <Input
+                      type="search"
                       placeholder="Search businesses…"
                       aria-label="Search businesses"
                       onKeyDown={(event) => {
@@ -459,14 +501,14 @@ export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactN
                     </SidebarGroupLabel>
                     <div className="flex items-center gap-2 ml-auto">
                       {canManageLinkedBusinesses && (
-                        <Tooltip>
+                        <Tooltip animated>
                           <TooltipTrigger asChild>
                             <Button
                               variant="ghost"
                               size="icon"
                               aria-label="Add business"
                               onClick={() => router.push('/create-business')}
-                              className="size-6 rounded-sm bg-secondary hover:bg-general-border"
+                              className="size-6 cursor-pointer rounded-sm bg-secondary hover:bg-general-border"
                             >
                               <Plus className="size-4" strokeWidth={1.5} aria-hidden />
                             </Button>
@@ -480,7 +522,7 @@ export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactN
                         dashboardTags={dashboardTags}
                         variant="sidebar"
                       />
-                      <Tooltip>
+                      <Tooltip animated>
                         <TooltipTrigger asChild>
                           <Button
                             variant="ghost"
@@ -488,7 +530,7 @@ export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactN
                             ref={searchButtonRef}
                             aria-label="Search businesses"
                             onClick={handleSearchClick}
-                            className="size-6 rounded-sm bg-secondary hover:bg-general-border"
+                            className="size-6 cursor-pointer rounded-sm bg-secondary hover:bg-general-border"
                           >
                             <Search className="size-4" strokeWidth={1.5} aria-hidden />
                           </Button>
@@ -543,14 +585,14 @@ export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactN
                       </SidebarMenuItem>
                     ) : (
                       <SidebarMenuItem>
-                        <Tooltip>
+                        <Tooltip animated>
                           <TooltipTrigger asChild>
                             <SidebarMenuButton
                               type="button"
                               aria-label="Show business search and filters"
                               className={cn(SIDEBAR_ITEM_CLASS, 'justify-center px-0')}
                               onClick={() => {
-                                setIsCollapsed(false)
+                                setOpen(true)
                                 if (!isSearchMode) sidebarToggleRef.current?.focus()
                               }}
                             >
@@ -635,12 +677,13 @@ export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactN
                           return (
                             <SidebarMenuItem key={business.UniqueId}>
                               <Popover
+                                animated
                                 open={openBusinessMenu === business.UniqueId}
                                 onOpenChange={(open) => setOpenBusinessMenu(open ? business.UniqueId : null)}
                               >
                                 <PopoverTrigger asChild>
                                   <SidebarMenuButton
-                                    isActive={isCurrentBusiness || openBusinessMenu === business.UniqueId}
+                                    isActive={isCurrentBusiness}
                                     aria-label={businessName}
                                     className={cn(SIDEBAR_ITEM_CLASS, 'justify-center px-0')}
                                   >
@@ -663,6 +706,8 @@ export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactN
 
                         return (
                           <Collapsible
+                            animated
+                            asChild
                             key={business.UniqueId}
                             open={isOpen}
                             onOpenChange={(open) => toggleBusiness(business.UniqueId, open)}
@@ -680,7 +725,7 @@ export default function AppSidebar({ drawerClose }: { drawerClose?: React.ReactN
                                   </div>
                                   <ChevronRight
                                     className={cn(
-                                      'ml-auto size-[13.25px]! text-general-muted-foreground transition-transform motion-reduce:transition-none',
+                                      'ml-auto size-[13.25px]! text-general-muted-foreground transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none',
                                       !isOpen && !isCurrentBusiness && 'opacity-0 group-hover/business:opacity-100',
                                       isOpen && 'rotate-90'
                                     )}

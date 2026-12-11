@@ -61,13 +61,13 @@ function ActiveCountBadge({ count }: { count: number }) {
   );
 }
 
-/** Outline toolbar control: 36px tall, 8px radius, 16px pad, 13.25px icons. */
+/** Toolbar layout for the standard outline control. */
 export const ANALYTICS_TOOLBAR_BUTTON_CLASS =
-  "h-auto min-h-9 shrink-0 gap-2 rounded-[8px] border-general-border-three bg-white px-4 py-[7.5px] text-sm leading-[1.5] font-medium tracking-[0.07px] text-general-muted-foreground shadow-none hover:bg-muted/40 hover:text-general-muted-foreground [&_svg]:size-[13.25px] [&_svg]:shrink-0 [&_svg]:text-general-muted-foreground";
+  "shrink-0 gap-2";
 
 const TOOLBAR_BUTTON_CLASS = ANALYTICS_TOOLBAR_BUTTON_CLASS;
 
-const TOOLBAR_ICON_CLASS = "size-[13.25px] shrink-0";
+const TOOLBAR_ICON_CLASS = "size-3.5 shrink-0 text-general-muted-foreground";
 
 interface AnalyticsNavigationMenuProps {
   onViewReports: () => void;
@@ -99,12 +99,12 @@ export function AnalyticsNavigationMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className={TOOLBAR_BUTTON_CLASS}>
+        <Button variant="outline" className={TOOLBAR_BUTTON_CLASS}>
           <MoreVertical className={TOOLBAR_ICON_CLASS} strokeWidth={1.5} />
           More
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56 rounded-[8px] border-general-border">
+      <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel className="text-[10px] uppercase tracking-[0.15px] text-muted-foreground">
           Go to
         </DropdownMenuLabel>
@@ -177,7 +177,6 @@ export function AnalyticsFilterMenu({
           <span className="cursor-not-allowed">
             <Button
               variant="outline"
-              size="sm"
               className={cn(TOOLBAR_BUTTON_CLASS, "opacity-40")}
               disabled
               style={{ pointerEvents: "none" }}
@@ -199,7 +198,6 @@ export function AnalyticsFilterMenu({
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
-          size="sm"
           className={cn(TOOLBAR_BUTTON_CLASS, activeCount > 0 && "border-general-border-three bg-general-secondary")}
         >
           <FilterIcon className={TOOLBAR_ICON_CLASS} />
@@ -207,7 +205,7 @@ export function AnalyticsFilterMenu({
           <ActiveCountBadge count={activeCount} />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56 rounded-[8px] border-general-border">
+      <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel className="text-[10px] uppercase tracking-[0.15px] text-muted-foreground">
           Query type
         </DropdownMenuLabel>
@@ -269,7 +267,6 @@ export function AnalyticsDisplayMenu({
           <span className="cursor-not-allowed">
             <Button
               variant="outline"
-              size="sm"
               className={cn(TOOLBAR_BUTTON_CLASS, triggerClassName, "opacity-40")}
               disabled
               style={{ pointerEvents: "none" }}
@@ -291,7 +288,6 @@ export function AnalyticsDisplayMenu({
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
-          size="sm"
           className={cn(TOOLBAR_BUTTON_CLASS, triggerClassName, activeCount > 0 && "border-general-border-three bg-general-secondary")}
         >
           <SlidersHorizontal className={TOOLBAR_ICON_CLASS} strokeWidth={1.5} />
@@ -299,7 +295,7 @@ export function AnalyticsDisplayMenu({
           <ActiveCountBadge count={activeCount} />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60 rounded-[8px] border-general-border">
+      <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuLabel className="text-[10px] uppercase tracking-[0.15px] text-muted-foreground">
           Display
         </DropdownMenuLabel>

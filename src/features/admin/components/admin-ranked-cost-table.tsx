@@ -107,7 +107,7 @@ export function AdminRankedCostTable({
                   {onRowSelect ? (
                     <button
                       type="button"
-                      className="flex w-full cursor-pointer items-center justify-between gap-3 rounded py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-general-primary/40"
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 rounded py-1 text-left outline-none massic-focus"
                       onClick={() => onRowSelect(row)}
                     >
                       <RankLabel row={row} showChevron />

@@ -5,20 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { SelectChevron, selectTriggerVariants } from "@/components/ui/select-trigger-variants"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTableColumnHeader } from "@/components/filter-table/data-table-column-header";
 import { useLocalDataTable } from "@/hooks/use-local-data-table";
 import { flexRender } from "@tanstack/react-table";
 import { cn } from "@/lib/utils";
 import TextWithPill from "@/components/molecules/TextWithPill";
-import {
-  TableElement,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from "@/components/ui/table";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import {
   Command,
   CommandEmpty,
@@ -46,7 +40,6 @@ import {
   AlertCircle,
   Building2,
   Loader2,
-  ChevronDown,
   Crown,
   Eye,
   Link2,
@@ -169,6 +162,7 @@ function Ga4SearchableSelect({
   disabled = false,
 }: Ga4SearchableSelectProps) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const showClearButton = !!selectedGa4 && !disabled;
 
   useEffect(() => {
@@ -182,54 +176,49 @@ function Ga4SearchableSelect({
         if (!disabled) setOpen(nextOpen);
       }}
     >
-      <PopoverTrigger asChild>
-	        <Button
-	          variant="outline"
-	          role="combobox"
-	          aria-expanded={open}
-	          disabled={disabled}
-	          className="w-full max-w-[300px] min-h-10 h-auto whitespace-normal items-center justify-between px-3 py-2 border rounded-md cursor-pointer hover:bg-muted/70 font-normal disabled:cursor-not-allowed"
-	        >
-          {selectedGa4 ? (
-            <div className="flex items-center justify-between w-full gap-1 overflow-hidden">
+      <div className="relative w-full max-w-[300px]">
+        <PopoverTrigger asChild>
+          <Button
+            ref={triggerRef}
+            type="button"
+            variant="outline"
+            role="combobox"
+            aria-label={selectedGa4 ? `GA4 property: ${selectedGa4.displayName || selectedGa4.propertyDisplayName || selectedGa4.propertyId}` : "Select GA4"}
+            data-placeholder={!selectedGa4 ? "" : undefined}
+            disabled={disabled}
+            className={cn(selectTriggerVariants({ layout: "multiLine" }), "w-full")}
+          >
+            {selectedGa4 ? (
               <TextWithPill
+                className={showClearButton ? "mr-6" : undefined}
                 displayName={selectedGa4.displayName || selectedGa4.propertyDisplayName || ""}
                 propertyId={selectedGa4.propertyId}
                 accountName={selectedGa4.accountName}
                 accountId={selectedGa4.accountId}
               />
-              <div className="flex items-center gap-1 shrink-0">
-                {showClearButton && (
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    className="h-4 w-4 rounded-full hover:bg-muted flex items-center justify-center cursor-pointer pointer-events-auto"
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      if (disabled) return;
-                      onChange(null);
-                      setOpen(false);
-                    }}
-                  >
-                    <X className="h-3 w-3 text-muted-foreground pointer-events-none" />
-                  </span>
-                )}
-                <ChevronDown className="h-4 w-4 text-muted-foreground" />
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-center justify-between w-full">
-              <span className="text-muted-foreground font-normal text-xs">Select GA4</span>
-              <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
-            </div>
-          )}
-        </Button>
-      </PopoverTrigger>
+            ) : (
+              <span>Select GA4</span>
+            )}
+            <SelectChevron />
+          </Button>
+        </PopoverTrigger>
+        {showClearButton ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Clear GA4 property"
+            className="absolute top-1/2 right-8 -translate-y-1/2"
+            onClick={() => {
+              onChange(null);
+              setOpen(false);
+              triggerRef.current?.focus();
+            }}
+          >
+            <X aria-hidden />
+          </Button>
+        ) : null}
+      </div>
       <PopoverContent className="w-[300px] p-0" align="start">
         <Command>
           <CommandInput placeholder="Search GA4 property..." />
@@ -1416,7 +1405,7 @@ export default function LinkedBusinessTable({ readOnly = false }: LinkedBusiness
 
   return (
     <Card
-      variant="profileCard"
+
       className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-hidden p-4 bg-white border-none"
     >
       <CardHeader>
@@ -1443,7 +1432,7 @@ export default function LinkedBusinessTable({ readOnly = false }: LinkedBusiness
           <div className={cn(showBlockingOverlay ? "pointer-events-none opacity-60" : "")}>
             {/* Filter Tabs */}
             <Tabs value={filter} onValueChange={setFilter}>
-              <TabsList className="bg-general-border rounded-lg">
+              <TabsList aria-label="Linked business filters">
                 {FILTERS.map((tab) => {
                   const count =
                     tab.value === "all"
@@ -1455,7 +1444,6 @@ export default function LinkedBusinessTable({ readOnly = false }: LinkedBusiness
                     <TabsTrigger
                       key={tab.value}
                       value={tab.value}
-                      className="font-normal"
                     >
                       {tab.label} • {count}
                     </TabsTrigger>
@@ -1468,6 +1456,7 @@ export default function LinkedBusinessTable({ readOnly = false }: LinkedBusiness
             <div className="relative w-1/3 mt-4">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
+                type="search"
                 placeholder="Search Business Name"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -1481,7 +1470,7 @@ export default function LinkedBusinessTable({ readOnly = false }: LinkedBusiness
                 className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-18rem)]"
               >
                 <GbpCellContext.Provider value={gbpCellApi}>
-                  <TableElement>
+                  <Table>
                     <TableHeader>
                       {tableWithFixedSummary.getHeaderGroups().map(
                         (headerGroup) => (
@@ -1556,7 +1545,7 @@ export default function LinkedBusinessTable({ readOnly = false }: LinkedBusiness
                         </TableRow>
                       )}
                     </TableBody>
-                  </TableElement>
+                  </Table>
                 </GbpCellContext.Provider>
               </div>
             </div>

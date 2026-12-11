@@ -64,6 +64,7 @@ export function AgentChatsListView({ conversations, onSelect, onNewChat, onRenam
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search chats..."
@@ -81,7 +82,7 @@ export function AgentChatsListView({ conversations, onSelect, onNewChat, onRenam
             {filtered.map((c, i) => (
               <div key={c.id}>
                 <div className={cn("group flex items-center rounded-lg transition-[background-color,box-shadow] hover:bg-general-primary/8 hover:shadow-sm focus-within:bg-general-primary/8")}>
-                  <button type="button" onClick={() => onSelect(c.id)} className="flex min-w-0 flex-1 cursor-pointer items-baseline justify-between gap-4 rounded-lg px-2 py-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-general-primary/30">
+                  <button type="button" onClick={() => onSelect(c.id)} className="flex min-w-0 flex-1 cursor-pointer items-baseline justify-between gap-4 rounded-lg px-2 py-3.5 text-left focus-visible:outline-none massic-focus">
                     <span className="flex min-w-0 items-baseline gap-2">
                       <span className="truncate text-sm font-normal text-foreground">{c.title}</span>
                       <AgentModeTag tag={c.tag} />

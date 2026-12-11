@@ -1096,7 +1096,7 @@ export function AnomaliesSheet({
 
   return (
     <Sheet open={open} onOpenChange={handleClose}>
-      <SheetContent showClose={false} className="w-full gap-0 overflow-hidden border-l border-general-border p-0 sm:max-w-2xl">
+      <SheetContent showCloseButton={false} className="w-full gap-0 overflow-hidden border-l border-general-border p-0 sm:max-w-2xl">
         <SheetHeader className="shrink-0 border-b border-general-border bg-background px-6 py-3">
           <div className="flex min-w-0 items-center gap-3">
             <SheetTitle className="min-w-0 flex-1 text-base font-semibold tracking-tight">

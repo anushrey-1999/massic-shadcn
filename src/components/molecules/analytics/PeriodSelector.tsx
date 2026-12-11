@@ -191,7 +191,6 @@ export function PeriodSelector({
       <PopoverTrigger asChild>
         <Button
           variant="outline"
-          size="sm"
           className={cn(ANALYTICS_TOOLBAR_BUTTON_CLASS, "w-auto", className)}
           disabled={disabled}
         >
@@ -215,7 +214,7 @@ export function PeriodSelector({
           {showGroupBySelector ? (
             <>
               <div className="p-1">
-                <div className="flex w-full items-center rounded-[12px] bg-general-border p-[3px]">
+                <div className="flex w-full items-center rounded-(--massic-radius-surface) bg-secondary p-1">
                   {GROUP_BY_OPTIONS.map((option) => {
                     const isSelected = option.value === groupBy
                     const isDisabled = disabledGroupByOptions.includes(option.value)
@@ -224,13 +223,14 @@ export function PeriodSelector({
                       <button
                         key={option.value}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => onGroupByChange?.(option.value)}
                         disabled={isDisabled}
                         className={cn(
-                          "flex-1 rounded-[10px] px-3 py-2 text-sm font-medium tracking-[0.07px] transition-colors",
+                          "h-8 flex-1 rounded-(--massic-radius-control) px-2.5 text-sm transition-colors massic-focus",
                           isSelected
-                            ? "bg-white text-foreground shadow-sm"
-                            : "text-muted-foreground hover:text-foreground",
+                            ? "bg-background font-medium text-foreground shadow-(--massic-shadow)"
+                            : "text-muted-foreground hover:bg-general-border hover:text-foreground",
                           isDisabled && "cursor-not-allowed opacity-40"
                         )}
                       >
@@ -363,8 +363,7 @@ export function PeriodSelector({
 
                 <div className="flex justify-end">
                   <Button
-                    size="sm"
-                    onClick={handleApplyCustom}
+                              onClick={handleApplyCustom}
                     disabled={!draftRange?.from || !draftRange?.to}
                   >
                     Apply

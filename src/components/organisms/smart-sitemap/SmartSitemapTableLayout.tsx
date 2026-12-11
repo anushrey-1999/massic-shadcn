@@ -53,7 +53,7 @@ function SortButton({
         })
       }
       className={cn(
-        "group/sort inline-flex h-9 max-w-full items-center gap-1 rounded-[6px] text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "group/sort inline-flex h-9 max-w-full items-center gap-1 rounded-[6px] text-sm font-medium transition-colors focus-visible:outline-none massic-focus",
         align === "right" && "flex-row-reverse",
         active ? "text-general-foreground" : "text-general-muted-foreground hover:text-general-foreground"
       )}

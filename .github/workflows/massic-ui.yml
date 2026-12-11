@@ -1,0 +1,23 @@
+name: Massic UI standards
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ui-standards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check:ui -- --base "$PR_BASE_SHA"
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}

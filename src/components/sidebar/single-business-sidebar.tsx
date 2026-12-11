@@ -1,7 +1,7 @@
 
 'use client'
 import React from 'react'
-import { Settings, Bell, LogOut, BarChart3, Target, Star, User, Link2, Globe, Tv, Share2, FileText, Wrench, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Settings, Bell, LogOut, BarChart3, Target, Star, User, Link2, Globe, Tv, Share2, FileText, Wrench } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useLogout } from '@/hooks/use-auth'
@@ -12,6 +12,8 @@ import { isBusinessAnalyticsRoute, isBusinessProfileRoute } from '@/lib/business
 import { cn } from '@/lib/utils'
 import {
   Sidebar,
+  SidebarCollapseIcon,
+  useSidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
@@ -35,7 +37,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { useAppSidebarCollapsed } from './use-app-sidebar-collapsed'
 import { FooterAction, NavItem as SidebarNavItem, SIDEBAR_ITEM_CLASS, SIDEBAR_SUB_ITEM_CLASS } from './sidebar-nav-items'
 
 const FAVICON_URL = 'https://www.google.com/s2/favicons?domain='
@@ -102,8 +103,8 @@ export default function SingleBusinessSidebar({ drawerClose }: { drawerClose?: R
 
   const { profiles, sidebarDataLoading } = useBusinessProfiles()
 
-  const [desktopCollapsed, setIsCollapsed] = useAppSidebarCollapsed()
-  const isCollapsed = !inDrawer && desktopCollapsed
+  const { open: desktopOpen, setOpen } = useSidebar()
+  const isCollapsed = !inDrawer && !desktopOpen
 
   const userName = user?.username || user?.email || 'User'
 
@@ -359,18 +360,16 @@ export default function SingleBusinessSidebar({ drawerClose }: { drawerClose?: R
           <button
             type="button"
             aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            onClick={() => setIsCollapsed(!isCollapsed)}
-            className="absolute top-4 -right-3 z-30 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-foreground-light border border-sidebar-border hover:bg-general-border focus-visible:ring-2 focus-visible:ring-sidebar-ring transition-colors cursor-pointer shadow-xs"
+            aria-expanded={!isCollapsed}
+            onClick={() => setOpen(isCollapsed)}
+            className="absolute top-4 -right-3 z-30 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-foreground-light border border-sidebar-border hover:bg-general-border massic-focus transition-colors cursor-pointer shadow-xs"
           >
-            {isCollapsed
-              ? <ChevronRight className="h-4 w-4" />
-              : <ChevronLeft className="h-4 w-4" />
-            }
+            <SidebarCollapseIcon />
           </button>
         )}
         <Sidebar
           collapsible="none"
-          className="h-full border-sidebar-border bg-sidebar overflow-x-hidden transition-[width] duration-200 motion-reduce:transition-none"
+          className="h-full border-sidebar-border bg-sidebar overflow-x-hidden"
           style={{ width: inDrawer ? '100%' : isCollapsed ? '3.5rem' : undefined }}
         >
           <SidebarHeader className="border-b border-sidebar-border shrink-0">

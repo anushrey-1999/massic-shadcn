@@ -46,14 +46,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import {
-  TableBody,
-  TableCell,
-  TableElement,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+import { TableBody, TableCell, Table, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import {
   useIndexingPageDetails,
@@ -391,7 +384,7 @@ function PagesTableBody({
         </div>
       ) : null}
       <div className={cn("overflow-auto", maxHeightClass)}>
-        <TableElement className="min-w-[960px] table-fixed">
+        <Table className="min-w-[960px] table-fixed">
           <TableHeader className="sticky top-0 z-10 bg-background">
             <TableRow className="hover:bg-transparent">
               <SortableHead
@@ -510,7 +503,7 @@ function PagesTableBody({
               ))
             )}
           </TableBody>
-        </TableElement>
+        </Table>
       </div>
     </div>
   )
@@ -853,12 +846,11 @@ export function IndexingPagesTable({
                 resetPage()
               }}
             >
-              <TabsList className="h-9 rounded-[8px] p-[3px]">
+              <TabsList aria-label="Indexing status">
                 {TABS.map((tab) => (
                   <TabsTrigger
                     key={tab.value}
                     value={tab.value}
-                    className="h-[29px] rounded-[6px] px-2.5 text-xs"
                   >
                     {tab.label}
                   </TabsTrigger>
@@ -885,7 +877,7 @@ export function IndexingPagesTable({
                 type="button"
                 onClick={onClearInsight}
                 aria-label={`Clear ${ISSUE_LABELS.get(issueFilter) || issueFilter.replaceAll("_", " ")} insight filter`}
-                className="inline-flex max-w-full cursor-pointer items-center gap-2 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex max-w-full cursor-pointer items-center gap-2 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none massic-focus"
               >
                 <span className="truncate">{ISSUE_LABELS.get(issueFilter) || issueFilter.replaceAll("_", " ")}</span>
                 <X className="h-3.5 w-3.5 shrink-0" />
@@ -959,7 +951,7 @@ export function IndexingPagesTable({
             <SheetTitle className="text-base font-medium">Page inspection</SheetTitle>
             <SheetDescription className="break-all text-xs leading-5">{selectedUrl}</SheetDescription>
             {selectedUrl ? (
-              <a href={selectedUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex w-fit items-center gap-1.5 text-xs font-medium text-blue-500 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <a href={selectedUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex w-fit items-center gap-1.5 text-xs font-medium text-blue-500 hover:underline focus-visible:outline-none massic-focus">
                 Open page <ExternalLink className="h-3.5 w-3.5" />
               </a>
             ) : null}

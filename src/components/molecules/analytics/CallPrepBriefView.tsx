@@ -191,7 +191,7 @@ export function CallPrepBriefView({ callBrief, wins = [] }: CallPrepBriefViewPro
       </div>
 
       {callBrief.brief.confidence_note ? (
-        <Alert variant="warning" className="border-[#FAC775] bg-[#FFFBEB] text-[#633806]">
+        <Alert className="border-[#FAC775] bg-[#FFFBEB] text-[#633806]">
           <AlertDescription className="flex items-start gap-2 text-[12px] leading-6">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" />
             <span className="min-w-0 break-words">{callBrief.brief.confidence_note}</span>

@@ -9,7 +9,9 @@ import {
   CommandInput,
   CommandList,
 } from "@/components/ui/command";
-import { ChevronDown, Loader2, X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { SelectChevron, selectTriggerVariants } from "@/components/ui/select-trigger-variants"
 import { VirtualizedCommandOptions } from "@/components/ui/virtualized-command-options";
 
 export interface CustomSelectOption {
@@ -146,15 +148,11 @@ export function CustomSelect({
           variant="outline"
           type="button"
           disabled={disabled}
-          className={`min-h-10 h-auto w-full justify-start px-2 py-1.5 disabled:cursor-not-allowed disabled:border-general-border disabled:bg-general-secondary disabled:text-general-foreground disabled:opacity-100 disabled:shadow-none ${className}`}
+          data-placeholder={!selectedOptions.length ? "" : undefined}
+          className={cn(selectTriggerVariants({ layout: "multiLine" }), "w-full", className)}
           style={maxWidth === "100%" ? undefined : { maxWidth }}
-          onClick={() => {
-            if (!disabled && !open) {
-              setOpen(true);
-            }
-          }}
         >
-          <div className="flex flex-wrap gap-1 w-full items-center py-0.5 ">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
             {selectedOptions.length > 0 ? (
               <>
                 {selectedOptions.map((option) =>
@@ -168,14 +166,14 @@ export function CustomSelect({
                 )}
               </>
             ) : (
-              <span className="text-xs font-normal text-general-muted-foreground/70">{placeholder}</span>
-            )}
-            {loading ? (
-              <Loader2 className="ml-auto h-4 w-4 shrink-0 animate-spin opacity-50" />
-            ) : (
-              <ChevronDown className="ml-auto h-4 w-4 shrink-0 opacity-50" />
+              <span>{placeholder}</span>
             )}
           </div>
+          {loading ? (
+            <Loader2 className="size-4 shrink-0 animate-spin opacity-50" />
+          ) : (
+            <SelectChevron />
+          )}
         </Button>
       </PopoverTrigger>
       <PopoverContent

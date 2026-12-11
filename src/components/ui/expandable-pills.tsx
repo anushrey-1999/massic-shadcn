@@ -76,7 +76,7 @@ export function ExpandablePills({
         collapse(e);
       }}
       className={cn(
-        "flex flex-wrap gap-1 items-start cursor-pointer rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "flex flex-wrap gap-1 items-start cursor-pointer rounded-md outline-none massic-focus",
         className
       )}
     >

@@ -90,7 +90,7 @@ export function AgentPlannerComposer(p: Props) {
                 <button
                   type="button"
                   onClick={p.onShowPlan}
-                  className="mx-4 mt-3 flex w-fit max-w-[calc(100%-2rem)] cursor-pointer items-center gap-2 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground transition-[color,box-shadow] hover:text-foreground hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-general-primary/30"
+                  className="mx-4 mt-3 flex w-fit max-w-[calc(100%-2rem)] cursor-pointer items-center gap-2 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground transition-[color,box-shadow] hover:text-foreground hover:shadow-sm focus-visible:outline-none massic-focus"
                 >
                   <PlanSurfaceIcon
                     surface={resourcePlanSurface(p.resource.type)}

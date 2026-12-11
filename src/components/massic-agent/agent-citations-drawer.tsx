@@ -14,7 +14,7 @@ import styles from "./agent.module.css";
 export function CitationSources({ sources }: { sources: CitationSource[] }) {
   return <ul className="space-y-2">{sources.map(source => {
     const url = sourceUrl(source);
-    return <li key={source.source_id} className="min-w-0 text-xs text-muted-foreground">{url ? <a href={url} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-start gap-1.5 rounded text-general-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-general-primary/30"><span className="min-w-0 break-words [overflow-wrap:anywhere]">{sourceLabel(source)}</span><ExternalLink className="mt-0.5 size-3 shrink-0" /></a> : <span className="break-words">{sourceLabel(source)}</span>}</li>;
+    return <li key={source.source_id} className="min-w-0 text-xs text-muted-foreground">{url ? <a href={url} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-start gap-1.5 rounded text-general-primary underline-offset-4 hover:underline focus-visible:outline-none massic-focus"><span className="min-w-0 break-words [overflow-wrap:anywhere]">{sourceLabel(source)}</span><ExternalLink className="mt-0.5 size-3 shrink-0" /></a> : <span className="break-words">{sourceLabel(source)}</span>}</li>;
   })}</ul>;
 }
 export function AgentCitationsDrawer({ business, thread, title, messages, streaming, open, onOpenChange, returnFocus }: { business: string; thread: string; title: string; messages: ChatEntry[]; streaming: boolean; open: boolean; onOpenChange: (open: boolean) => void; returnFocus: HTMLElement | null }) {
@@ -43,7 +43,7 @@ export function AgentCitationsDrawer({ business, thread, title, messages, stream
     <DropdownMenu><DropdownMenuTrigger asChild><Button ref={trigger} variant="ghost" size="icon-sm" aria-label="Chat options" className="absolute right-3 top-2 z-10 bg-background/90"><Ellipsis className="size-4" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end" onCloseAutoFocus={event => { if (open) event.preventDefault(); }}><DropdownMenuItem className="gap-2" onSelect={() => onOpenChange(true)}><BookOpen className="size-4 shrink-0" /><span>View sources</span></DropdownMenuItem></DropdownMenuContent>
     </DropdownMenu>
-    <Sheet open={open} onOpenChange={onOpenChange}><SheetContent className={styles.citationsDrawer} overlayClassName={styles.citationsOverlay} onCloseAutoFocus={event => { event.preventDefault(); (returnFocus ?? trigger.current)?.focus(); }}>
+    <Sheet open={open} onOpenChange={onOpenChange}><SheetContent className={styles.citationsDrawer} onCloseAutoFocus={event => { event.preventDefault(); (returnFocus ?? trigger.current)?.focus(); }}>
       <SheetHeader className="shrink-0 border-b pr-12"><SheetTitle className="font-medium">Sources</SheetTitle><SheetDescription className="break-words">References used across “{title}”</SheetDescription>{!loading && !history.isError && entries.length > 0 && <p className="text-xs text-muted-foreground">{count} {count === 1 ? "source" : "sources"}</p>}</SheetHeader>
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-6">
         {entries.map(message => { const document = message.citations!; const { references, additional } = citationEntries(document); return <section key={document.turn_id} className="space-y-4 border-b pb-5 last:border-0">

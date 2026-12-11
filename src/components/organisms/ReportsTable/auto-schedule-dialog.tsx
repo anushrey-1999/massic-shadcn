@@ -280,7 +280,7 @@ export function AutoScheduleDialog({
               <SelectTrigger
                 id="period"
                 className="w-full h-10 min-h-9 bg-white rounded-lg shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] pl-3 pr-2 py-[7.5px] gap-2 border-0 text-[12px] font-normal leading-[1.5] tracking-[0.18px] text-general-muted-foreground"
-                variant="noBorder"
+
               >
                 <SelectValue />
               </SelectTrigger>
@@ -410,7 +410,7 @@ export function AutoScheduleDialog({
                       type="button"
                       onClick={() => handleRemoveEmail(email)}
                       disabled={isLoading}
-                      className="ml-0.5 shrink-0 cursor-pointer rounded-sm opacity-60 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E6A56] disabled:cursor-not-allowed disabled:opacity-30"
+                      className="ml-0.5 shrink-0 cursor-pointer rounded-sm opacity-60 transition-opacity hover:opacity-100 focus-visible:outline-none massic-focus disabled:cursor-not-allowed disabled:opacity-30"
                       aria-label={`Remove ${email}`}
                     >
                       <X className="h-3 w-3 text-[#525252]" strokeWidth={2} />
@@ -437,7 +437,7 @@ export function AutoScheduleDialog({
                   disabled={isLoading}
                   aria-invalid={Boolean(emailError)}
                   aria-describedby={emailError ? "recipient-error" : "recipient-help"}
-                  className="w-full h-9 bg-white rounded-lg shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] px-3 py-[7.5px] border-0 text-[12px] font-normal leading-[1.5] tracking-[0.18px] text-[#0A0A0A] placeholder:text-[#A3A3A3] outline-none focus-visible:ring-2 focus-visible:ring-[#2E6A56] aria-invalid:ring-1 aria-invalid:ring-red-500 disabled:opacity-50"
+                  className="w-full h-9 bg-white rounded-lg shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] px-3 py-[7.5px] border-0 text-[12px] font-normal leading-[1.5] tracking-[0.18px] text-[#0A0A0A] placeholder:text-[#A3A3A3] outline-none massic-focus aria-invalid:ring-1 aria-invalid:ring-red-500 disabled:opacity-50"
                 />
                 {emailError && (
                   <p id="recipient-error" className="text-[11px] text-red-500 mt-1 ml-1" role="alert">

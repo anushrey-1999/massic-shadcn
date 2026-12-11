@@ -137,7 +137,7 @@ export function SanityPublishSetup({
             {documentTypes.length > 0 ? (
               <button
                 type="button"
-                className="cursor-pointer text-xs text-general-muted-foreground underline-offset-4 hover:text-general-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                className="cursor-pointer text-xs text-general-muted-foreground underline-offset-4 hover:text-general-foreground hover:underline focus-visible:outline-none massic-focus"
                 onClick={() => setEnterDocumentTypeManually(value => !value)}
               >
                 {enterDocumentTypeManually ? "Choose detected type" : "Enter manually"}

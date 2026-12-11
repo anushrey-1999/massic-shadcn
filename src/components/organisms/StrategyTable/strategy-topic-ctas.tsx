@@ -56,8 +56,8 @@ export function StrategyTopicCtas({
             <Button
               asChild
               variant="ghost"
-              size="icon-sm"
-              className="h-7 w-7 rounded-[8px] text-muted-foreground hover:text-general-foreground"
+              size="icon-xs"
+              className="text-muted-foreground"
             >
               <Link
                 href={whatIsCoveredHref}
@@ -79,8 +79,8 @@ export function StrategyTopicCtas({
           <Button
             asChild
             variant="ghost"
-            size="icon-sm"
-            className="h-7 w-7 rounded-[8px] text-muted-foreground hover:text-general-foreground"
+            size="icon-xs"
+            className="text-muted-foreground"
           >
             <Link
               href={actionsToCoverHref}

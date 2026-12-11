@@ -10,15 +10,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableElement,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Typography } from "@/components/ui/typography";
 import { EmptyState } from "@/components/molecules/EmptyState";
 import { Plus, Copy, Eye, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
@@ -112,7 +104,7 @@ export function AccessRequestSettings({ isActive = true }: AccessRequestSettings
 
   return (
     <div className="space-y-6">
-      <Card variant="profileCard" className="p-4 bg-white border-none">
+      <Card className="p-4 bg-white border-none">
         <CardHeader className="pb-6 flex flex-row items-center justify-between">
           <CardTitle>
             <Typography variant="h4">Access Requests</Typography>
@@ -143,8 +135,8 @@ export function AccessRequestSettings({ isActive = true }: AccessRequestSettings
           ) : (
             <>
               <div className="rounded-lg border border-general-border overflow-hidden">
-                <Table>
-                  <TableElement>
+                <div>
+                  <Table>
                     <TableHeader>
                       <TableRow className="bg-muted/50">
                         <TableHead className="text-xs font-medium">Agency Email</TableHead>
@@ -202,8 +194,8 @@ export function AccessRequestSettings({ isActive = true }: AccessRequestSettings
                         </TableRow>
                       ))}
                     </TableBody>
-                  </TableElement>
-                </Table>
+                  </Table>
+                </div>
               </div>
 
               {pagination && pagination.totalPages > 1 && (

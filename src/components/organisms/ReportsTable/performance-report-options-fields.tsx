@@ -58,7 +58,7 @@ export function PerformanceReportOptionsFields({
             onValueChange={(value) => onScopeChange(value as PerformanceReportScope)}
             disabled={disabled}
           >
-            <SelectTrigger id={scopeId} className={triggerClassName} variant="noBorder">
+            <SelectTrigger id={scopeId} className={triggerClassName}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -82,7 +82,7 @@ export function PerformanceReportOptionsFields({
             <SelectTrigger
               id={perspectiveId}
               className={triggerClassName}
-              variant="noBorder"
+
             >
               <SelectValue />
             </SelectTrigger>

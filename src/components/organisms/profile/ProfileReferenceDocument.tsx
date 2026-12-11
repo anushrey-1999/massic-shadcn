@@ -94,7 +94,7 @@ export function ProfileReferenceDocument({
         role="region"
         aria-label="Profile reference document"
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-auto overscroll-contain rounded-lg border border-general-border bg-white p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="min-h-0 flex-1 overflow-auto overscroll-contain rounded-lg border border-general-border bg-white p-4 focus-visible:outline-none massic-focus"
       >
         {!profileId ? (
           <p className="text-sm text-general-muted-foreground">

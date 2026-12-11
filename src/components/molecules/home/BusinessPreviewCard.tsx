@@ -1,16 +1,10 @@
 "use client";
 
 import { useState, type MouseEvent } from "react";
-import {
-	AlertTriangle,
-	ArrowRight,
-	Eye,
-	MousePointerClick,
-	Target,
-} from "lucide-react";
-import { Card, CardContent, CardFooter, CardTitle } from "@/components/ui/card";
+import Link from "next/link";
+import { AlertTriangle, ArrowRight, ArrowUpRight } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { normalizeDomainForFavicon } from "@/utils/utils";
 import { StatsBadge } from "@/components/molecules/analytics";
 import {
@@ -18,12 +12,11 @@ import {
 	type PreviewGraph,
 	type HomeTimePeriodValue,
 } from "@/components/molecules/home/MiniAreaChart";
-import { Typography } from "@/components/ui/typography";
 import {
-	Tooltip,
-	TooltipTrigger,
-	TooltipContent,
-} from "@/components/ui/tooltip";
+	HoverCard,
+	HoverCardTrigger,
+	HoverCardContent,
+} from "@/components/ui/hover-card";
 import type {
 	HealthStatusRow,
 } from "@/hooks/use-health-status";
@@ -67,13 +60,13 @@ function HealthTooltipBody({ s }: { s: HealthStatusRow }) {
 			)}
 
 			{hasAny && (
-				<div className="space-y-1.5 border-t border-border/50 pt-2">
+				<div className="space-y-1.5 pt-2">
 					<HealthDailyMetrics status={s} />
 				</div>
 			)}
 
 			{narrative && (
-				<div className="border-t border-border/50 pt-1.5 space-y-1">
+				<div className="pt-1.5 space-y-1">
 					<p className="text-[10px] text-muted-foreground leading-snug">
 						{narrative.footer}
 					</p>
@@ -84,7 +77,7 @@ function HealthTooltipBody({ s }: { s: HealthStatusRow }) {
 			)}
 
 			{color === "gray" && s.is_stale && (
-				<div className="border-t border-border/50 pt-1.5">
+				<div className="pt-1.5">
 					<span className="text-[10px] text-amber-600">Stale data</span>
 				</div>
 			)}
@@ -128,11 +121,11 @@ function HealthBadge({
 				}
 			}}
 		>
-			<Tooltip>
-				<TooltipTrigger asChild>
+			<HoverCard openDelay={150} closeDelay={80}>
+				<HoverCardTrigger asChild>
 					<button
 						type="button"
-						className="group flex shrink-0 cursor-pointer select-none items-center gap-1.5 rounded-full transition-transform duration-150 hover:-translate-y-px active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+						className="group flex shrink-0 cursor-pointer select-none items-center gap-1.5 rounded-(--massic-radius-control) focus-visible:outline-none massic-focus"
 						aria-label={`${label}${healthStatusStreakLabel(healthStatus)}. Open daily details`}
 						aria-haspopup="dialog"
 						aria-expanded={sheetOpen}
@@ -144,22 +137,21 @@ function HealthBadge({
 						<HealthSignalPill
 							color={color}
 							streakDays={healthStatus.current_streak?.days}
-							className="transition-[filter,box-shadow] duration-150 group-hover:brightness-[0.97] group-hover:shadow-xs"
+							className="transition-[filter] group-hover:brightness-95"
 						/>
 						<HealthTrendIndicator trend={healthStatus.trend_arrow} />
 					</button>
-				</TooltipTrigger>
+				</HoverCardTrigger>
 
-				<TooltipContent
+				<HoverCardContent
 					side="bottom"
 					align="end"
 					sideOffset={6}
-					hideArrow
-					className="min-w-[232px] max-w-[280px] border border-border bg-background px-3 py-2.5 text-foreground shadow-xl ring-1 ring-black/5"
+					className="min-w-[232px] max-w-[280px]"
 				>
 					<HealthTooltipBody s={healthStatus} />
-				</TooltipContent>
-			</Tooltip>
+				</HoverCardContent>
+			</HoverCard>
 			<HealthStreakSheet
 				businessId={businessId}
 				businessName={businessName}
@@ -210,20 +202,20 @@ function BusinessIcon({ website, name }: BusinessIconProps) {
 
 	if (!normalizedDomain || imgError) {
 		return (
-			<div className="flex h-4 w-4 shrink-0 items-center justify-center rounded-xs border border-dashed border-black dark:border-white text-[9px] font-medium text-foreground aspect-square">
+			<div className="flex size-7 shrink-0 items-center justify-center rounded-(--massic-radius-control) bg-card text-xs font-medium text-foreground" aria-hidden>
 				{fallbackInitial}
 			</div>
 		);
 	}
 
 	return (
-		<div className="flex h-4 w-4 shrink-0 items-center justify-center rounded-xs overflow-hidden bg-accent aspect-square">
+		<div className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-(--massic-radius-control) bg-card" aria-hidden>
 			<img
 				src={`${FAVICON_URL}${normalizedDomain}`}
 				alt=""
 				width={16}
 				height={16}
-				className="h-full w-full object-contain grayscale"
+				className="size-4 object-contain"
 				onError={() => setImgError(true)}
 			/>
 		</div>
@@ -231,7 +223,7 @@ function BusinessIcon({ website, name }: BusinessIconProps) {
 }
 
 function normalizeUrlDomain(input: string) {
-	const raw = (input || "").trim().toLowerCase();
+	const raw = input.trim().toLowerCase().replace(/^sc-domain:/, "");
 	if (!raw) return "";
 	try {
 		const withProto = raw.startsWith("http") ? raw : `https://${raw}`;
@@ -279,166 +271,80 @@ export function BusinessPreviewCard({
 		Object.keys(clicks || {}).length === 0 ||
 		Object.keys(impressions || {}).length === 0;
 
-	const domain = normalizeUrlDomain(url || "");
-
 	if (showConnectGoogle) return null;
 
+	const title = name || normalizeUrlDomain(url || "");
+	const href = businessId
+		? `/business/${businessId}/analytics`
+		: url && (url.startsWith("http") ? url : `https://${url}`);
+
 	return (
-		<Card
-			onClick={onClick}
-			className="h-full cursor-pointer overflow-hidden rounded-lg border border-[#f4f4f4] p-2 shadow-none transition-[border-color,box-shadow] duration-150 hover:border-border hover:shadow-xs gap-4 flex flex-col"
-		>
-			<CardTitle className="text-sm font-medium p-0 shrink-0">
-				<div className="flex items-center justify-between gap-2">
-					<div className="flex items-center gap-2 min-w-0">
-						<BusinessIcon website={url} name={name} />
-						<Typography
-							variant="p"
-							className="min-w-0 flex-1 truncate text-base font-mono text-general-unofficial-foreground-alt"
-						>
-							{name || domain}
-						</Typography>
-					</div>
-					{healthStatus && businessId && (
-						<HealthBadge
-							healthStatus={healthStatus}
-							businessId={businessId}
-							businessName={name || domain}
-						/>
-					)}
+		<Card variant="dashboard" onClick={onClick} className="h-full min-w-0 cursor-pointer gap-5">
+			<CardHeader className="flex min-w-0 items-center justify-between gap-4">
+				<div className="flex min-w-0 max-w-full items-center gap-2">
+					<BusinessIcon website={url} name={title} />
+					<CardTitle className="min-w-0">
+						{href ? (
+							<Link
+								href={href}
+								target={businessId ? undefined : "_blank"}
+								rel={businessId ? undefined : "noopener noreferrer"}
+								onClick={(event) => event.stopPropagation()}
+								className="flex min-w-0 items-center gap-1.5 rounded-sm text-sm leading-5 massic-focus"
+								title={title}
+							>
+								<span className="min-w-0 truncate">{title}</span>
+								<ArrowUpRight className="size-3 shrink-0 text-general-muted-foreground group-hover/card:text-foreground motion-safe:transition motion-safe:group-hover/card:translate-x-0.5 motion-safe:group-hover/card:-translate-y-0.5" aria-hidden />
+							</Link>
+						) : (
+							<span className="block truncate text-sm leading-5" title={title}>{title}</span>
+						)}
+					</CardTitle>
 				</div>
-			</CardTitle>
-
-			{/* <a
-				href={href}
-				target={isExternal ? "_blank" : undefined}
-				rel={isExternal ? "noopener noreferrer" : undefined}
-				className="w-full text-left cursor-pointer block"
-			> */}
-
-			<CardContent className="p-0 flex-1 flex flex-col">
-				{/* Connect Google Analytics - START */}
-				{showConnectAnalytics && (
-					<div className="rounded-md px-2 py-1 flex items-center justify-between mb-2 bg-[#FEF2F2] shrink-0">
-						<div className="flex items-center gap-2 text-red-600">
-							<AlertTriangle className="h-4 w-4" />
-							<span className="text-xs font-medium">
-								Connect Google Analytics
-							</span>
-						</div>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							className="h-6 w-6 text-red-600"
-							onClick={(e: MouseEvent) => {
-								e.preventDefault();
-								e.stopPropagation();
-								onConnectGoogle?.();
-							}}
-						>
-							<ArrowRight className="h-4 w-4" />
-						</Button>
-					</div>
+				{healthStatus && businessId && (
+					<HealthBadge healthStatus={healthStatus} businessId={businessId} businessName={title} />
 				)}
-				{/* Connect Google Analytics -- END */}
-				<div className="flex-1 h-full flex items-end ">
-					<MiniAreaChart graph={graph} period={period} />
-				</div>
+			</CardHeader>
+
+			<CardContent className="mt-auto gap-4">
+				{showConnectAnalytics && (
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={(event) => {
+							event.stopPropagation();
+							onConnectGoogle?.();
+						}}
+					>
+						<AlertTriangle className="text-destructive" aria-hidden />
+						Connect Google Analytics
+						<ArrowRight aria-hidden />
+					</Button>
+				)}
+				<dl className="grid grid-cols-3 gap-3">
+					{[
+						{ label: "Impressions", stats: impressions },
+						{ label: "Clicks", stats: clicks },
+						{ label: "Goals", stats: goals },
+					].map(({ label, stats }) => (
+						<div className="min-w-0" key={label}>
+							<dt className="text-xs text-general-muted-foreground">{label}</dt>
+							<dd className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-1 break-words">
+								<span className="max-w-full text-base leading-5 font-medium tracking-tight tabular-nums">{formatTotal(stats?.Total)}</span>
+								{stats?.Diff != null && (
+									<StatsBadge
+										value={parsePercent(stats.Diff, stats.Trend)}
+										variant="plain"
+										className="shrink-0 whitespace-nowrap tabular-nums"
+									/>
+								)}
+							</dd>
+						</div>
+					))}
+				</dl>
+				<MiniAreaChart graph={graph} period={period} />
 			</CardContent>
-			{/* </a> */}
-
-			<CardFooter className="w-full flex justify-between px-0 gap-0 shrink-0">
-				{/* Left metric (impressions) */}
-				<div className="relative flex-1 h-7 ">
-					<svg
-						className="absolute inset-0 w-full h-full"
-						viewBox="0 0 100 28"
-						preserveAspectRatio="none"
-						xmlns="http://www.w3.org/2000/svg"
-						aria-hidden="true"
-					>
-						<path
-							d="M 5 0 Q 0 0 0 5 L 0 23 Q 0 28 5 28 L 94 28 L 100 14 L 94 0 Z"
-							className="fill-foreground-light "
-							strokeWidth="0.5"
-						/>
-					</svg>
-					<div className="relative h-full flex items-center justify-center gap-1.5 ">
-						<div className="flex items-center gap-0.5">
-							<Eye className="text-gray-500 w-3 h-3 " />
-							<span className="text-xs font-medium text-general-unofficial-foreground-alt leading-none">
-								{formatTotal(impressions?.Total)}
-							</span>
-						</div>
-						<StatsBadge
-							value={parsePercent(impressions?.Diff, impressions?.Trend)}
-							variant="big"
-							className="flex items-center text-xs"
-						/>
-					</div>
-				</div>
-
-				{/* Middle metric (clicks) */}
-				<div className="relative flex-1 h-7 flex justify-center">
-					<svg
-						className="absolute inset-0 w-full h-full"
-						viewBox="0 0 100 28"
-						preserveAspectRatio="none"
-						xmlns="http://www.w3.org/2000/svg"
-						aria-hidden="true"
-					>
-						<path
-							d="M 0 0 L 94 0 L 100 14 L 94 28 L 0 28 L 6 14 Z"
-							className="fill-foreground-light "
-							strokeWidth="0.5"
-						/>
-					</svg>
-					<div className="relative h-full flex items-center justify-center gap-1.5">
-						<div className="flex items-center gap-0.5">
-							<MousePointerClick className="text-blue-600 w-3 h-3 rotate-90" />
-							<span className="text-xs font-medium text-general-unofficial-foreground-alt leading-none">
-								{formatTotal(clicks?.Total)}
-							</span>
-						</div>
-						<StatsBadge
-							value={parsePercent(clicks?.Diff, clicks?.Trend)}
-							variant="big"
-							className="flex items-center text-xs"
-						/>
-					</div>
-				</div>
-
-				{/* Right metric (goals) */}
-				<div className="relative flex-1 h-7">
-					<svg
-						className="absolute inset-0 w-full h-full"
-						viewBox="0 0 100 28"
-						preserveAspectRatio="none"
-						xmlns="http://www.w3.org/2000/svg"
-						aria-hidden="true"
-					>
-						<path
-							d="M 0 0 L 95 0 Q 100 0 100 5 L 100 23 Q 100 28 95 28 L 0 28 L 6 14 Z"
-							className="fill-foreground-light "
-							strokeWidth="0.5"
-						/>
-					</svg>
-					<div className="relative h-full flex items-center justify-center gap-1.5">
-						<div className="flex items-center gap-0.5">
-							<Target className="text-emerald-600 w-3 h-3 " />
-							<span className="text-xs font-medium text-general-unofficial-foreground-alt leading-none">
-								{formatTotal(goals?.Total)}
-							</span>
-						</div>
-						<StatsBadge
-							value={parsePercent(goals?.Diff, goals?.Trend)}
-							variant="big"
-							className="flex items-center text-xs"
-						/>
-					</div>
-				</div>
-			</CardFooter>
 		</Card>
 	);
 }

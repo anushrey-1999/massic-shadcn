@@ -51,7 +51,7 @@ export function AccentColorField({
               onClick={() => commit(swatch)}
               aria-label={`Use ${swatch}`}
               aria-pressed={value === swatch}
-              className="flex size-7 cursor-pointer items-center justify-center rounded-full border border-black/10 transition-transform outline-none hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="flex size-7 cursor-pointer items-center justify-center rounded-full border border-black/10 transition-transform outline-none hover:scale-110 massic-focus"
               style={{ background: swatch }}
             >
               {value === swatch && (

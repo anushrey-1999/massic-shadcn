@@ -816,7 +816,7 @@ export function BusinessEmailSettingsPanel({ businessId, businessName, businessW
                           <span>From email</span>
                           <span className="text-xs font-normal text-muted-foreground">Name editable</span>
                         </Label>
-                        <div className="flex h-10 overflow-hidden rounded-md border border-input bg-white shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+                        <div className="flex h-10 overflow-hidden rounded-md border border-input bg-white shadow-xs transition-[color,box-shadow] focus-within:massic-focus-border">
                           <Input
                             id="sender-email"
                             value={senderEmailName}

@@ -24,7 +24,7 @@ export function ChartHoverTooltip({
 }: ChartHoverTooltipProps) {
   return (
     <Card
-      variant="profileCard"
+
       className="w-[280px] rounded-xl border-none bg-foreground-light p-3"
     >
       {typeLabel ? (

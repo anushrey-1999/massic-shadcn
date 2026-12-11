@@ -2,11 +2,10 @@
 
 import { useMemo, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthStore } from "@/store/auth-store";
 import { useBusinessProfiles } from "@/hooks/use-business-profiles";
@@ -27,13 +26,11 @@ import { cn } from "@/lib/utils";
 import { BusinessPreviewCard } from "@/components/molecules/home/BusinessPreviewCard";
 import type { PreviewGraph } from "@/components/molecules/home/MiniAreaChart";
 import { OnboardingCard } from "@/components/molecules/home/OnboardingCard";
-import { Typography } from "@/components/ui/typography";
 import { EmptyState } from "@/components/molecules/EmptyState";
 import {
   HOME_PERIODS,
   HOME_SIGNAL_FILTERS,
   HomeFilterBar,
-  HomePeriodSelector,
   type HomePeriodValue,
   type HomeSignalCounts,
   type HomeSignalFilterValue,
@@ -98,18 +95,8 @@ function getUrgencyScore(status: HealthStatusRow | undefined): number {
   const key = `${status.health_color}-${status.trend_arrow ?? "flat"}`;
   return HEALTH_URGENCY[key] ?? 10;
 }
-function getGreetingName(user: any) {
-  return (
-    user?.firstName ||
-    user?.FirstName ||
-    user?.name ||
-    user?.Name ||
-    user?.username ||
-    "there"
-  );
-}
-
 const HOME_SECTIONS_STORAGE_KEY = "home:sections";
+const businessScrollClass = "relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 pt-1 pb-4 massic-focus [scrollbar-gutter:stable]";
 
 function parseStoredHomeSections(value: string | null) {
   if (!value) return null;
@@ -127,8 +114,8 @@ function parseStoredHomeSections(value: string | null) {
 
 export function HomeTemplate() {
   const router = useRouter();
-  const { user } = useAuthStore();
-  const greetingName = getGreetingName(user);
+  const user = useAuthStore((state) => state.user);
+  const greetingName = user?.firstName || user?.FirstName || user?.name || user?.Name || user?.username || "there";
 
   const [search, setSearch] = useState("");
   const [period, setPeriod] = useState<HomePeriodValue>("3 months");
@@ -167,7 +154,13 @@ export function HomeTemplate() {
   }, [sectionsReady, showActive, showOnboarding]);
 
   const { profiles, sidebarDataLoading: profilesLoading } = useBusinessProfiles();
-  const { previews, isLoading: previewsLoading } = useBusinessPreviews(period);
+  const {
+    previews,
+    isLoading: previewsLoading,
+    isFetching: previewsFetching,
+    error: previewsError,
+    refetchBusinessPreviews,
+  } = useBusinessPreviews(period);
   const { connectGoogleAccount } = useGoogleAccounts();
   const dashboardTags = useDashboardTags();
   const tagVisibility = useDashboardTagVisibility(dashboardTags, profiles, profilesLoading);
@@ -323,13 +316,9 @@ export function HomeTemplate() {
           },
         ];
 
-        const completedCount = tasks.filter((t) => t.completed).length;
-        const percent = Math.round((completedCount / 4) * 100);
-
         return {
           id: businessId,
           businessName: item.name,
-          progressLabel: `${percent}% complete`,
           tasks,
         };
       })
@@ -428,19 +417,22 @@ export function HomeTemplate() {
     !activeSectionLoading &&
     activeBusinesses.length > 0 &&
     sortedActiveBusinesses.length === 0;
-  const activeEmptyDescription = hasTagVisibilityFilter
-    ? "No active businesses match the visible tags."
-    : search.trim()
-      ? "No active businesses match your search."
+  const activeEmptyDescription = search.trim()
+    ? "No active businesses match your search."
+    : hasTagVisibilityFilter
+      ? "No active businesses match the visible tags."
       : "Connect your business from Settings or create one manually.";
-  const onboardingEmptyDescription = hasTagVisibilityFilter
-    ? "No onboarding businesses match the visible tags."
-    : search.trim()
-      ? "No onboarding businesses match your search."
+  const onboardingEmptyDescription = search.trim()
+    ? "No onboarding businesses match your search."
+    : hasTagVisibilityFilter
+      ? "No onboarding businesses match the visible tags."
       : "No onboarding businesses found.";
 
-  const selectedCount = Number(showActive) + Number(showOnboarding);
-  const showThreeColumnLayout = selectedCount === 2;
+  const showBothSections = showActive && showOnboarding;
+  const onboardingSectionLoading = previewsLoading || onboardingJobsLoading || isTagVisibilityLoading;
+  const businessGridClass = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] items-stretch gap-3";
+  const activeGridClass = cn(businessGridClass, showBothSections && "@min-[58rem]:grid-cols-2");
+  const onboardingGridClass = cn(businessGridClass, showBothSections && "@min-[58rem]:grid-cols-1");
 
   const handleOpen = (uniqueId: string | null, url: string) => {
     if (uniqueId) {
@@ -449,142 +441,135 @@ export function HomeTemplate() {
     }
 
     if (url) {
-      window.open(url.startsWith("http") ? url : `https://${url}`, "_blank");
+      window.open(url.startsWith("http") ? url : `https://${url}`, "_blank", "noopener,noreferrer");
     }
   };
 
   return (
-    <div className="bg-muted h-screen overflow-hidden">
-      <div className="w-full max-w-[1224px] py-7 px-5 flex flex-col gap-5 h-full">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Hi, {greetingName}
-          </h1>
-
-          <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
-            <HomePeriodSelector period={period} onPeriodChange={setPeriod} />
-
-            <div className="relative min-w-[220px] flex-1 lg:w-[320px] lg:flex-none">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by business name"
-                className="h-10 pl-9"
-              />
-            </div>
-
-            <Button
-              type="button"
-              onClick={() => router.push("/create-business")}
-              className="h-9"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Add
+    <div className="flex min-h-0 flex-1 flex-col bg-general-primary-foreground">
+      <div className="flex min-h-0 w-full max-w-[1224px] flex-1 flex-col gap-5 px-5 py-6">
+        <div className="flex shrink-0 flex-col gap-5">
+          <header className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-3xl font-semibold tracking-tight text-foreground">
+              Hi, {greetingName}
+            </h1>
+            <Button type="button" size="lg" onClick={() => router.push("/create-business")}>
+              <Plus aria-hidden />
+              Add business
             </Button>
-          </div>
+          </header>
+
+          <HomeFilterBar
+            search={search}
+            onSearchChange={setSearch}
+            period={period}
+            onPeriodChange={setPeriod}
+            signalsLoading={activeSectionLoading}
+            selectedSignals={selectedSignals}
+            onSelectedSignalsChange={setSelectedSignals}
+            signalCounts={healthFilterCounts}
+            showActive={showActive}
+            onShowActiveChange={setShowActive}
+            showOnboarding={showOnboarding}
+            onShowOnboardingChange={setShowOnboarding}
+            tagVisibility={tagVisibility}
+            profiles={profiles}
+            dashboardTags={dashboardTags}
+          />
         </div>
 
-        <HomeFilterBar
-          selectedSignals={selectedSignals}
-          onSelectedSignalsChange={setSelectedSignals}
-          signalCounts={healthFilterCounts}
-          showActive={showActive}
-          onShowActiveChange={setShowActive}
-          showOnboarding={showOnboarding}
-          onShowOnboardingChange={setShowOnboarding}
-          tagVisibility={tagVisibility}
-          profiles={profiles}
-          dashboardTags={dashboardTags}
-        />
-
-        {selectedCount === 0 && (
-          <EmptyState
-            title="No Data found"
-            description="Please select Active or Onboarding businesses to show the data"
-          />
-        )}
-
-        {selectedCount > 0 && showThreeColumnLayout && (
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-2.5 flex-1 overflow-hidden">
-            {showActive && (
-              <Card className="flex flex-col gap-3 p-4 border-none shadow-none xl:col-span-2 min-h-0 overflow-hidden">
-                <Typography
-                  variant="h4"
-                  className="text-general-unofficial-foreground-alt shrink-0"
+        <div className="@container min-h-0 flex-1 overflow-hidden rounded-(--massic-radius-surface) bg-card">
+          {sectionsReady && (!showActive && !showOnboarding ? (
+            <EmptyState
+              title="No sections selected"
+              description="Use View to show Active or Onboarding businesses."
+              icon={null}
+              showCard={false}
+              className="min-h-48 px-4 py-8"
+            />
+          ) : previewsError && previews.length === 0 ? (
+            <Card variant="dashboard" role="alert" className="m-4">
+              <CardContent className="flex flex-col items-center justify-center gap-3 text-center">
+                <div>
+                  <h2 className="text-sm font-medium">Couldn’t load businesses</h2>
+                  <p className="mt-1 text-sm text-general-muted-foreground">Try loading the selected time period again.</p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={previewsFetching}
+                  onClick={() => void refetchBusinessPreviews()}
                 >
-                  Active Businesses
-                </Typography>
-
-                <div className="flex-1 overflow-y-auto min-h-0">
-                  {activeSectionLoading ? (
-                    <div className="grid grid-cols-2 gap-2.5 overflow-y-auto flex-1">
-                      {[1, 2, 3, 4].map((i) => (
-                        <Card key={i} className="overflow-hidden">
-                          <div className="px-3 py-2 border-b border-border">
-                            <Skeleton className="h-4 w-40" />
-                          </div>
-                          <div className="px-3 py-2">
-                            <Skeleton className="h-[115px] w-full" />
-                          </div>
-                          <CardContent className="pt-0 pb-3 px-3">
-                            <div className="flex gap-2">
-                              <Skeleton className="h-8 flex-1" />
-                              <Skeleton className="h-8 flex-1" />
-                              <Skeleton className="h-8 flex-1" />
-                            </div>
-                          </CardContent>
-                        </Card>
-                      ))}
-                    </div>
-                  ) : activeBusinesses.length === 0 ? (
-                    <EmptyState
-                      title="No active businesses"
-                      cardClassName="bg-white h-full flex items-center justify-center"
-                      description={activeEmptyDescription}
-                      buttons={hasTagVisibilityFilter || search.trim() ? undefined : [
-                          {
-                            label: "Go to Settings",
-                            href: "/settings",
-                            variant: "outline",
-                            size: "lg",
-                          },
-                          {
-                            label: "Create Manually",
-                            href: "/create-business",
-                            variant: "outline",
-                            size: "lg",
-                          },
+                  {previewsFetching ? "Retrying…" : "Retry"}
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className={cn("grid h-full grid-rows-1", showBothSections && "grid-rows-2 @min-[58rem]:grid-cols-3 @min-[58rem]:grid-rows-1")}>
+              {showActive && (
+                <section
+                  aria-labelledby="home-active-businesses"
+                  aria-busy={activeSectionLoading}
+                  className={cn("flex min-h-0 min-w-0 flex-col", showBothSections && "@min-[58rem]:col-span-2")}
+                >
+                  <div className="flex shrink-0 items-baseline justify-between gap-3 px-4 pt-4 pb-2">
+                    <h2 id="home-active-businesses" className="text-lg font-medium">Active businesses</h2>
+                    {!activeSectionLoading && (
+                      <span className="text-xs tabular-nums text-general-muted-foreground">
+                        {sortedActiveBusinesses.length} {sortedActiveBusinesses.length === 1 ? "business" : "businesses"}
+                      </span>
+                    )}
+                  </div>
+                  <div role="group" aria-label="Active business cards" tabIndex={0} className={businessScrollClass}>
+                    {activeSectionLoading ? (
+                      <div className={activeGridClass} aria-hidden>
+                        {Array.from({ length: showBothSections ? 4 : 6 }, (_, index) => (
+                          <Card key={index} variant="dashboard" className="gap-5">
+                            <CardHeader>
+                              <div className="grid h-7 w-32"><Skeleton /></div>
+                            </CardHeader>
+                            <CardContent className="grid gap-4">
+                              <div className="grid auto-rows-[2.5rem] grid-cols-3 gap-3">
+                                <Skeleton />
+                                <Skeleton />
+                                <Skeleton />
+                              </div>
+                              <div className="grid h-16"><Skeleton /></div>
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                    ) : activeBusinesses.length === 0 ? (
+                      <EmptyState
+                        title="No active businesses"
+                        description={activeEmptyDescription}
+                        icon={null}
+                        showCard={false}
+                        className="min-h-48 px-4 py-8"
+                        buttons={hasTagVisibilityFilter || search.trim() ? undefined : [
+                          { label: "Go to Settings", href: "/settings" },
+                          { label: "Add business", href: "/create-business" },
                         ]}
-                      className="h-full"
-                    />
-                  ) : isStatusFilterEmpty ? (
-                    <EmptyState
-                      title="No matching clients"
-                      description={signalFilterEmptyDescription}
-                      cardClassName="bg-white h-full flex items-center justify-center"
-                      className="h-full"
-                    />
-                  ) : (
-                    <div className="grid grid-cols-2 gap-2.5 overflow-y-auto flex-1 auto-rows-max">
-                      {sortedActiveBusinesses.map(
-                        ({ preview, name, domain, uniqueId }) => {
-                          const mainStats = safeJsonParse<PreviewMainStats>(
-                            preview.mainstats,
-                            {}
-                          );
-                          const graph = safeJsonParse<PreviewGraph>(
-                            preview.graph,
-                            {}
-                          );
-
+                      />
+                    ) : isStatusFilterEmpty ? (
+                      <EmptyState
+                        title="No matching businesses"
+                        description={signalFilterEmptyDescription}
+                        icon={null}
+                        showCard={false}
+                        className="min-h-48 px-4 py-8"
+                      />
+                    ) : (
+                      <div className={activeGridClass}>
+                        {sortedActiveBusinesses.map(({ preview, name, domain, uniqueId }) => {
+                          const mainStats = safeJsonParse<PreviewMainStats>(preview.mainstats, {});
                           return (
                             <BusinessPreviewCard
                               key={uniqueId ?? domain}
                               businessId={uniqueId ?? undefined}
                               name={name}
                               url={preview.url}
-                              graph={graph}
+                              graph={safeJsonParse<PreviewGraph>(preview.graph, {})}
                               impressions={mainStats?.Impressions}
                               clicks={mainStats?.Clicks}
                               goals={mainStats?.goals}
@@ -595,225 +580,76 @@ export function HomeTemplate() {
                               onClick={() => handleOpen(uniqueId, preview.url)}
                             />
                           );
-                        }
-                      )}
-                    </div>
-                  )}
-                </div>
-              </Card>
-            )}
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
 
-            {showOnboarding && (
-              <Card className="flex flex-col gap-3 p-4 border-none shadow-none bg-general-primary-foreground rounded-(--rounded-12,12px) min-h-0 overflow-hidden">
-                <Typography
-                  variant="h4"
-                  className="text-general-unofficial-foreground-alt shrink-0"
+              {showOnboarding && (
+                <section
+                  aria-labelledby="home-onboarding"
+                  aria-busy={onboardingSectionLoading}
+                  className={cn(
+                    "flex min-h-0 min-w-0 flex-col",
+                    showBothSections && "border-t border-border/60 @min-[58rem]:border-t-0 @min-[58rem]:border-l"
+                  )}
                 >
-                  Onboarding
-                </Typography>
-
-                <div className="flex-1 overflow-y-auto min-h-0">
-                  {previewsLoading || onboardingJobsLoading || isTagVisibilityLoading ? (
-                    <div className="flex flex-col gap-2.5 overflow-y-auto flex-1">
-                      {[1, 2].map((i) => (
-                        <Card key={i} className="p-3 border-border">
-                          <div className="flex items-center justify-between">
-                            <Skeleton className="h-4 w-40" />
-                            <Skeleton className="h-6 w-24" />
-                          </div>
-                          <div className="mt-3 flex flex-col gap-2">
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                          </div>
-                        </Card>
-                      ))}
-                    </div>
-                  ) : onboardingCards.length === 0 ? (
-                    <EmptyState
-                      title="No onboarding businesses"
-                      description={onboardingEmptyDescription}
-                      cardClassName="bg-general-primary-foreground h-full flex items-center justify-center"
-                      className="h-full"
-                    />
-                  ) : (
-                    <div className="flex flex-col gap-2.5 overflow-y-auto flex-1">
-                      {onboardingCards.map((card) => (
-                        <OnboardingCard
-                          key={card.id}
-                          businessId={card.id}
-                          businessName={card.businessName}
-                          progressLabel={card.progressLabel}
-                          tasks={card.tasks}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </Card>
-            )}
-          </div>
-        )}
-
-        {selectedCount > 0 && !showThreeColumnLayout && (
-          <div className="flex-1 overflow-y-auto flex flex-col gap-5">
-            {showActive && (
-              <Card
-                className={cn(
-                  "flex flex-col gap-3 p-4 border-none shadow-none overflow-hidden"
-                )}
-              >
-                <Typography
-                  variant="h4"
-                  className="text-general-unofficial-foreground-alt"
-                >
-                  Active Businesses
-                </Typography>
-
-                <div className="flex-1 overflow-y-auto min-h-0">
-                  {activeSectionLoading ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
-                      {[1, 2, 3, 4, 5, 6].map((i) => (
-                        <Card key={i} className="overflow-hidden">
-                          <div className="px-3 py-2 border-b border-border">
-                            <Skeleton className="h-4 w-40" />
-                          </div>
-                          <div className="px-3 py-2">
-                            <Skeleton className="h-[115px] w-full" />
-                          </div>
-                          <CardContent className="pt-0 pb-3 px-3">
-                            <div className="flex gap-2">
-                              <Skeleton className="h-8 flex-1" />
-                              <Skeleton className="h-8 flex-1" />
-                              <Skeleton className="h-8 flex-1" />
-                            </div>
-                          </CardContent>
-                        </Card>
-                      ))}
-                    </div>
-                  ) : activeBusinesses.length === 0 ? (
-                    <EmptyState
-                      title="No active businesses"
-                      description={activeEmptyDescription}
-                      cardClassName="bg-white"
-                      buttons={hasTagVisibilityFilter || search.trim() ? undefined : [
-                          {
-                            label: "Go to Settings",
-                            href: "/settings",
-                            variant: "outline",
-                            size: "lg",
-                          },
-                          {
-                            label: "Create Manually",
-                            href: "/create-business",
-                            variant: "outline",
-                            size: "lg",
-                          },
-                        ]}
-                      className="h-full"
-                    />
-                  ) : isStatusFilterEmpty ? (
-                    <EmptyState
-                      title="No matching clients"
-                      description={signalFilterEmptyDescription}
-                      cardClassName="bg-white"
-                      className="h-full"
-                    />
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-                      {sortedActiveBusinesses.map(
-                        ({ preview, name, domain, uniqueId }) => {
-                          const mainStats = safeJsonParse<PreviewMainStats>(
-                            preview.mainstats,
-                            {}
-                          );
-                          const graph = safeJsonParse<PreviewGraph>(
-                            preview.graph,
-                            {}
-                          );
-
-                          return (
-                            <BusinessPreviewCard
-                              key={uniqueId ?? domain}
-                              businessId={uniqueId ?? undefined}
-                              name={name}
-                              url={preview.url}
-                              graph={graph}
-                              impressions={mainStats?.Impressions}
-                              clicks={mainStats?.Clicks}
-                              goals={mainStats?.goals}
-                              isGa4Connected={preview.isGa4Connected}
-                              period={period}
-                              healthStatus={uniqueId ? statusMap[uniqueId] : undefined}
-                              onConnectGoogle={connectGoogleAccount}
-                              onClick={() => handleOpen(uniqueId, preview.url)}
-                            />
-                          );
-                        }
-                      )}
-                    </div>
-                  )}
-                </div>
-              </Card>
-            )}
-
-            {showOnboarding && (
-              <Card
-                className={cn(
-                  "flex flex-col gap-3 p-4 border-none shadow-none bg-general-primary-foreground rounded-(--rounded-12,12px) overflow-hidden"
-                )}
-              >
-                <Typography
-                  variant="h4"
-                  className="text-general-unofficial-foreground-alt"
-                >
-                  Onboarding
-                </Typography>
-
-                <div className="flex-1 overflow-y-auto min-h-0">
-                  {previewsLoading || onboardingJobsLoading || isTagVisibilityLoading ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-                      {[1, 2, 3].map((i) => (
-                        <Card key={i} className="p-3 border-border">
-                          <div className="flex items-center justify-between">
-                            <Skeleton className="h-4 w-40" />
-                            <Skeleton className="h-6 w-24" />
-                          </div>
-                          <div className="mt-3 flex flex-col gap-2">
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                          </div>
-                        </Card>
-                      ))}
-                    </div>
-                  ) : onboardingCards.length === 0 ? (
-                    <EmptyState
-                      title="No onboarding businesses"
-                      description={onboardingEmptyDescription}
-                      cardClassName="bg-general-primary-foreground"
-                      className="h-full"
-                    />
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-                      {onboardingCards.map((card) => (
-                        <OnboardingCard
-                          key={card.id}
-                          businessId={card.id}
-                          businessName={card.businessName}
-                          progressLabel={card.progressLabel}
-                          tasks={card.tasks}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </Card>
-            )}
-          </div>
-        )}
+                  <div className="flex shrink-0 items-baseline justify-between gap-3 px-4 pt-4 pb-2">
+                    <h2 id="home-onboarding" className="text-lg font-medium">Onboarding</h2>
+                    {!onboardingSectionLoading && (
+                      <span className="text-xs tabular-nums text-general-muted-foreground">
+                        {onboardingCards.length} {onboardingCards.length === 1 ? "business" : "businesses"}
+                      </span>
+                    )}
+                  </div>
+                  <div role="group" aria-label="Onboarding cards" tabIndex={0} className={businessScrollClass}>
+                    {onboardingSectionLoading ? (
+                      <div className={onboardingGridClass} aria-hidden>
+                        {[1, 2, 3].map((index) => (
+                          <Card key={index} variant="dashboard">
+                            <CardHeader className="flex items-center justify-between gap-2">
+                              <div className="grid h-5 w-32"><Skeleton /></div>
+                              <div className="grid h-4 w-20"><Skeleton /></div>
+                            </CardHeader>
+                            <CardContent>
+                              <div className="grid auto-rows-[2.5rem] gap-2">
+                                <Skeleton />
+                                <Skeleton />
+                                <Skeleton />
+                                <Skeleton />
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                    ) : onboardingCards.length === 0 ? (
+                      <EmptyState
+                        title="No onboarding businesses"
+                        description={onboardingEmptyDescription}
+                        icon={null}
+                        showCard={false}
+                        className="min-h-48 px-4 py-8"
+                      />
+                    ) : (
+                      <div className={onboardingGridClass}>
+                        {onboardingCards.map((card) => (
+                          <OnboardingCard
+                            key={card.id}
+                            businessId={card.id}
+                            businessName={card.businessName}
+                            tasks={card.tasks}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

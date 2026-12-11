@@ -1314,7 +1314,7 @@ export function OrganicPerformanceSection({
                         key={`campaign-band-${band.key}`}
                         title={band.title}
                         clickable
-                        className="pointer-events-auto absolute bottom-0 top-0 overflow-visible border-l border-dashed border-primary/60 bg-primary/[0.07] text-left hover:bg-primary/[0.10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
+                        className="pointer-events-auto absolute bottom-0 top-0 overflow-visible border-l border-dashed border-primary/60 bg-primary/[0.07] text-left hover:bg-primary/[0.10] focus-visible:outline-none massic-focus"
                         style={{
                           left: `${band.left}%`,
                           width: `${band.width}%`,
@@ -1340,7 +1340,7 @@ export function OrganicPerformanceSection({
                           key={`tracking-marker-${marker.key}`}
                           title={marker.title}
                           clickable={!isOnboarded}
-                          className="pointer-events-auto absolute bottom-0 top-0 w-2 overflow-visible border-l border-dashed border-primary/80 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
+                          className="pointer-events-auto absolute bottom-0 top-0 w-2 overflow-visible border-l border-dashed border-primary/80 text-left focus-visible:outline-none massic-focus"
                           style={{
                             left: `${marker.left}%`,
                             transform: `translateX(calc(-50% + ${marker.stack * OVERLAY_LINE_NUDGE_PX}px))`,

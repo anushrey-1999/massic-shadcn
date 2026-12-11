@@ -266,7 +266,7 @@ export function GenerateReportDialog({
               <SelectTrigger
                 id="period"
                 className="w-full h-10 min-h-9 bg-white rounded-lg shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] pl-3 pr-2 py-[7.5px] gap-2 border-0 text-[12px] font-normal leading-[1.5] tracking-[0.18px] text-general-muted-foreground"
-                variant="noBorder"
+
               >
                 <SelectValue />
               </SelectTrigger>
@@ -368,14 +368,14 @@ export function GenerateReportDialog({
             <button
               onClick={handleCancel}
               disabled={isGenerating}
-              className="min-h-9 px-4 py-[7.5px] rounded-lg border border-general-border-three bg-[rgba(255,255,255,0.1)] flex items-center justify-center gap-2 text-[14px] font-medium leading-[1.5] tracking-[0.07px] text-general-foreground hover:bg-accent hover:text-accent-foreground transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+              className="min-h-9 px-4 py-[7.5px] rounded-lg border border-general-border-three bg-[rgba(255,255,255,0.1)] flex items-center justify-center gap-2 text-[14px] font-medium leading-[1.5] tracking-[0.07px] text-general-foreground hover:bg-accent hover:text-accent-foreground transition-colors outline-none massic-focus disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               onClick={handleGenerate}
               disabled={!canGenerate || isGenerating || isJobLoading}
-              className="min-h-9 px-4 py-[7.5px] rounded-lg bg-general-primary flex items-center justify-center gap-2 text-[14px] font-medium leading-[1.5] tracking-[0.07px] text-general-primary-foreground hover:bg-general-primary/90 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="min-h-9 px-4 py-[7.5px] rounded-lg bg-general-primary flex items-center justify-center gap-2 text-[14px] font-medium leading-[1.5] tracking-[0.07px] text-general-primary-foreground hover:bg-general-primary/90 transition-colors outline-none massic-focus disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isGenerating && <Loader2 className="h-4 w-4 animate-spin" />}
               {isGenerating ? "Generating..." : "Generate"}

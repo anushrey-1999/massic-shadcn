@@ -21,15 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableElement,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAccessRequestDetail, useShareAccessRequest } from "@/hooks/use-access-requests";
 import { PRODUCT_CONFIG, STATUS_CONFIG } from "@/config/access-request";
 import type {
@@ -525,8 +517,8 @@ function ContributorMatrix({
   }
 
   return (
-    <Table className={cn("max-h-[420px] rounded-lg border border-general-border", VISIBLE_SCROLLBAR_CLASS)} style={VISIBLE_SCROLLBAR_STYLE}>
-      <TableElement className="min-w-[860px]">
+    <div className={cn("max-h-[420px] rounded-lg border border-general-border", VISIBLE_SCROLLBAR_CLASS)} style={VISIBLE_SCROLLBAR_STYLE}>
+      <Table className="min-w-[860px]">
         <TableHeader className="sticky top-0 z-10">
           <TableRow>
             <TableHead className="w-[260px] px-3 py-2">Contact</TableHead>
@@ -601,8 +593,8 @@ function ContributorMatrix({
             );
           })}
         </TableBody>
-      </TableElement>
-    </Table>
+      </Table>
+    </div>
   );
 }
 
@@ -616,11 +608,11 @@ function AssetRows({
   product?: Product;
 }) {
   return (
-    <Table
+    <div
       className={cn("max-h-[320px] rounded-md border border-general-border", VISIBLE_SCROLLBAR_CLASS)}
       style={VISIBLE_SCROLLBAR_STYLE}
     >
-      <TableElement className="min-w-[560px]">
+      <Table className="min-w-[560px]">
         <TableHeader className="sticky top-0 z-10">
           <TableRow>
             <TableHead className="w-[280px] px-3 py-2">Asset</TableHead>
@@ -646,8 +638,8 @@ function AssetRows({
             </TableRow>
           ))}
         </TableBody>
-      </TableElement>
-    </Table>
+      </Table>
+    </div>
   );
 }
 

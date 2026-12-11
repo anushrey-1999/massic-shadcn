@@ -612,9 +612,9 @@ function AgentWorkspace({
                     id="massic-agent-mode"
                     aria-label="Mode"
                     title="Mode"
-                    variant="noBorder"
+
                     size="sm"
-                    className="h-8 cursor-pointer gap-1 rounded-md bg-transparent px-2 text-xs font-medium text-muted-foreground shadow-none hover:bg-muted hover:text-foreground focus-visible:ring-2 disabled:cursor-default disabled:bg-transparent disabled:text-muted-foreground [&_svg]:size-3.5"
+                    className="h-8 cursor-pointer gap-1 rounded-md bg-transparent px-2 text-xs font-medium text-muted-foreground shadow-none hover:bg-muted hover:text-foreground massic-focus disabled:cursor-default disabled:bg-transparent disabled:text-muted-foreground [&_svg]:size-3.5"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -688,7 +688,7 @@ function AgentWorkspace({
       <Sheet open={mobileHistory} onOpenChange={setMobileHistory}>
         <SheetContent
           side="left"
-          showClose={false}
+          showCloseButton={false}
           className="w-[280px] gap-0 p-0"
         >
           <SheetTitle className="sr-only">Chat history</SheetTitle>

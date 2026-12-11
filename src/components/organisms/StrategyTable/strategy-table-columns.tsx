@@ -12,7 +12,6 @@ import { DataTableColumnHeader } from "../../filter-table/data-table-column-head
 import { ExpandablePills } from "@/components/ui/expandable-pills";
 import { RelevancePill } from "@/components/ui/relevance-pill";
 import type { StrategyRow } from "@/types/strategy-types";
-import { Typography } from "@/components/ui/typography";
 import { formatVolume } from "@/lib/format";
 import { StrategyTopicCtas } from "./strategy-topic-ctas";
 import {
@@ -56,9 +55,9 @@ export function getStrategyTableColumns({
         return (
           <div className="flex w-full min-w-0 items-center justify-between gap-2">
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              <Typography variant="p" className="min-w-0 truncate">
+              <span className="block min-w-0 truncate">
                 {row.getValue("topic")}
-              </Typography>
+              </span>
               {signalLabel ? <TopicSignalLabelBadge compact label={signalLabel} /> : null}
             </div>
             <StrategyTopicCtas businessId={businessId} row={row.original} className="ml-0" />
@@ -115,7 +114,7 @@ export function getStrategyTableColumns({
       cell: ({ cell }) => {
         const value = cell.getValue<number>();
         return (
-          <Typography variant="p">{formatPercentage(value)}</Typography>
+          <span>{formatPercentage(value)}</span>
         );
       },
       meta: {
@@ -142,7 +141,7 @@ export function getStrategyTableColumns({
       cell: ({ cell }) => {
         const volume = cell.getValue<number>();
         return (
-          <Typography variant="p">{formatVolume(volume || 0)}</Typography>
+          <span>{formatVolume(volume || 0)}</span>
         );
       },
       meta: {
@@ -167,7 +166,7 @@ export function getStrategyTableColumns({
         const clusters = row.original.clusters;
         const clusterCount = clusters.length;
 
-        return <Typography variant="p">{clusterCount}</Typography>;
+        return <span>{clusterCount}</span>;
       },
       meta: {
         label: "Sub Topics",
@@ -189,7 +188,7 @@ export function getStrategyTableColumns({
       ),
       cell: ({ cell }) => {
         const count = cell.getValue<number>();
-        return <Typography variant="p">{count}</Typography>;
+        return <span>{count}</span>;
       },
       meta: {
         label: "Sub Topics",
@@ -213,7 +212,7 @@ export function getStrategyTableColumns({
         }, 0);
 
         return (
-          <Typography variant="p">{totalKeywords}</Typography>
+          <span>{totalKeywords}</span>
         );
       },
       meta: {

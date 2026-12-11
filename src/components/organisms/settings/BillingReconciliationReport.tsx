@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableElement, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   AlertTriangle,
   ChartSpline,
@@ -343,8 +343,8 @@ function OutstandingSection({
         ) : null}
       </div>
 
-      <Table className="rounded-lg border border-border">
-        <TableElement className="table-fixed min-w-[1032px]">
+      <div className="rounded-lg border border-border">
+        <Table className="table-fixed min-w-[1032px]">
           <TableHeader>
             <TableRow className="h-[33px] bg-background">
               <TableHead className={cn("w-[160px]", HEAD_CLASS_NAME)}>Business Name</TableHead>
@@ -402,8 +402,8 @@ function OutstandingSection({
               ))
             )}
           </TableBody>
-        </TableElement>
-      </Table>
+        </Table>
+      </div>
     </div>
   );
 }
@@ -535,8 +535,8 @@ export function BillingReconciliationReport({
           <div className="space-y-2.5">
             <SectionHeading title="Business charges" />
 
-            <Table className="rounded-lg border border-border">
-              <TableElement className="table-fixed" style={{ minWidth: 848 + amountColumnWidth }}>
+            <div className="rounded-lg border border-border">
+              <Table className="table-fixed" style={{ minWidth: 848 + amountColumnWidth }}>
                 <TableHeader>
                   <TableRow className="h-[33px] bg-background">
                     <TableHead className={cn("w-[160px]", HEAD_CLASS_NAME)}>Business Name</TableHead>
@@ -600,16 +600,16 @@ export function BillingReconciliationReport({
                     })
                   )}
                 </TableBody>
-              </TableElement>
-            </Table>
+              </Table>
+            </div>
           </div>
 
           {agencyRows.length > 0 ? (
             <div className="space-y-2.5">
               <SectionHeading title="Agency-level billing" />
 
-              <Table className="rounded-lg border border-border">
-                <TableElement className="table-fixed" style={{ minWidth: 640 + amountColumnWidth }}>
+              <div className="rounded-lg border border-border">
+                <Table className="table-fixed" style={{ minWidth: 640 + amountColumnWidth }}>
                   <TableHeader>
                     <TableRow className="h-[33px] bg-background">
                       <TableHead className={cn("w-[160px]", HEAD_CLASS_NAME)}>Item</TableHead>
@@ -650,8 +650,8 @@ export function BillingReconciliationReport({
                       );
                     })}
                   </TableBody>
-                </TableElement>
-              </Table>
+                </Table>
+              </div>
             </div>
           ) : null}
 

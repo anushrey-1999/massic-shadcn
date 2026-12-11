@@ -131,7 +131,7 @@ export const OfferingsForm = ({
           We couldn’t fetch offerings automatically. You can add them manually.
         </p>
       ) : null}
-      <Card variant="noBorderShadowCard">
+      <Card>
         <CardHeader className={embedded ? "px-0 pt-0 pb-2" : ""}>
           <div className="flex items-center">
             <CardTitle className="text-sm font-medium leading-normal">
@@ -194,7 +194,7 @@ export const OfferingsForm = ({
   return (
     <Card
       id="offerings-section"
-      variant="profileCard"
+
       className="p-4 bg-transparent border-none shadow-none mt-6"
     >
       <CardHeader className="pb-4">

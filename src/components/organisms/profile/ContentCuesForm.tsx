@@ -135,11 +135,10 @@ export const ContentCuesForm = ({
     (name: keyof BusinessInfoFormData) => (next: unknown[]) =>
       form.setFieldValue(name, next);
 
-  const cardVariant = embedded ? "noBorderShadowCard" : "profileCard";
 
   const innerContent = (
     <div className="space-y-7">
-      <Card variant={cardVariant}>
+      <Card>
         <CardHeader className="">
           <CardTitle className="text-sm font-medium leading-normal">
             <FieldLabel className="gap-0 text-sm font-medium leading-normal">
@@ -170,7 +169,6 @@ export const ContentCuesForm = ({
       <Card
         id="ctas"
         tabIndex={-1}
-        variant={cardVariant}
         className="outline-none"
       >
         <CardHeader className="">
@@ -206,7 +204,7 @@ export const ContentCuesForm = ({
         </CardContent>
       </Card>
 
-      <Card variant={cardVariant}>
+      <Card>
         <CardHeader className="">
           <CardTitle className="text-sm font-medium leading-normal">
             <FieldLabel className="gap-0 text-sm font-medium leading-normal">
@@ -235,7 +233,7 @@ export const ContentCuesForm = ({
         </CardContent>
       </Card>
 
-      <Card variant={cardVariant}>
+      <Card>
         <CardHeader className="">
           <CardTitle className="text-sm font-medium leading-normal">
             <FieldLabel className="gap-0 text-sm font-medium leading-normal">
@@ -247,7 +245,7 @@ export const ContentCuesForm = ({
           <div className="w-full md:w-3/4">
             <div className="flex flex-col gap-3">
               <Card
-                variant="profileCard"
+
                 className="bg-white shadow-none p-0 overflow-hidden"
               >
                 <CardHeader className="bg-foreground-light pt-2 px-2.5">
@@ -277,7 +275,7 @@ export const ContentCuesForm = ({
               </Card>
 
               <Card
-                variant="profileCard"
+
                 className="bg-white shadow-none p-0 overflow-hidden"
               >
                 <CardHeader className="bg-foreground-light pt-2 px-2.5">
@@ -310,7 +308,7 @@ export const ContentCuesForm = ({
         </CardContent>
       </Card>
 
-      <Card variant={cardVariant}>
+      <Card>
         <CardHeader className="">
           <CardTitle className="text-sm font-medium leading-normal">
             <FieldLabel className="gap-0 text-sm font-medium leading-normal">
@@ -350,7 +348,7 @@ export const ContentCuesForm = ({
   return (
     <Card
       id="content-cues"
-      variant="profileCard"
+
       className="p-4 bg-white border-none shadow-none mt-6"
     >
       <CardHeader className="pb-4">

@@ -108,7 +108,7 @@ export function AgentStatusCard({ businessId, config, onTest, onRefreshInstallat
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Hint label={outOfCredits ? "Out of credits. They renew with your plan." : "Credits left from your plan"}>
-          <div tabIndex={0} className="mr-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+          <div tabIndex={0} className="mr-2 rounded-md outline-none massic-focus">
             <CreditsMeter balanceUsd={credits.balance_usd} allowanceUsd={config.credits.allowance_usd} />
           </div>
         </Hint>

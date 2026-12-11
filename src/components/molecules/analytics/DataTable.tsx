@@ -3,15 +3,7 @@
 import { cn } from "@/lib/utils"
 import { ArrowRight, ChevronDown, ChevronUp, ChevronsUpDown, TrendingUp, TrendingDown, Loader2 } from "lucide-react"
 import { StatsBadge } from "./StatsBadge"
-import {
-  Table,
-  TableElement,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from "@/components/ui/table"
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { Card, CardHeader, CardContent, CardFooter, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -285,8 +277,8 @@ export function DataTable({
           )}
           style={stickyHeader && maxHeight ? { maxHeight } : undefined}
         >
-          <Table className={cn(stickyHeader ? "overflow-visible" : undefined)}>
-            <TableElement className={cn(dynamicFirstColumn && "table-fixed")}>
+          <div className={cn(stickyHeader ? "overflow-visible" : undefined)}>
+            <Table className={cn(dynamicFirstColumn && "table-fixed")}>
               <TableHeader className="bg-white">
                 <TableRow className="bg-white hover:bg-transparent border-b border-[#A3A3A3]">
                   {columns.map((col, index) => (
@@ -326,12 +318,11 @@ export function DataTable({
                           )}
                           {showTabs && tabs && (
                             <Tabs value={activeTab} onValueChange={handleTabChange}>
-                              <TabsList className="h-auto p-0.5 bg-primary-foreground shrink-0">
+                              <TabsList className="shrink-0" aria-label="Date range">
                                 {tabs.map((tab, i) => (
                                   <TabsTrigger
                                     key={i}
                                     value={tab.value || `tab-${i}`}
-                                    className="px-1.5 py-0.5 cursor-pointer"
                                   >
                                     {tab.icon && <span className="text-[#525252]">{tab.icon}</span>}
                                   </TabsTrigger>
@@ -346,7 +337,7 @@ export function DataTable({
                           onClick={() => handleSort(col.key)}
                           className={cn(
                             "flex h-full w-full items-center justify-start text-left",
-                            "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                            "focus-visible:outline-none massic-focus",
                             sortConfig?.column === col.key && "bg-transparent"
                           )}
                         >
@@ -498,8 +489,8 @@ export function DataTable({
                   </TableRow>
                 ))}
               </TableBody>
-            </TableElement>
-          </Table>
+            </Table>
+          </div>
         </div>
       )}
     </>
@@ -538,12 +529,11 @@ export function DataTable({
             </div>
             {showTabs && tabs && (
               <Tabs value={activeTab} onValueChange={handleTabChange}>
-                <TabsList className="h-auto p-0.5 bg-primary-foreground">
+                <TabsList aria-label="Date range">
                   {tabs.map((tab, index) => (
                     <TabsTrigger
                       key={index}
                       value={tab.value || `tab-${index}`}
-                      className="px-1.5 py-0.5 cursor-pointer"
                     >
                       {tab.icon && <span className="text-[#525252]">{tab.icon}</span>}
                     </TabsTrigger>

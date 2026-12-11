@@ -122,7 +122,7 @@ export function AgentMarkdown({
         },
         table: ({ children }) => (
           <div
-            className="my-4 max-w-full overflow-x-auto rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="my-4 max-w-full overflow-x-auto rounded-lg border border-border focus-visible:outline-none massic-focus"
             role="region"
             aria-label={tableLabel}
             tabIndex={0}

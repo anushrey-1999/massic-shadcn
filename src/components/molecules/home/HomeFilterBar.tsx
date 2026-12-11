@@ -1,27 +1,24 @@
 "use client";
 
-import { useId } from "react";
-import {
-  Check,
-  ChevronDown,
-  History,
-  X,
-} from "lucide-react";
+import { CalendarDays, ChevronDown, LayoutGrid, ListFilter, Search, X } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
+  DropdownMenuCheckboxItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { DashboardTagFilterMenu } from "@/components/molecules/home/DashboardTagFilterMenu";
 import type { useDashboardTags } from "@/hooks/use-dashboard-tags";
 import type { DashboardTagVisibilityController } from "@/hooks/use-dashboard-tag-visibility";
 import type { BusinessProfile } from "@/store/business-store";
-import { cn } from "@/lib/utils";
 
 export const HOME_PERIODS = [
   { label: "7 Days", value: "7 days" },
@@ -34,48 +31,26 @@ export const HOME_PERIODS = [
 
 export type HomePeriodValue = (typeof HOME_PERIODS)[number]["value"];
 
-const ALL_SIGNAL_PILL = {
-  value: "all",
-  label: "All",
-  dotClassName: "",
-  activeClassName:
-    "border border-[#9CC3B0] bg-[#3E6F61] text-white shadow-[0_0_0_1px_rgba(255,255,255,0.55)_inset]",
-  inactiveClassName: "border border-transparent bg-[#EEF3F1] text-[#3E6F61]",
-  countClassName: "text-white/85",
-} as const;
-
 export const HOME_SIGNAL_FILTERS = [
   {
     value: "red",
     label: "Check",
-    dotClassName: "bg-[#E24B4A]",
-    activeClassName: "border border-[#F4B8B8] bg-[#FDECEC] text-[#E24B4A]",
-    inactiveClassName: "border border-transparent bg-[#FDECEC] text-[#E24B4A]",
-    countClassName: "text-[#E24B4A]/80",
+    dotClassName: "[--filter-dot:#E24B4A]",
   },
   {
     value: "amber",
     label: "Dip",
-    dotClassName: "bg-[#D88A10]",
-    activeClassName: "border border-[#F7D496] bg-[#FFF3D8] text-[#D88A10]",
-    inactiveClassName: "border border-transparent bg-[#FFF3D8] text-[#D88A10]",
-    countClassName: "text-[#D88A10]/80",
+    dotClassName: "[--filter-dot:#D88A10]",
   },
   {
     value: "gray",
     label: "No Signal",
-    dotClassName: "bg-[#708091]",
-    activeClassName: "border border-[#DBDEE3] bg-[#ECEFF2] text-[#708091]",
-    inactiveClassName: "border border-transparent bg-[#ECEFF2] text-[#708091]",
-    countClassName: "text-[#708091]/80",
+    dotClassName: "[--filter-dot:#708091]",
   },
   {
     value: "green",
     label: "Strong",
-    dotClassName: "bg-[#639922]",
-    activeClassName: "border border-[#D7E8BF] bg-[#EEF6E4] text-[#639922]",
-    inactiveClassName: "border border-transparent bg-[#EEF6E4] text-[#639922]",
-    countClassName: "text-[#639922]/80",
+    dotClassName: "[--filter-dot:#639922]",
   },
 ] as const;
 
@@ -87,6 +62,11 @@ export type HomeSignalCounts = Record<HomeSignalFilterValue, number>;
 type DashboardTagsController = ReturnType<typeof useDashboardTags>;
 
 type HomeFilterBarProps = {
+  search: string;
+  onSearchChange: (value: string) => void;
+  period: HomePeriodValue;
+  onPeriodChange: (value: HomePeriodValue) => void;
+  signalsLoading: boolean;
   selectedSignals: HomeSignalFilterValue[];
   onSelectedSignalsChange: (value: HomeSignalFilterValue[]) => void;
   signalCounts: HomeSignalCounts;
@@ -102,67 +82,12 @@ type HomeFilterBarProps = {
   dashboardTags: DashboardTagsController;
 };
 
-/**
- * Shared chrome for every control in the bar so the dropdown triggers, the stage
- * box and the ghost "Clear filters" button all land on the same 36px baseline.
- */
-const CONTROL_BASE_CLASS =
-  "inline-flex min-h-9 shrink-0 items-center gap-2 rounded-md px-4 py-[7.5px] text-sm leading-[1.5] font-medium tracking-[0.07px] whitespace-nowrap transition-colors";
-
-const MENU_CONTENT_CLASS =
-  "border-general-border min-w-[220px] rounded-md bg-white p-1 shadow-lg";
-
-const MENU_ITEM_CLASS =
-  "text-general-unofficial-foreground-alt focus:text-general-foreground h-[34px] cursor-pointer gap-2 rounded-md px-2.5 text-sm focus:bg-secondary";
-
-const SIGNAL_PILL_CLASS =
-  "inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none";
-
-/** Icons stay muted regardless of selection; only the label carries emphasis. */
-const ICON_CLASS = "text-general-muted-foreground size-[13.25px] shrink-0";
-
-function SignalDot({ className }: { className: string }) {
-  return (
-    <span
-      className={cn("size-2 shrink-0 rounded-full", className)}
-      aria-hidden
-    />
-  );
-}
-
-/** Right-hand cluster of a menu row: optional count, then the selection check. */
-function MenuTrailing({
-  count,
-  checked,
-}: {
-  count?: number;
-  checked: boolean;
-}) {
-  return (
-    <span className="ml-auto flex shrink-0 items-center gap-2.5 pl-4">
-      {count === undefined ? null : (
-        <span className="text-general-muted-foreground text-xs tabular-nums">
-          {count}
-        </span>
-      )}
-      <Check
-        className={cn(
-          "text-general-primary size-4",
-          checked ? "opacity-100" : "opacity-0"
-        )}
-        strokeWidth={2}
-        aria-hidden
-      />
-    </span>
-  );
-}
-
 type HomePeriodSelectorProps = {
   period: HomePeriodValue;
   onPeriodChange: (value: HomePeriodValue) => void;
 };
 
-export function HomePeriodSelector({
+function HomePeriodSelector({
   period,
   onPeriodChange,
 }: HomePeriodSelectorProps) {
@@ -171,43 +96,49 @@ export function HomePeriodSelector({
     HOME_PERIODS[3].label;
 
   return (
-    <DropdownMenu>
+    <DropdownMenu animated>
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
           variant="outline"
-          size="sm"
+          size="lg"
           aria-label="Time period"
-          className="h-auto min-h-9 w-auto shrink-0 cursor-pointer gap-2 rounded-[8px] border-general-border-three bg-white px-4 py-[7.5px] text-sm leading-[1.5] font-medium tracking-[0.07px] text-general-foreground shadow-none hover:bg-muted/40 hover:text-general-foreground [&_svg]:size-[13.25px] [&_svg]:shrink-0 [&_svg]:text-general-muted-foreground"
+          className="shrink-0"
         >
-          <History className="size-[13.25px] shrink-0" strokeWidth={1.5} aria-hidden />
+          <CalendarDays className="text-muted-foreground" aria-hidden />
           <span className="truncate">{selectedPeriodLabel}</span>
-          <ChevronDown className="size-[13.25px] shrink-0" strokeWidth={1.5} aria-hidden />
+          <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
         sideOffset={6}
-        className={MENU_CONTENT_CLASS}
+        className="min-w-[220px]"
       >
-        {HOME_PERIODS.map((option) => (
-          <DropdownMenuItem
-            key={option.value}
-            role="menuitemradio"
-            aria-checked={period === option.value}
-            onSelect={() => onPeriodChange(option.value)}
-            className={cn(MENU_ITEM_CLASS, "font-medium")}
-          >
-            <span className="truncate">{option.label}</span>
-            <MenuTrailing checked={period === option.value} />
-          </DropdownMenuItem>
-        ))}
+        <DropdownMenuRadioGroup
+          value={period}
+          onValueChange={(value) => {
+            const option = HOME_PERIODS.find((item) => item.value === value);
+            if (option) onPeriodChange(option.value);
+          }}
+        >
+          {HOME_PERIODS.map((option) => (
+            <DropdownMenuRadioItem key={option.value} value={option.value}>
+              {option.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
 export function HomeFilterBar({
+  search,
+  onSearchChange,
+  period,
+  onPeriodChange,
+  signalsLoading,
   selectedSignals,
   onSelectedSignalsChange,
   signalCounts,
@@ -219,146 +150,118 @@ export function HomeFilterBar({
   profiles,
   dashboardTags,
 }: HomeFilterBarProps) {
-  const showActiveId = useId();
-  const showOnboardingId = useId();
-
-  const isAllSignals = selectedSignals.length === 0;
-  const selectedSignal =
-    selectedSignals.length === 1 ? selectedSignals[0] : null;
-  const signalCount = isAllSignals ? 0 : selectedSignals.length;
-
-  const hasActiveFilters = signalCount > 0 || tagVisibility.activeTagFilterCount > 0;
+  const selectedSignal = selectedSignals[0] ?? "all";
+  const hasActiveFilters = selectedSignals.length > 0 || tagVisibility.activeTagFilterCount > 0;
+  const selectedSections = [showActive && "Active", showOnboarding && "Onboarding"].filter(Boolean);
 
   const clearFilters = () => {
     onSelectedSignalsChange([]);
     tagVisibility.resetTagVisibility();
   };
 
-  const selectSignal = (value: HomeSignalFilterValue | "all") => {
-    onSelectedSignalsChange(value === "all" ? [] : [value]);
+  const selectSignal = (value: string) => {
+    const signal = HOME_SIGNAL_FILTERS.find((option) => option.value === value);
+    onSelectedSignalsChange(signal ? [signal.value] : []);
   };
 
   return (
-    <>
-      <div
-        className="flex flex-wrap items-center gap-3"
-        role="group"
-        aria-label="Dashboard filters"
-      >
-        <div
-          className="flex items-center gap-2 overflow-x-auto rounded-full p-1"
-          role="radiogroup"
-          aria-label="Signal filters"
-        >
-          <button
-            type="button"
-            role="radio"
-            aria-checked={isAllSignals}
-            onClick={() => selectSignal("all")}
-            className={cn(
-              SIGNAL_PILL_CLASS,
-              isAllSignals
-                ? ALL_SIGNAL_PILL.activeClassName
-                : ALL_SIGNAL_PILL.inactiveClassName
-            )}
-          >
-            {ALL_SIGNAL_PILL.label}
-          </button>
-
-          {HOME_SIGNAL_FILTERS.map((option) => {
-            const isActive = selectedSignal === option.value;
-            const count = signalCounts[option.value];
-
-            return (
-              <button
-                key={option.value}
-                type="button"
-                role="radio"
-                aria-checked={isActive}
-                onClick={() => selectSignal(option.value)}
-                className={cn(
-                  SIGNAL_PILL_CLASS,
-                  isActive ? option.activeClassName : option.inactiveClassName
-                )}
-              >
-                <SignalDot className={option.dotClassName} />
-                <span>{option.label}</span>
-                <span
-                  className={cn("text-[13px] font-medium", option.countClassName)}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {hasActiveFilters ? (
-          <button
-            type="button"
-            onClick={clearFilters}
-            className={cn(
-              CONTROL_BASE_CLASS,
-              "text-general-unofficial-foreground-alt cursor-pointer bg-transparent",
-              "hover:bg-secondary hover:text-general-foreground focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none"
-            )}
-          >
-            <X className={ICON_CLASS} strokeWidth={1.5} aria-hidden />
-            Clear filters
-          </button>
-        ) : null}
-
-        {/*
-          Tags and stage sit on the trailing edge: tags is an icon-only filter,
-          while Active/Onboarding remain a view switch rather than a filter.
-        */}
-        <div className="ml-auto flex shrink-0 items-center gap-3">
-          <DashboardTagFilterMenu
-            tagVisibility={tagVisibility}
-            profiles={profiles}
-            dashboardTags={dashboardTags}
+    <div className="flex flex-col gap-3" role="group" aria-label="Dashboard filters">
+      <div className="flex flex-wrap items-center gap-2">
+        <InputGroup size="lg" className="w-full sm:max-w-xs">
+          <InputGroupAddon>
+            <Search aria-hidden />
+          </InputGroupAddon>
+          <InputGroupInput
+            type="search"
+            aria-label="Search by business name"
+            placeholder="Search businesses"
+            value={search}
+            onChange={(event) => onSearchChange(event.target.value)}
           />
-
-          <div
-            className={cn(
-              CONTROL_BASE_CLASS,
-              "border-general-border-three gap-4 border bg-white shadow-xs"
-            )}
-          >
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id={showActiveId}
-                checked={showActive}
-                onCheckedChange={(checked) =>
-                  onShowActiveChange(checked === true)
-                }
-              />
-              <label
-                htmlFor={showActiveId}
-                className="text-general-foreground cursor-pointer"
-              >
-                Active
-              </label>
-            </div>
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id={showOnboardingId}
-                checked={showOnboarding}
-                onCheckedChange={(checked) =>
-                  onShowOnboardingChange(checked === true)
-                }
-              />
-              <label
-                htmlFor={showOnboardingId}
-                className="text-general-foreground cursor-pointer"
-              >
-                Onboarding
-              </label>
-            </div>
-          </div>
-        </div>
+        </InputGroup>
+        <HomePeriodSelector period={period} onPeriodChange={onPeriodChange} />
+        <DashboardTagFilterMenu
+          tagVisibility={tagVisibility}
+          profiles={profiles}
+          dashboardTags={dashboardTags}
+        />
+        <DropdownMenu animated>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              size="lg"
+              type="button"
+              className="sm:ml-auto"
+              aria-label={`View sections (${selectedSections.join(", ") || "none"})`}
+            >
+              <ListFilter className="text-muted-foreground" aria-hidden />
+              View
+              <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-40">
+            <DropdownMenuLabel>Show sections</DropdownMenuLabel>
+            <DropdownMenuCheckboxItem
+              checked={showActive}
+              onCheckedChange={(checked) => onShowActiveChange(checked === true)}
+              onSelect={(event) => event.preventDefault()}
+            >
+              Active
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={showOnboarding}
+              onCheckedChange={(checked) => onShowOnboardingChange(checked === true)}
+              onSelect={(event) => event.preventDefault()}
+            >
+              Onboarding
+            </DropdownMenuCheckboxItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
-    </>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <ToggleGroup
+          type="single"
+          variant="filter"
+          size="sm"
+          spacing={2}
+          className="max-w-full overflow-x-auto"
+          aria-label="Signal filters"
+          aria-busy={signalsLoading}
+          value={selectedSignal}
+          onValueChange={(value) => {
+            if (value) selectSignal(value)
+          }}
+        >
+          <ToggleGroupItem value="all">
+            <LayoutGrid className="size-3.5" aria-hidden />
+            All
+          </ToggleGroupItem>
+          {HOME_SIGNAL_FILTERS.map((option) => (
+            <ToggleGroupItem
+              key={option.value}
+              value={option.value}
+              className={option.dotClassName}
+            >
+              <span className="size-1.5 shrink-0 rounded-full bg-(--filter-dot)" aria-hidden />
+              <span className="inline-flex items-center gap-1">
+                <span>{option.label}</span>
+                {!signalsLoading && (
+                  <Badge variant="secondary" className="tabular-nums">
+                    {signalCounts[option.value]}
+                  </Badge>
+                )}
+              </span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        {hasActiveFilters && (
+          <Button variant="ghost" size="sm" type="button" onClick={clearFilters}>
+            <X aria-hidden />
+            Clear filters
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }

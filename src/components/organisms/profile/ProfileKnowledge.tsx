@@ -36,15 +36,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableElement,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 import {
@@ -161,13 +153,13 @@ function KnowledgeTable({ title, empty, children }: {
 
   const headerClass = "h-9 bg-general-primary-foreground px-3 text-xs text-muted-foreground";
   return (
-    <Table
+    <div
       role="region"
       aria-label={`${title} table scroll area`}
       tabIndex={0}
       className="rounded-lg border border-general-border focus-visible:outline-ring"
     >
-      <TableElement aria-label={title} className="min-w-[36rem] table-fixed">
+      <Table aria-label={title} className="min-w-[36rem] table-fixed">
         <colgroup>
           <col />
           <col className="w-16" />
@@ -185,8 +177,8 @@ function KnowledgeTable({ title, empty, children }: {
           </TableRow>
         </TableHeader>
         <TableBody>{children}</TableBody>
-      </TableElement>
-    </Table>
+      </Table>
+    </div>
   );
 }
 
@@ -222,7 +214,7 @@ function KnowledgeFileRow({ businessId, source, onPreview, onUpdate, onSettled }
             <button
               type="button"
               aria-haspopup="dialog"
-              className="min-w-0 cursor-pointer wrap-anywhere rounded-sm text-left font-medium text-general-foreground underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="min-w-0 cursor-pointer wrap-anywhere rounded-sm text-left font-medium text-general-foreground underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current massic-focus"
               onClick={(event) => onPreview(source.id, event.currentTarget)}
             >
               {name}

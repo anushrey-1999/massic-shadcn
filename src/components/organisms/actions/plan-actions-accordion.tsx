@@ -123,7 +123,7 @@ export function PlanActionsAccordion({ businessId, type, ready, readinessLoading
   const stalePlan = active?.valid === false || activePlan?.valid === false;
 
   return <>
-      <Card variant="profileCard" className="flex h-full min-h-0 min-w-0 max-w-full flex-col overflow-hidden border-0 bg-white p-4! shadow-none">
+      <Card className="flex h-full min-h-0 min-w-0 max-w-full flex-col overflow-hidden border-0 bg-white p-4! shadow-none">
         {active && <div className="flex shrink-0 flex-wrap items-center gap-3 pb-4">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium">Plan #{active.id}</p>

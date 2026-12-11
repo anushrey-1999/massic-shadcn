@@ -1366,7 +1366,7 @@ export function WebChannelsTab({
 
       <div className="space-y-3">
         {/* WordPress */}
-        <Card variant="profileCard" className="border-none bg-white p-4">
+        <Card className="border-none bg-white p-4">
           <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 p-0 pb-0">
             <div className="flex min-w-0 flex-1 items-start gap-4">
               <PlatformIcon platform="wordpress" />
@@ -1475,7 +1475,7 @@ export function WebChannelsTab({
         </Card>
 
         {/* Webflow */}
-        <Card variant="profileCard" className="border-none bg-white p-4">
+        <Card className="border-none bg-white p-4">
           <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 p-0 pb-0">
             <div className="flex min-w-0 flex-1 items-start gap-4">
               <PlatformIcon platform="webflow" />
@@ -1583,7 +1583,7 @@ export function WebChannelsTab({
                   type="button"
                   className={cn(
                     "flex w-full cursor-pointer items-center justify-between gap-3 py-3 text-left",
-                    "rounded-md transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                    "rounded-md transition-colors hover:bg-muted/30 focus-visible:outline-none massic-focus",
                   )}
                 >
                   <div className="min-w-0">
@@ -1791,7 +1791,7 @@ export function WebChannelsTab({
         </Card>
 
         {/* Wix */}
-        <Card variant="profileCard" className="border-none bg-white p-4">
+        <Card className="border-none bg-white p-4">
           <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 p-0 pb-0">
             <div className="flex min-w-0 flex-1 items-start gap-4">
               <PlatformIcon platform="wix" />
@@ -1899,7 +1899,7 @@ export function WebChannelsTab({
         </Card>
 
         {/* Sanity */}
-        <Card variant="profileCard" className="border-none bg-white p-4">
+        <Card className="border-none bg-white p-4">
           <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 p-0 pb-0">
             <div className="flex min-w-0 flex-1 items-start gap-4">
               <PlatformIcon platform="sanity" />
@@ -1989,7 +1989,7 @@ export function WebChannelsTab({
                   type="button"
                   className={cn(
                     "flex w-full cursor-pointer items-center justify-between gap-3 py-3 text-left",
-                    "rounded-md transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                    "rounded-md transition-colors hover:bg-muted/30 focus-visible:outline-none massic-focus",
                   )}
                 >
                   <div className="min-w-0">
@@ -2027,7 +2027,7 @@ export function WebChannelsTab({
                     <CollapsibleTrigger asChild>
                       <button
                         type="button"
-                        className="flex w-full cursor-pointer items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 sm:px-4"
+                        className="flex w-full cursor-pointer items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none massic-focus sm:px-4"
                       >
                         <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-general-border bg-white">
                           <FileText className="size-4 text-general-muted-foreground" />
@@ -2103,7 +2103,7 @@ export function WebChannelsTab({
                     <CollapsibleTrigger asChild>
                       <button
                         type="button"
-                        className="flex w-full cursor-pointer items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 sm:px-4"
+                        className="flex w-full cursor-pointer items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none massic-focus sm:px-4"
                       >
                         <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-general-border bg-white">
                           <LayoutTemplate className="size-4 text-general-muted-foreground" />

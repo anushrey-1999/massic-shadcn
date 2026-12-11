@@ -1,15 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  Table,
-  TableElement,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from "@/components/ui/table";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -444,7 +436,6 @@ export function CustomAddRowTable<T extends Record<string, any>>({
                             autoCapitalize={column.validation?.url ? "none" : undefined}
                             autoCorrect={column.validation?.url ? "off" : undefined}
                             spellCheck={column.validation?.url ? false : undefined}
-                            variant="default"
                             value={row[column.key] || ""}
                             disabled={disabled}
                             onChange={(e) =>
@@ -542,8 +533,8 @@ export function CustomAddRowTable<T extends Record<string, any>>({
 
   return (
     <div className={cn("w-full", className)}>
-      <Table>
-        <TableElement>
+      <div>
+        <Table>
           <TableHeader className="bg-general-primary-foreground">
             <TableRow className="border-b border-general-border">
               {columns.map((column) => (
@@ -593,7 +584,7 @@ export function CustomAddRowTable<T extends Record<string, any>>({
                                     <Input
                                       id={`table-input-${tableId}-${rowIndex}-${column.key}`}
                                       type={column.validation?.url ? "url" : "text"}
-                                      variant="noBorder"
+
                                       value={row[column.key] || ""}
                                       disabled={disabled}
                                       onChange={(e) =>
@@ -618,7 +609,7 @@ export function CustomAddRowTable<T extends Record<string, any>>({
                                       }}
                                       placeholder="Enter value"
                                       className={cn(
-                                        "w-full border-0 border-none bg-transparent shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-0 px-0 py-0 rounded-none min-h-8",
+                                        "w-full border-0 border-none bg-transparent shadow-none focus-visible:ring-0 focus-visible:border-0 px-0 py-0 rounded-none min-h-8",
                                         isInvalid && "aria-invalid"
                                       )}
                                       aria-invalid={isInvalid}
@@ -678,8 +669,8 @@ export function CustomAddRowTable<T extends Record<string, any>>({
               </TableRow>
             )}
           </TableBody>
-        </TableElement>
-      </Table>
+        </Table>
+      </div>
       <div className="mt-4 flex justify-start">
         <Button
           type="button"

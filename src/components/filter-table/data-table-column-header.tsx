@@ -34,8 +34,8 @@ export function DataTableColumnHeader<TData, TValue>({
       type="button"
       className={cn(
         "flex h-full w-full items-center justify-between gap-2 rounded-none px-2 py-[7.5px] text-left transition-colors",
-        "hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-        sortState && "bg-accent text-foreground",
+        "hover:bg-secondary focus-visible:outline-none massic-focus",
+        sortState && "bg-secondary text-foreground",
         "group [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
         className,
       )}
@@ -58,7 +58,7 @@ export function DataTableColumnHeader<TData, TValue>({
         className={cn(
           sortState
             ? "[&_svg]:text-foreground"
-            : "opacity-0 group-hover:opacity-80 transition-opacity duration-200 ease-in-out"
+            : "opacity-0 group-hover:opacity-80 group-focus-visible:opacity-80 transition-opacity duration-200 ease-in-out"
         )}
       >
         {sortState === "desc" ? (

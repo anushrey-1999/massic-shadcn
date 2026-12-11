@@ -1,12 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  TableElement,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
 interface DataTableSkeletonProps extends React.ComponentProps<"div"> {
@@ -53,7 +46,7 @@ export function DataTableSkeleton({
         ) : null}
       </div>
       <div className="rounded-md border">
-        <TableElement>
+        <Table>
           <TableHeader>
             {Array.from({ length: 1 }).map((_, i) => (
               <TableRow key={i} className="hover:bg-transparent">
@@ -88,7 +81,7 @@ export function DataTableSkeleton({
               </TableRow>
             ))}
           </TableBody>
-        </TableElement>
+        </Table>
       </div>
       {withPagination ? (
         <div className="flex w-full items-center justify-between gap-4 overflow-auto p-1 sm:gap-8">

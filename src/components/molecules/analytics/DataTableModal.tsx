@@ -156,12 +156,11 @@ export function DataTableModal({
             <div className="flex items-center gap-3 shrink-0">
               {tabs && tabs.length > 0 && (
                 <Tabs value={activeTab} onValueChange={handleTabChange}>
-                  <TabsList className="h-auto p-0.5">
+                  <TabsList aria-label="Date range">
                     {tabs.map((tab, index) => (
                       <TabsTrigger
                         key={index}
                         value={tab.value || `tab-${index}`}
-                        className="min-h-6 min-w-6 px-2 py-1 cursor-pointer"
                       >
                         {tab.icon && <span>{tab.icon}</span>}
                         {/* {tab.label && <span className="ml-1 text-xs">{tab.label}</span>} */}

@@ -419,7 +419,7 @@ function RefineToolbarPanel({
                   className={cn(
                     "w-full resize-none rounded-xl border bg-muted/30 px-3.5 py-2.5 pr-10 text-sm",
                     "placeholder:text-muted-foreground/60",
-                    "focus:outline-none focus:ring-2 focus:ring-general-primary/30 focus:border-general-primary/50",
+                    "outline-none massic-field-focus",
                     "transition-colors"
                   )}
                 />

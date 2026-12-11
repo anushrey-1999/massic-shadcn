@@ -17,14 +17,7 @@ import { AlertTriangle, ArrowRight, CheckCircle2, Download, Loader2 } from "luci
 import { PageHeader } from "@/components/molecules/PageHeader"
 import { IndexingPagesTable } from "@/components/organisms/IndexingPagesTable"
 import { Button } from "@/components/ui/button"
-import {
-  TableBody,
-  TableCell,
-  TableElement,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+import { TableBody, TableCell, Table, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
@@ -516,9 +509,9 @@ export function IndexingTemplate() {
             <div className="p-3">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <Tabs value={chartMode} onValueChange={(value) => setChartMode(value as "status" | "activity")}>
-                  <TabsList className="h-9 rounded-lg p-[3px]">
-                    <TabsTrigger value="status" className="h-[29px] text-xs">Index status</TabsTrigger>
-                    <TabsTrigger value="activity" className="h-[29px] text-xs">Inspection activity</TabsTrigger>
+                  <TabsList aria-label="Indexing view">
+                    <TabsTrigger value="status">Index status</TabsTrigger>
+                    <TabsTrigger value="activity">Inspection activity</TabsTrigger>
                   </TabsList>
                 </Tabs>
                 {!summary?.coverage?.complete ? (
@@ -653,7 +646,7 @@ export function IndexingTemplate() {
                     key={insight.key}
                     type="button"
                     aria-pressed={issueFilter === insight.key}
-                    className={`flex w-full items-center justify-between gap-4 p-4 text-left hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${issueFilter === insight.key ? "bg-muted/50" : ""}`}
+                    className={`flex w-full items-center justify-between gap-4 p-4 text-left hover:bg-muted/40 focus-visible:outline-none massic-focus ${issueFilter === insight.key ? "bg-muted/50" : ""}`}
                     onClick={() => handleInsightClick(insight.key)}
                   >
                     <div className="min-w-0">
@@ -710,7 +703,7 @@ export function IndexingTemplate() {
                   </div>
                 ) : null}
                 <div className="overflow-x-auto">
-                <TableElement className="min-w-[900px]">
+                <Table className="min-w-[900px]">
                   <TableHeader>
                     <TableRow className="border-b border-general-border bg-white hover:bg-transparent">
                       <PlainHead label="URL" />
@@ -757,7 +750,7 @@ export function IndexingTemplate() {
                       </TableRow>
                     ))}
                   </TableBody>
-                </TableElement>
+                </Table>
                 </div>
               </div>
             ) : (

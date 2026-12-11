@@ -36,7 +36,7 @@ export function CampaignOverlapWarning({
         <button
           type="button"
           className={cn(
-            "inline-flex items-center justify-center rounded-[4px] border border-amber-200 bg-amber-50 text-xs font-medium leading-4 text-amber-900 transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+            "inline-flex items-center justify-center rounded-[4px] border border-amber-200 bg-amber-50 text-xs font-medium leading-4 text-amber-900 transition-colors hover:bg-amber-100 focus-visible:outline-none massic-focus",
             context === "report" ? "size-6 shrink-0 p-0" : "w-fit gap-1.5 px-2 py-1",
           )}
           aria-label={`Campaign overlap. ${summary} ${details.join(" ")}`}

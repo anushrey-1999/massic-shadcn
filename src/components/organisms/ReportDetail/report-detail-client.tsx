@@ -653,7 +653,7 @@ export function ReportDetailClient({ businessId, reportRunId }: ReportDetailClie
                 <InlineTipTapEditor
                   content={localContent}
                   className="prose prose-sm max-w-none rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/50 p-3"
-                  editorClassName="min-h-80 border-0 bg-transparent px-2 py-1 focus-visible:ring-0 focus-visible:ring-offset-0"
+                  editorClassName="min-h-80 border-0 bg-transparent px-2 py-1 focus-visible:ring-0"
                   isEditable={true}
                   onEditorReady={setReportEditor}
                   onSave={handleSaveReport}

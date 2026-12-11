@@ -517,7 +517,7 @@ export function ProfileEditorTemplate({
                           const serviceAreasValue = field.state.value || [];
                           return (
                             <div className="flex flex-col gap-2">
-                              <div className="flex min-h-10 w-full flex-wrap items-center gap-2 rounded-md border border-input bg-white px-3 py-2 transition-[color,box-shadow] focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-[3px]">
+                              <div className="flex min-h-10 w-full flex-wrap items-center gap-2 rounded-md border border-input bg-white px-3 py-2 transition-[color,box-shadow] focus-within:massic-focus-border">
                                 {serviceAreasValue.map(
                                   (area: string, idx: number) => (
                                     <span
@@ -734,7 +734,7 @@ export function ProfileEditorTemplate({
                         {(field: any) => {
                           const value = field.state.value || [];
                           return (
-                            <div className="flex min-h-10 w-full flex-wrap items-center gap-2 rounded-md border border-input bg-white px-3 py-2 transition-[color,box-shadow] focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-[3px]">
+                            <div className="flex min-h-10 w-full flex-wrap items-center gap-2 rounded-md border border-input bg-white px-3 py-2 transition-[color,box-shadow] focus-within:massic-focus-border">
                               {value.map((item: string, idx: number) => (
                                 <span
                                   key={`${item}-${idx}`}
@@ -833,7 +833,7 @@ export function ProfileEditorTemplate({
                         {(field: any) => {
                           const value = field.state.value || [];
                           return (
-                            <div className="flex min-h-10 w-full flex-wrap items-center gap-2 rounded-md border border-input bg-white px-3 py-2 transition-[color,box-shadow] focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-[3px]">
+                            <div className="flex min-h-10 w-full flex-wrap items-center gap-2 rounded-md border border-input bg-white px-3 py-2 transition-[color,box-shadow] focus-within:massic-focus-border">
                               {value.map((item: string, idx: number) => (
                                 <span
                                   key={`${item}-${idx}`}

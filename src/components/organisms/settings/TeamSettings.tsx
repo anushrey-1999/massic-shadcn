@@ -521,7 +521,7 @@ export function TeamSettings() {
                   ref={emailInputRef}
                   id="team-invite-email-input"
                   type="email"
-                  className="h-10 min-w-0 flex-1 rounded-lg border-0 bg-white px-3 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="h-10 min-w-0 flex-1 rounded-lg border-0 bg-white px-3 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus:massic-focus-border disabled:cursor-not-allowed disabled:opacity-50"
                   placeholder="name@company.com"
                   value={emailInput}
                   onChange={(e) => { setEmailInput(e.target.value); if (emailError) setEmailError(""); }}

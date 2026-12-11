@@ -27,7 +27,7 @@ export function CampaignImpactReportSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         ref={contentRef}
-        showClose={false}
+        showCloseButton={false}
         tabIndex={-1}
         onOpenAutoFocus={event => {
           event.preventDefault();

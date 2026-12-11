@@ -405,7 +405,7 @@ export function AgentAttachmentChips({ files }: { files: AgentAttachment[] }) {
           disabled={!open}
           onClick={() => open?.(file)}
           title={`View ${file.filename}`}
-          className="flex max-w-full cursor-pointer items-center gap-2 rounded-md border bg-background px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+          className="flex max-w-full cursor-pointer items-center gap-2 rounded-md border bg-background px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-none massic-focus disabled:cursor-default"
         >
           <FileText className="size-4 shrink-0" />
           <span className="min-w-0 truncate">{file.filename}</span>

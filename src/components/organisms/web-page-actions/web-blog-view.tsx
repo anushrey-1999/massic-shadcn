@@ -1898,7 +1898,7 @@ export function WebBlogView({
                       }}
                       onBlur={handleBlogMetaBlur}
                       placeholder="Write your post title here..."
-                      className="h-7 border-0 bg-transparent px-0 text-xs shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+ className="h-7 border-0 bg-transparent px-0 text-xs shadow-none focus-visible:ring-0 "
                     />
                   </div>
                   <Button
@@ -2019,7 +2019,7 @@ export function WebBlogView({
                     </Button>
                   </div>
                   <div className="text-sm text-muted-foreground whitespace-pre-wrap">
-                    {(citations || []).length > 0 ? citations.map((c) => `• ${c}`).join("\n") : ""}
+ {(citations || []).length > 0 ? citations.map((c) =>`• ${c}`).join("\n") : ""}
                   </div>
                 </Card>
               </div>
@@ -2078,9 +2078,9 @@ export function WebBlogView({
                       ) : null}
                     </div>
                   </div>
-                  <TabsList className="h-7 shrink-0 rounded-sm">
-                    <TabsTrigger value="details" className="text-xs px-2.5 h-6 rounded-sm">Details</TabsTrigger>
-                    <TabsTrigger value="images" className="text-xs px-2.5 h-6 rounded-sm">Images</TabsTrigger>
+                  <TabsList className="shrink-0" aria-label="Publish information">
+                    <TabsTrigger value="details">Details</TabsTrigger>
+                    <TabsTrigger value="images">Images</TabsTrigger>
                   </TabsList>
                 </div>
 
@@ -2174,9 +2174,9 @@ export function WebBlogView({
               {webflowPublishState === "live" ? "Live" : webflowPublishState === "draft" ? "Draft" : "Not Published"}
             </Badge>
           </div>
-          <TabsList className="h-7 shrink-0 rounded-sm">
-            <TabsTrigger value="details" className="text-xs px-2.5 h-6 rounded-sm">Details</TabsTrigger>
-            <TabsTrigger value="images" className="text-xs px-2.5 h-6 rounded-sm">Images</TabsTrigger>
+          <TabsList className="shrink-0" aria-label="Publish information">
+            <TabsTrigger value="details">Details</TabsTrigger>
+            <TabsTrigger value="images">Images</TabsTrigger>
           </TabsList>
         </div>
         <TabsContent value="details" className="space-y-4 pt-1">

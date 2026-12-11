@@ -14,11 +14,11 @@ const VIEW_OPTIONS: Record<SitemapView, { label: string; icon: typeof Table2 }> 
 export function SmartSitemapViewToggle({ value, onChange }: { value: SitemapView; onChange: (view: SitemapView) => void }) {
   return (
     <Tabs value={value} onValueChange={(next) => onChange(next as SitemapView)}>
-      <TabsList aria-label="Sitemap view" className="h-9 rounded-lg p-0.5">
+      <TabsList aria-label="Sitemap view">
         {SITEMAP_VIEWS.map((view) => {
           const { label, icon: Icon } = VIEW_OPTIONS[view]
           return (
-            <TabsTrigger key={view} value={view} className="h-8 rounded-[6px] px-2.5">
+            <TabsTrigger key={view} value={view}>
               <Icon strokeWidth={1.5} />
               {label}
             </TabsTrigger>

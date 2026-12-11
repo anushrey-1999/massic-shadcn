@@ -7,7 +7,6 @@ import Link from "next/link";
 import { DataTableColumnHeader } from "@/components/filter-table/data-table-column-header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Typography } from "@/components/ui/typography";
 import { formatUtcToLocalDateTime } from "@/lib/format";
 
 export type PitchRow = {
@@ -37,9 +36,9 @@ export function getPitchHistoryTableColumns(): ColumnDef<PitchHistoryRow>[] {
         <DataTableColumnHeader column={column} label="Business" />
       ),
       cell: ({ row }) => (
-        <Typography variant="p" className="truncate">
+        <span className="block truncate">
           {row.getValue("business")}
-        </Typography>
+        </span>
       ),
       meta: {
         label: "Business",
@@ -58,9 +57,9 @@ export function getPitchHistoryTableColumns(): ColumnDef<PitchHistoryRow>[] {
       accessorKey: "type",
       header: ({ column }) => <DataTableColumnHeader column={column} label="Type" />,
       cell: ({ row }) => (
-        <Typography variant="p" className="truncate">
+        <span className="block truncate">
           {row.getValue("type")}
-        </Typography>
+        </span>
       ),
       meta: {
         label: "Type",
@@ -117,9 +116,9 @@ export function getPitchHistoryTableColumns(): ColumnDef<PitchHistoryRow>[] {
         <DataTableColumnHeader column={column} label="Date & Time" />
       ),
       cell: ({ row }) => (
-        <Typography variant="p" className="truncate">
+        <span className="block truncate">
           {formatUtcToLocalDateTime(row.getValue("dateTime")) || "—"}
-        </Typography>
+        </span>
       ),
       meta: {
         label: "Date & Time",
@@ -138,11 +137,11 @@ export function getPitchHistoryTableColumns(): ColumnDef<PitchHistoryRow>[] {
       header: "Actions",
       cell: ({ row }) => (
         <div className="flex items-center justify-start">
-          <Link href={`/pitches/${row.original.business_id}/reports?view=cards`}>
-            <Button variant="ghost" size="icon" aria-label="View pitch summary">
-              <ArrowRight className="h-4 w-4" />
+          <Button asChild variant="ghost" size="icon-xs">
+            <Link href={`/pitches/${row.original.business_id}/reports?view=cards`} aria-label="View pitch summary">
+              <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden />
+            </Link>
             </Button>
-          </Link>
         </div>
       ),
       enableSorting: false,
@@ -163,9 +162,9 @@ export function getPitchesTableColumns(): ColumnDef<PitchRow>[] {
         <DataTableColumnHeader column={column} label="Business" />
       ),
       cell: ({ row }) => (
-        <Typography variant="p" className="truncate">
+        <span className="block truncate">
           {row.getValue("business")}
-        </Typography>
+        </span>
       ),
       meta: {
         label: "Business",
@@ -197,9 +196,9 @@ export function getPitchesTableColumns(): ColumnDef<PitchRow>[] {
             {website}
           </a>
         ) : (
-          <Typography variant="p" className="truncate text-muted-foreground">
+          <span className="block truncate text-muted-foreground">
             —
-          </Typography>
+          </span>
         );
       },
       meta: {
@@ -221,11 +220,11 @@ export function getPitchesTableColumns(): ColumnDef<PitchRow>[] {
         <DataTableColumnHeader column={column} label="Created At" />
       ),
       cell: ({ row }) => (
-        <Typography variant="p" className="truncate">
+        <span className="block truncate">
           {row.original.createdAt
             ? formatUtcToLocalDateTime(row.original.createdAt)
             : "—"}
-        </Typography>
+        </span>
       ),
       sortingFn: (rowA, rowB) =>
         (rowA.original.createdAtTs ?? 0) - (rowB.original.createdAtTs ?? 0),
@@ -246,11 +245,11 @@ export function getPitchesTableColumns(): ColumnDef<PitchRow>[] {
       header: "Actions",
       cell: ({ row }) => (
         <div className="flex items-center justify-start">
-          <Link href={`/pitches/${row.original.business_id}/reports?view=cards`}>
-            <Button variant="ghost" size="icon" aria-label="View pitch summary">
-              <ArrowRight className="h-4 w-4" />
+          <Button asChild variant="ghost" size="icon-xs">
+            <Link href={`/pitches/${row.original.business_id}/reports?view=cards`} aria-label="View pitch summary">
+              <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden />
+            </Link>
             </Button>
-          </Link>
         </div>
       ),
       enableSorting: false,

@@ -38,7 +38,7 @@ export function SmartSitemapTable({ pages, skeletonCount, updating, sort, onSort
                 <SmartSitemapPathTooltip path={page.path}>
                   <Link
                     href={href}
-                    className="block min-w-0 rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="block min-w-0 rounded-[4px] focus-visible:outline-none massic-focus"
                   >
                     <SmartSitemapPathCell path={page.path} />
                   </Link>

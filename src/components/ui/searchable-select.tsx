@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDown, Loader2, RefreshCw } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { SelectChevron, selectTriggerVariants } from "@/components/ui/select-trigger-variants"
 import { Command, CommandInput, CommandList } from "@/components/ui/command";
 import {
   Popover,
@@ -94,14 +95,9 @@ export function SearchableSelect({
           aria-invalid={ariaInvalid}
           aria-describedby={ariaDescribedBy}
           aria-expanded={open}
+          data-placeholder={!selected && !value ? "" : undefined}
           disabled={disabled}
-          className={cn(
-            "h-10 w-full justify-between rounded-md border-input bg-white px-3 text-sm font-normal text-general-foreground shadow-none disabled:cursor-not-allowed disabled:border-general-border disabled:bg-general-secondary disabled:text-general-foreground disabled:opacity-100",
-            !selected && "text-xs text-general-muted-foreground/70",
-            ariaInvalid &&
-              "border-destructive focus-visible:ring-destructive/30",
-            className,
-          )}
+          className={cn(selectTriggerVariants(), "w-full", className)}
         >
           <span className="truncate">
             {selected?.label || value || placeholder}
@@ -109,7 +105,7 @@ export function SearchableSelect({
           {loading ? (
             <Loader2 className="size-4 shrink-0 animate-spin opacity-50" />
           ) : (
-            <ChevronDown className="size-4 shrink-0 opacity-50" />
+            <SelectChevron />
           )}
         </Button>
       </PopoverTrigger>

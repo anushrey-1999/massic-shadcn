@@ -14,7 +14,7 @@ import { DatePickerField } from "@/components/molecules/DatePickerField";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableElement, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CampaignFormSheet } from "@/components/organisms/campaign-impact/CampaignFormSheet";
 import { CampaignImpactReportSheet } from "@/components/organisms/campaign-impact/CampaignImpactReportSheet";
@@ -186,7 +186,7 @@ export function CampaignsTemplate({ businessId }: { businessId: string }) {
         ) : null}
 
         <div className="mt-5 flex flex-col gap-2 sm:grid sm:grid-cols-2 lg:flex lg:flex-row lg:items-center">
-            <div className="relative min-w-[220px] flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={event => setSearch(event.target.value)} className="h-9 pl-9" placeholder="Search campaigns" aria-label="Search campaigns" /></div>
+            <div className="relative min-w-[220px] flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input type="search" value={search} onChange={event => setSearch(event.target.value)} className="h-9 pl-9" placeholder="Search campaigns" aria-label="Search campaigns" /></div>
             <Select value={type} onValueChange={setType}><SelectTrigger className="h-9 w-full lg:w-[152px]"><SelectValue placeholder="All types" /></SelectTrigger><SelectContent><SelectItem value="all">All types</SelectItem>{CAMPAIGN_TYPES.map(value => <SelectItem value={value} key={value}>{CAMPAIGN_TYPE_LABELS[value]}</SelectItem>)}</SelectContent></Select>
             <Select value={status} onValueChange={setStatus}><SelectTrigger className="h-9 w-full lg:w-[152px]"><SelectValue placeholder="All statuses" /></SelectTrigger><SelectContent><SelectItem value="all">All statuses</SelectItem>{Object.entries(CAMPAIGN_STATUS).map(([value, item]) => <SelectItem value={value} key={value}>{item.label}</SelectItem>)}</SelectContent></Select>
             <DatePickerField placeholder="From date" value={from} onChange={setFrom} maxDate={to} clearable className="h-9 lg:w-[148px]" />
@@ -205,15 +205,15 @@ export function CampaignsTemplate({ businessId }: { businessId: string }) {
           ) : !campaigns.data?.length ? (
             <div className="flex min-h-[320px] flex-col items-center justify-center px-6 py-10 text-center"><span className="mb-4 grid size-12 place-items-center rounded-full bg-general-secondary"><Megaphone className="size-6 text-muted-foreground" /></span><h2 className="font-medium">{hasFilters ? "No matching campaigns" : "No campaigns yet"}</h2><p className="mt-1 max-w-md text-sm text-muted-foreground">{hasFilters ? "Try clearing a filter or using another search." : "Add a campaign to measure its performance over time."}</p>{canManage && !hasFilters ? <Button className="mt-4" onClick={openCreate}><Plus className="size-4" />Add first campaign</Button> : null}</div>
           ) : (
-            <Table className="w-full">
-              <TableElement className="min-w-[1160px] table-fixed">
+            <div className="w-full">
+              <Table className="min-w-[1160px] table-fixed">
                 <colgroup><col className="w-[160px]" /><col className="w-[175px]" /><col className="w-[410px]" /><col className="w-[190px]" /><col className="w-[185px]" /><col className="w-[40px]" /></colgroup>
                 <TableHeader className="bg-general-primary-foreground"><TableRow className="h-9 bg-general-primary-foreground hover:bg-general-primary-foreground"><TableHead className="px-3 text-xs text-muted-foreground">Campaign</TableHead><TableHead className="px-3 text-xs text-muted-foreground">Dates</TableHead><TableHead className="px-3 text-xs text-muted-foreground">Performance</TableHead><TableHead className="px-3 text-xs text-muted-foreground">Status</TableHead><TableHead className="px-3 text-xs text-muted-foreground">Search trend</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
                 <TableBody>{campaigns.data.map(campaign => {
                   const statusKey = (campaign.status || "collecting_data") as CampaignStatus;
                   const statusMeta = CAMPAIGN_STATUS[statusKey];
                   const dateLabel = campaign.eventKind === "one_time" ? formatCampaignDate(campaign.startDate) : formatCampaignDateRange(campaign.startDate, campaign.endDate);
-                  return <TableRow key={campaign.id} className="group h-[84px] cursor-pointer hover:bg-general-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" onClick={() => openReport(campaign.id)} tabIndex={0} onKeyDown={event => { if (event.key === "Enter") openReport(campaign.id); }}>
+                  return <TableRow key={campaign.id} className="group h-[84px] cursor-pointer hover:bg-general-secondary/60 focus-visible:outline-none massic-focus" onClick={() => openReport(campaign.id)} tabIndex={0} onKeyDown={event => { if (event.key === "Enter") openReport(campaign.id); }}>
                     <TableCell className="px-3"><div className="min-w-0"><Tooltip><TooltipTrigger asChild><p className="truncate font-medium text-general-foreground">{campaign.name}</p></TooltipTrigger><TooltipContent side="top" sideOffset={6} className="max-w-[320px] whitespace-normal break-words text-left">{campaign.name}</TooltipContent></Tooltip><p className="mt-1 text-xs text-muted-foreground">{CAMPAIGN_TYPE_LABELS[campaign.campaignType]} · {campaign.eventKind === "one_time" ? "One-time event" : campaign.endDate ? "Campaign" : "Ongoing"}</p></div></TableCell>
                     <TableCell className="px-3"><div className="flex min-w-0 items-center gap-2 text-sm"><CalendarRange className="size-4 shrink-0 text-muted-foreground" /><span className="truncate whitespace-nowrap" title={dateLabel}>{dateLabel}</span></div></TableCell>
                     <TableCell className="px-3"><PerformanceSummary summaries={campaign.performanceSummaries} /></TableCell>
@@ -280,8 +280,8 @@ export function CampaignsTemplate({ businessId }: { businessId: string }) {
                     </TableCell>
                   </TableRow>;
                 })}</TableBody>
-              </TableElement>
-            </Table>
+              </Table>
+            </div>
           )}
         </section>
       </main>

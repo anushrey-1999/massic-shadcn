@@ -174,9 +174,8 @@ export const LocationsForm = ({
   );
   const editor = useProfileItemEditor();
 
-  const cardVariant = embedded ? "noBorderShadowCard" : "profileCard";
-  const content = (
-    <Card variant={cardVariant}>
+    const content = (
+    <Card>
       <CardHeader className={embedded ? "px-0 pt-0 pb-2" : undefined}>
         <CardTitle className="text-sm font-medium leading-normal">
           <FieldLabel className="gap-0 text-sm font-medium leading-normal">
@@ -227,7 +226,7 @@ export const LocationsForm = ({
   return (
     <Card
       id="locations-addresses"
-      variant="profileCard"
+
       className="mt-6 border-none bg-white p-4 shadow-none"
     >
       <CardHeader className="pb-4">

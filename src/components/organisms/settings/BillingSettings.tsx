@@ -1162,7 +1162,7 @@ export function BillingSettings() {
                   onChange={setGlobalFilter}
                   placeholder="Search business name..."
                   className="max-w-none"
-                  inputClassName="shadow-none focus-visible:ring-1 focus-visible:ring-ring/40"
+ inputClassName="shadow-none massic-focus "
                 />
                 <div className="flex items-center gap-2 overflow-x-auto rounded-full p-1">
                   {BILLING_STATUS_FILTERS.map((option) => {
@@ -1318,7 +1318,7 @@ export function BillingSettings() {
                   : "No Plan";
                 const targetPlan = planChangeConfirm.planName;
                 if (planChangeConfirm.action === "UPGRADE") {
-                  return `You're upgrading ${planChangeConfirm.business.Name} from ${currentPlan} to ${targetPlan}. This takes effect immediately and may create a prorated charge. If the plan was set to cancel, it will be reactivated.`;
+ return`You're upgrading ${planChangeConfirm.business.Name} from ${currentPlan} to ${targetPlan}. This takes effect immediately and may create a prorated charge. If the plan was set to cancel, it will be reactivated.`;
                 }
                 return `You're downgrading ${planChangeConfirm.business.Name} from ${currentPlan} to ${targetPlan}. This takes effect immediately. No refunds are issued for the remaining period.`;
               })()}

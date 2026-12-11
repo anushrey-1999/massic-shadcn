@@ -70,9 +70,8 @@ export const CompetitorsForm = ({
     emptyRowFactory: () => ({ url: "" }),
   });
 
-  const cardVariant = embedded ? "noBorderShadowCard" : "profileCard";
-  const innerContent = (
-    <Card variant={cardVariant}>
+    const innerContent = (
+    <Card>
       <CardHeader className={embedded ? "px-0 pt-0 pb-2" : ""}>
         <CardTitle className="text-sm font-medium leading-normal">
           <FieldLabel className="gap-0 text-sm font-medium leading-normal">
@@ -130,7 +129,7 @@ export const CompetitorsForm = ({
   return (
     <Card
       id="competitors"
-      variant="profileCard"
+
       className="p-4 bg-white border-none shadow-none mt-6"
     >
       <CardHeader className="pb-4">

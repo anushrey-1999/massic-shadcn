@@ -1,14 +1,9 @@
 "use client";
 
-import { ArrowRight, Check, MousePointer2 } from "lucide-react";
+import { ArrowUpRight, Check, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 
 type OnboardingTask = {
   id: string;
@@ -21,129 +16,77 @@ type OnboardingTask = {
 export function OnboardingCard({
   businessId,
   businessName,
-  progressLabel,
   tasks,
 }: {
   businessId: string;
   businessName: string;
-  progressLabel: string;
   tasks: OnboardingTask[];
 }) {
-  const router = useRouter();
-
-  const handleTaskClick = (task: OnboardingTask) => {
-    if (task.action === "profile") {
-      router.push(`/business/${businessId}/profile`);
-      return;
-    }
-
-    // default for connect tasks
-    router.push("/settings");
-  };
+  const completedCount = tasks.filter((task) => task.completed).length;
+  const progress = tasks.length ? Math.round((completedCount / tasks.length) * 100) : 0;
 
   return (
-    <div className="bg-white border border-general-border-three flex flex-col gap-4 items-start p-2 rounded-md w-full">
-      <div className="flex items-center justify-between w-full">
-        <div className="min-w-0 flex-1">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Link
-                href={`/business/${businessId}/analytics`}
-                className="font-mono font-normal leading-[150%] text-[16px] text-general-unofficial-foreground-alt truncate cursor-pointer block"
-              >
-                {businessName}
-              </Link>
-            </TooltipTrigger>
-            <TooltipContent side="top" sideOffset={6}>
-              {businessName}
-            </TooltipContent>
-          </Tooltip>
-        </div>
-        <div className="flex gap-1 items-center">
-          <div className="bg-foreground-light flex items-center justify-center min-h-6 px-2 py-[3px] rounded-sm">
-            <p className="font-medium leading-[150%] text-[10px] tracking-[0.15px] text-general-secondary-foreground">
-              {progressLabel}
-            </p>
-          </div>
-        </div>
-      </div>
+    <Card variant="dashboard" className="min-w-0">
+      <CardHeader className="flex min-w-0 items-center justify-between gap-2">
+        <CardTitle className="min-w-0">
+          <Link
+            href={`/business/${businessId}/analytics`}
+            title={businessName}
+            className="group/title inline-flex max-w-full items-center gap-1.5 rounded-sm text-base leading-5 tracking-tight massic-focus"
+          >
+            <span className="truncate">{businessName}</span>
+            <ArrowUpRight
+              className="size-3 shrink-0 text-muted-foreground group-hover/title:text-foreground group-focus-visible/title:text-foreground motion-safe:transition-transform motion-safe:group-hover/title:translate-x-0.5 motion-safe:group-hover/title:-translate-y-0.5"
+              aria-hidden
+            />
+          </Link>
+        </CardTitle>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {progress}% complete
+        </span>
+      </CardHeader>
 
-      <div className="flex flex-col w-full">
-        {tasks.map((task, index) => {
-          const isLast = index === tasks.length - 1;
-          const isCompleted = task.completed === true;
-          const titleClass = isCompleted
-            ? "text-general-muted-foreground"
-            : "text-general-secondary-foreground";
-
-          return (
-            <div
+      <CardContent>
+        <ol role="list">
+          {tasks.map((task, index) => (
+            <li
               key={task.id}
               className={cn(
-                "flex gap-2 w-full cursor-pointer",
+                "relative not-last:pb-2 not-last:before:pointer-events-none not-last:before:absolute not-last:before:top-3.5 not-last:before:-bottom-3.5 not-last:before:left-4 not-last:before:z-10 not-last:before:w-px",
+                task.completed && tasks[index + 1]?.completed
+                  ? "not-last:before:bg-general-primary/35"
+                  : "not-last:before:bg-border"
               )}
-              role="button"
-              tabIndex={0}
-              onClick={() => handleTaskClick(task)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  handleTaskClick(task);
-                }
-              }}
             >
-              <div className="flex flex-col items-center shrink-0 gap-0.5">
-                <div className="flex items-center pt-0.5">
-                  {isCompleted ? (
-                    <div className="bg-green-600 flex items-center justify-center p-0.5 rounded-sm h-4 w-4">
-                      <Check
-                        className="h-3 w-3 text-white"
-                        strokeWidth={3}
-                      />
-                    </div>
-                  ) : (
-                    <div className="h-4 w-4 rounded-sm border border-red-500" />
+              <Link
+                href={task.action === "profile" ? `/business/${businessId}/profile` : "/settings"}
+                className="group/step flex min-h-10 items-start gap-2 rounded-(--massic-radius-control) px-2 py-1 text-sm hover:bg-muted/60 active:bg-muted motion-safe:transition-colors massic-focus"
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "relative z-20 mt-0.5 grid size-4 shrink-0 place-items-center rounded-full",
+                    task.completed
+                      ? "bg-general-primary text-white"
+                      : "border border-muted-foreground/55 bg-card group-hover/step:border-foreground group-focus-visible/step:border-foreground"
                   )}
-                </div>
-                {!isLast && (
-                  <div className="h-[37px] w-px bg-general-border" />
-                )}
-              </div>
-
-              <div className="flex flex-col gap-1.5 w-full">
-                <div className="flex items-center justify-between w-full">
-                  <div className="flex flex-col leading-[150%]">
-                    <p
-                      className={cn(
-                        "font-medium text-xs tracking-[0.18px]",
-                        titleClass,
-                      )}
-                    >
-                      {task.title}
-                    </p>
-                    <p className="font-normal text-[10px] tracking-[0.15px] text-general-muted-foreground">
-                      {task.description}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="bg-transparent min-h-9 min-w-9 p-2 rounded-xl grid place-content-center cursor-pointer"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleTaskClick(task);
-                    }}
-                  >
-                    <ArrowRight className="h-5 w-5 text-general-unofficial-foreground-alt" />
-                  </button>
-                </div>
-
-                {!isLast && <div className="h-px w-full bg-foreground-light" />}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+                >
+                  {task.completed && <Check className="size-3" />}
+                </span>
+                <span className="sr-only">{task.completed ? "Completed" : "Pending"}</span>
+                <span className="min-w-0 flex-1">
+                  <span className={cn("block text-[13px] leading-4", !task.completed && "font-medium")}>{task.title}</span>
+                  <span className="block text-xs leading-4 text-muted-foreground">{task.description}</span>
+                </span>
+                <ChevronRight
+                  className="size-3.5 shrink-0 self-center text-general-muted-foreground group-hover/step:text-foreground group-focus-visible/step:text-foreground motion-safe:transition-[color,transform] motion-safe:group-hover/step:translate-x-0.5 motion-safe:group-focus-visible/step:translate-x-0.5"
+                  aria-hidden
+                />
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </CardContent>
+    </Card>
   );
 }

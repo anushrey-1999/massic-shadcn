@@ -96,7 +96,7 @@ function Ga4IngestionPanel({
   return (
     <div className="p-7">
       <Alert
-        variant={failed ? "destructive" : "info"}
+        variant={failed ? "destructive" : "default"}
         className="min-h-[240px] p-6"
         aria-live="polite"
       >

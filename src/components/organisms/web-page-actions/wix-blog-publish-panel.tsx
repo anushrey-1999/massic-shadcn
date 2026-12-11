@@ -237,7 +237,7 @@ export function WixBlogPublishPanel(props: WixBlogPublishPanelProps) {
           <button
             type="button"
             className={cn(
-              "w-full cursor-pointer rounded-md border border-dashed bg-background p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+              "w-full cursor-pointer rounded-md border border-dashed bg-background p-4 text-left transition-colors focus-visible:outline-none massic-focus",
               isFeaturedImageDragActive ? "border-primary bg-primary/5" : "hover:border-primary/50",
               props.featuredImageBusy && "cursor-not-allowed opacity-70"
             )}

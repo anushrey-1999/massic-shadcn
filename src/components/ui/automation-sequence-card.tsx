@@ -153,7 +153,7 @@ export const AutomationSequenceCard = React.forwardRef<
                       "w-full px-3 py-2 text-sm border rounded-lg",
                       "border-general-border bg-general-input text-general-foreground",
                       "placeholder-general-foreground/40",
-                      "focus:outline-none focus:ring-2 focus:ring-general-border focus:border-transparent",
+                      "focus:outline-none focus:massic-focus-border focus:border-transparent",
                       "resize-none"
                     )}
                     rows={3}

@@ -137,7 +137,7 @@ function HintText({ label, children }: { label: string; children: React.ReactNod
       <TooltipTrigger asChild>
         <button
           type="button"
-          className="rounded-[4px] underline decoration-dotted underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="rounded-[4px] underline decoration-dotted underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none massic-focus"
         >
           {label}
         </button>
@@ -157,7 +157,7 @@ function ColumnLabel({ label, rangeText }: { label: string; rangeText: string | 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" className="underline decoration-dotted underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <button type="button" className="underline decoration-dotted underline-offset-2 focus-visible:outline-none massic-focus">
           {label}
         </button>
       </TooltipTrigger>

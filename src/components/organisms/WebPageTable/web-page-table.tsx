@@ -214,14 +214,14 @@ export function WebPageTable({
 
             {onQuickTypeFilterChange && (
               <Tabs value={quickTypeFilter} onValueChange={onQuickTypeFilterChange}>
-                <TabsList className="h-9 rounded-md p-1">
-                  <TabsTrigger value="all" className="h-7 rounded px-2.5 text-xs">
+                <TabsList aria-label="Web page type">
+                  <TabsTrigger value="all">
                     All
                   </TabsTrigger>
-                  <TabsTrigger value="editorial" className="h-7 rounded px-2.5 text-xs">
+                  <TabsTrigger value="editorial">
                     Blogs
                   </TabsTrigger>
-                  <TabsTrigger value="other" className="h-7 rounded px-2.5 text-xs">
+                  <TabsTrigger value="other">
                     Other pages
                   </TabsTrigger>
                 </TabsList>

@@ -510,7 +510,7 @@ export function AITrafficSection({
                   <TooltipTrigger asChild>
                     <div
                       tabIndex={0}
-                      className="min-w-0 rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="min-w-0 rounded-md focus-visible:outline-none massic-focus"
                     >
                       <MetricCard
                         label={metric.label}

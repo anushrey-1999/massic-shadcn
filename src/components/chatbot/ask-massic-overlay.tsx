@@ -1500,7 +1500,7 @@ export function AskMassicOverlay({
                                   : "relative cursor-pointer pr-9 transition-colors hover:bg-general-primary-foreground"
                                 : "cursor-default",
                               !isCallout ? "pointer-events-none" : "",
-                              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                              "focus-visible:outline-none massic-focus"
                             )}
                             aria-label={
                               isCallout

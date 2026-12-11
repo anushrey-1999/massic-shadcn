@@ -311,7 +311,7 @@ export function DashboardTagsSheet({
                         <button
                           type="button"
                           onClick={() => openEditor(tag)}
-                          className="min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-none massic-focus"
                         >
                           <span className="flex items-center gap-1.5 truncate text-sm font-medium">
                             {tag.name}
@@ -463,6 +463,7 @@ export function DashboardTagsSheet({
                       aria-hidden
                     />
                     <Input
+                      type="search"
                       value={businessSearch}
                       onChange={event => setBusinessSearch(event.target.value)}
                       placeholder="Search businesses"

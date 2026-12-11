@@ -58,9 +58,6 @@ const KPI_KEYS: DetailMetricKey[] = [
   "sessions",
   "keyEvents",
 ];
-const TAB_TRIGGER_CLASS =
-  "text-general-foreground h-auto min-h-8 min-w-0 sm:min-w-[125px] flex-1 gap-2 rounded-[10px] px-3 sm:px-4 py-[5.5px] text-sm leading-[1.5] font-medium tracking-[0.07px] data-[state=active]:bg-white data-[state=active]:shadow-none";
-
 type DetailTab = "performance" | "indexing" | "ai";
 
 function readPeriod(value: string | null): TimePeriodValue {
@@ -237,7 +234,6 @@ export function SmartSitemapPageTemplate({
               {liveUrl ? (
                 <Button
                   variant="outline"
-                  size="sm"
                   className={ANALYTICS_TOOLBAR_BUTTON_CLASS}
                   asChild
                 >
@@ -357,14 +353,14 @@ export function SmartSitemapPageTemplate({
                 updateParams({ tab: value === "performance" ? null : value })
               }
             >
-              <TabsList className="h-auto w-full rounded-[12px] bg-general-border p-1 sm:w-fit">
-                <TabsTrigger value="performance" className={TAB_TRIGGER_CLASS}>
+              <TabsList aria-label="Page details" className="w-full sm:w-fit">
+                <TabsTrigger value="performance">
                   Performance
                 </TabsTrigger>
-                <TabsTrigger value="indexing" className={TAB_TRIGGER_CLASS}>
+                <TabsTrigger value="indexing">
                   Indexing
                 </TabsTrigger>
-                <TabsTrigger value="ai" className={TAB_TRIGGER_CLASS}>
+                <TabsTrigger value="ai">
                   AI
                 </TabsTrigger>
               </TabsList>

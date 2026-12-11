@@ -1246,7 +1246,7 @@ function CallPrepHistoryList({
               key={item.id}
               type="button"
               onClick={() => onOpen(item.id)}
-              className="group grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_auto] gap-4 px-5 py-4 text-left transition-all hover:bg-secondary/50 focus-visible:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+              className="group grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_auto] gap-4 px-5 py-4 text-left transition-all hover:bg-secondary/50 focus-visible:bg-secondary/50 focus-visible:outline-none massic-focus"
             >
               <div className="min-w-0 space-y-2">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -1472,7 +1472,7 @@ export function PrimaryDriversSheet({ open, onOpenChange, businessId, businessNa
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent showClose={false} className="w-full max-w-full gap-0 overflow-hidden border-l border-general-border p-0 sm:max-w-2xl">
+      <SheetContent showCloseButton={false} className="w-full max-w-full gap-0 overflow-hidden border-l border-general-border p-0 sm:max-w-2xl">
 
         {/* Sheet header — sticky */}
         <SheetHeader className="border-b border-general-border bg-background px-6 py-3">
@@ -1678,10 +1678,10 @@ export function PrimaryDriversSheet({ open, onOpenChange, businessId, businessNa
                             className="min-w-0 max-w-full space-y-4 overflow-hidden"
                           >
                             <TabsList className="grid w-full min-w-0 grid-cols-2">
-                              <TabsTrigger value="call-brief" className="min-w-0 w-full px-2 text-xs sm:text-sm">
+                              <TabsTrigger value="call-brief" className="min-w-0 w-full">
                                 Meeting Prep Notes
                               </TabsTrigger>
-                              <TabsTrigger value="primary-drivers" className="min-w-0 w-full px-2 text-xs sm:text-sm">
+                              <TabsTrigger value="primary-drivers" className="min-w-0 w-full">
                                 Primary Drivers Snapshot
                               </TabsTrigger>
                             </TabsList>

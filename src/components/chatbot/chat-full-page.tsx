@@ -8,14 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { renderLightMarkdown } from "./markdown";
 import type { ChatMessage, PanelPayload } from "./types";
@@ -80,7 +73,7 @@ function PanelView({ panel }: { panel: PanelPayload | null }) {
 
   return (
     <div className="w-full overflow-auto">
-      <Table>
+      <div>
         <TableHeader>
           <TableRow>
             {panel.data.columns.map((c) => (
@@ -99,7 +92,7 @@ function PanelView({ panel }: { panel: PanelPayload | null }) {
             </TableRow>
           ))}
         </TableBody>
-      </Table>
+      </div>
     </div>
   );
 }
@@ -390,7 +383,7 @@ export function ChatFullPage({ businessId }: { businessId: string }) {
                           ? "relative cursor-pointer pr-9 hover:bg-card/80"
                           : "cursor-default",
                         !isCallout ? "pointer-events-none" : "",
-                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                        "focus-visible:outline-none massic-focus"
                       )}
                       aria-label={
                         isCallout ? m.callout?.ctaLabel || "View details" : undefined

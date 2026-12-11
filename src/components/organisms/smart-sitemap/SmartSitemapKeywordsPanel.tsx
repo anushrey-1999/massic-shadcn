@@ -58,6 +58,7 @@ export function SmartSitemapKeywordsPanel({ keywords, isError, retrying, onRetry
           <div className="relative border-b border-general-border px-4 py-3">
             <Search className="pointer-events-none absolute left-7 top-1/2 size-4 -translate-y-1/2 text-general-muted-foreground" />
             <Input
+              type="search"
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
               placeholder="Filter keywords"

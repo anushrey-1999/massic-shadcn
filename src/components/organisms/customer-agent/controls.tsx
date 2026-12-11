@@ -22,7 +22,7 @@ export function Hint({ label, disabled = false, className, children }: HintProps
         {disabled ? (
           <span
             tabIndex={0}
-            className={cn("inline-flex cursor-not-allowed rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50", className)}
+            className={cn("inline-flex cursor-not-allowed rounded-md outline-none massic-focus", className)}
           >
             {children}
           </span>
@@ -76,7 +76,7 @@ export function ChoiceGroup<T extends string>({
             aria-label={option.ariaLabel}
             className={cn(
               "h-7 cursor-pointer rounded-md px-3 text-sm text-general-muted-foreground transition-colors outline-none",
-              "hover:text-general-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
+ "hover:text-general-foreground massic-focus ",
               // aria-checked, not data-state: a tooltip trigger on the item overwrites data-state.
               "aria-checked:bg-white aria-checked:font-medium aria-checked:text-general-foreground aria-checked:shadow-xs",
               "disabled:cursor-not-allowed disabled:opacity-50"
@@ -120,7 +120,7 @@ export function RadioOptions<T extends string>({
           aria-label={option.ariaLabel}
           className="group inline-flex cursor-pointer items-center gap-2 text-sm text-general-foreground outline-none disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <span className="grid size-4 place-items-center rounded-full border border-general-border-three bg-white group-focus-visible:ring-2 group-focus-visible:ring-ring/50">
+          <span className="grid size-4 place-items-center rounded-full border border-general-border-three bg-white group-focus-visible:border-general-muted-foreground">
             <RadioGroupPrimitive.Indicator>
               <span className="block size-2 rounded-full bg-general-foreground" />
             </RadioGroupPrimitive.Indicator>

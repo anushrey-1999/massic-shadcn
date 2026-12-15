@@ -123,6 +123,10 @@ export interface ArchitectureContentArtifact {
     sections: ArchitectureAssemblySection[];
     changes?: ArchitectureAssemblyChange[] | null;
   } | null;
+  notes?: {
+    gaps?: { text: string; reason: string }[] | null;
+    issues?: { message: string }[] | null;
+  } | null;
   review?: ArchitectureContentReview | null;
   package?: {
     page?: { h1?: string | null; title_tag?: string | null };

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, CircleAlert, ClipboardCheck, GitCompareArrows, MoreHorizontal, RotateCcw } from "lucide-react";
+import { ArrowLeft, CircleAlert, MoreHorizontal, RotateCcw } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { PageHeader } from "@/components/molecules/PageHeader";
@@ -35,7 +35,7 @@ import type {
   ArchitectureContentStage,
 } from "@/types/website-architecture-content-types";
 import { ArchitectureInstructionsDialog } from "../WebsiteArchitectureTable/architecture-instructions-dialog";
-import { ArchitectureInsightsPanel, type ArchitectureInsightsTab } from "./architecture-insights-panel";
+import { ArchitectureInsightsPanel, getPageInsights, insightTabs, type ArchitectureInsightsTab } from "./architecture-insights-panel";
 import { ArchitectureMetaStrip } from "./architecture-meta-strip";
 import { ArchitectureQuestions, ArchitectureQuestionHistory } from "./website-architecture-questions";
 import { WebsiteArchitectureRenderer } from "./website-architecture-renderer";
@@ -130,17 +130,16 @@ function PreviewWorkspace({
   const sidePanel: WorkspaceSidePanel | null = insightsTab && !copydeskOpen && insightsArtifact
     ? {
         id: "architecture-insights",
-        title: "Findings and changes",
-        description: "Inspect review findings and assembly changes for this page.",
-        resizeLabel: "Resize findings and changes panel",
+        title: "Page insights",
+        description: "Inspect findings, changes, gaps and issues for this page.",
+        resizeLabel: "Resize page insights panel",
         onClose: () => setInsightsTab(null),
         content: (
           <ArchitectureInsightsPanel
             tab={insightsTab}
             onTabChange={setInsightsTab}
             onClose={() => setInsightsTab(null)}
-            findings={insightsArtifact.review?.findings ?? []}
-            changes={insightsArtifact.assembly?.changes ?? []}
+            insights={getPageInsights(insightsArtifact)}
             sections={insightsArtifact.assembly?.sections ?? []}
             previewRef={previewRef}
             className="animate-in fade-in-0 slide-in-from-right-2 duration-200 motion-reduce:animate-none"
@@ -379,8 +378,7 @@ function PreviewContent({
   } else if (noChange) {
     resultMessage = "No changes needed. Massic reviewed the request and left the page as it was.";
   }
-  const findingsCount = artifact?.review?.findings?.length ?? 0;
-  const changesCount = artifact?.assembly?.changes?.length ?? 0;
+  const insights = getPageInsights(artifact);
 
   return (
     <>
@@ -471,30 +469,21 @@ function PreviewContent({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44">
-                <DropdownMenuItem
-                  className="cursor-pointer justify-between gap-2"
-                  onSelect={() => onOpenInsights("findings")}
-                >
-                  <span className="flex items-center gap-2">
-                    <ClipboardCheck aria-hidden className="size-4 text-general-muted-foreground" />
-                    Findings
-                  </span>
-                  <span className="text-xs tabular-nums text-general-muted-foreground">
-                    {findingsCount}
-                  </span>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="cursor-pointer justify-between gap-2"
-                  onSelect={() => onOpenInsights("changes")}
-                >
-                  <span className="flex items-center gap-2">
-                    <GitCompareArrows aria-hidden className="size-4 text-general-muted-foreground" />
-                    Changes
-                  </span>
-                  <span className="text-xs tabular-nums text-general-muted-foreground">
-                    {changesCount}
-                  </span>
-                </DropdownMenuItem>
+                {insightTabs.map(({ id, label, icon: Icon }) => (
+                  <DropdownMenuItem
+                    key={id}
+                    className="cursor-pointer justify-between gap-2"
+                    onSelect={() => onOpenInsights(id)}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Icon aria-hidden className="size-4 text-general-muted-foreground" />
+                      {label}
+                    </span>
+                    <span className="text-xs tabular-nums text-general-muted-foreground">
+                      {insights[id].length}
+                    </span>
+                  </DropdownMenuItem>
+                ))}
               </DropdownMenuContent>
             </DropdownMenu>
           </>

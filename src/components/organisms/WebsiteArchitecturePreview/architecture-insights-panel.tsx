@@ -5,6 +5,8 @@ import {
   ArrowUpRight,
   ChevronDown,
   ClipboardCheck,
+  CircleAlert,
+  CircleDashed,
   GitCompareArrows,
   Scissors,
   X,
@@ -18,6 +20,7 @@ import { cn } from "@/lib/utils";
 import type {
   ArchitectureAssemblyChange,
   ArchitectureAssemblySection,
+  ArchitectureContentArtifact,
   ArchitectureContentFinding,
   ArchitectureFindingActor,
   ArchitectureFindingHistoryEntry,
@@ -25,7 +28,23 @@ import type {
   ArchitectureFindingStatus,
 } from "@/types/website-architecture-content-types";
 
-export type ArchitectureInsightsTab = "findings" | "changes";
+export const insightTabs = [
+  { id: "findings", label: "Findings", icon: ClipboardCheck },
+  { id: "changes", label: "Changes", icon: GitCompareArrows },
+  { id: "gaps", label: "Gaps", icon: CircleDashed },
+  { id: "issues", label: "Issues", icon: CircleAlert },
+] as const;
+
+export type ArchitectureInsightsTab = (typeof insightTabs)[number]["id"];
+
+export function getPageInsights(artifact?: ArchitectureContentArtifact | null) {
+  return {
+    findings: artifact?.review?.findings ?? [],
+    changes: artifact?.assembly?.changes ?? [],
+    gaps: artifact?.notes?.gaps ?? [],
+    issues: artifact?.notes?.issues ?? [],
+  };
+}
 
 const SEVERITY_STYLES: Record<ArchitectureFindingSeverity, string> = {
   P0: "border-red-200 bg-red-50 text-red-700",
@@ -82,8 +101,7 @@ export function ArchitectureInsightsPanel({
   tab,
   onTabChange,
   onClose,
-  findings,
-  changes,
+  insights,
   sections,
   previewRef,
   className,
@@ -91,8 +109,7 @@ export function ArchitectureInsightsPanel({
   tab: ArchitectureInsightsTab;
   onTabChange: (tab: ArchitectureInsightsTab) => void;
   onClose: () => void;
-  findings: ArchitectureContentFinding[];
-  changes: ArchitectureAssemblyChange[];
+  insights: ReturnType<typeof getPageInsights>;
   sections: ArchitectureAssemblySection[];
   previewRef: RefObject<HTMLElement | null>;
   className?: string;
@@ -109,7 +126,7 @@ export function ArchitectureInsightsPanel({
 
   return (
     <section
-      aria-label="Page findings and changes"
+      aria-label="Page insights"
       className={cn("flex h-full min-h-0 min-w-0 flex-col bg-background", className)}
     >
       <Tabs
@@ -117,22 +134,18 @@ export function ArchitectureInsightsPanel({
         onValueChange={(value) => onTabChange(value as ArchitectureInsightsTab)}
         className="flex min-h-0 flex-1 flex-col gap-0"
       >
-        <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-general-border pr-2 pl-3">
-          <TabsList className="h-8 rounded-md bg-secondary p-0.5">
-            <TabsTrigger
-              value="findings"
-              className="h-7 gap-1.5 rounded-[5px] px-2.5 text-xs font-medium text-general-muted-foreground data-[state=active]:bg-background data-[state=active]:text-general-foreground data-[state=active]:shadow-xs"
-            >
-              <span>Findings</span>
-              <CountPill count={findings.length} active={tab === "findings"} />
-            </TabsTrigger>
-            <TabsTrigger
-              value="changes"
-              className="h-7 gap-1.5 rounded-[5px] px-2.5 text-xs font-medium text-general-muted-foreground data-[state=active]:bg-background data-[state=active]:text-general-foreground data-[state=active]:shadow-xs"
-            >
-              <span>Changes</span>
-              <CountPill count={changes.length} active={tab === "changes"} />
-            </TabsTrigger>
+        <header className="flex min-h-12 shrink-0 items-center py-2 justify-between gap-2 border-b border-general-border pr-2 pl-3">
+          <TabsList className="flex h-auto min-w-0 flex-wrap rounded-md bg-secondary p-0.5">
+            {insightTabs.map(({ id, label }) => (
+              <TabsTrigger
+                key={id}
+                value={id}
+                className="h-7 flex-auto gap-1.5 rounded-[5px] px-2 text-xs font-medium text-general-muted-foreground data-[state=active]:bg-background data-[state=active]:text-general-foreground data-[state=active]:shadow-xs"
+              >
+                <span>{label}</span>
+                <CountPill count={insights[id].length} active={tab === id} />
+              </TabsTrigger>
+            ))}
           </TabsList>
           <Button
             type="button"
@@ -146,12 +159,44 @@ export function ArchitectureInsightsPanel({
         </header>
 
         <TabsContent value="findings" className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-          <FindingsList findings={findings} />
+          <FindingsList findings={insights.findings} />
         </TabsContent>
 
         <TabsContent value="changes" className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-          <ChangesList changes={changes} sectionLabels={sectionLabels} previewRef={previewRef} />
+          <ChangesList changes={insights.changes} sectionLabels={sectionLabels} previewRef={previewRef} />
         </TabsContent>
+        {insightTabs.map(({ id, icon: Icon }) => {
+          if (id !== "gaps" && id !== "issues") return null;
+          const notes = insights[id];
+          return (
+            <TabsContent key={id} value={id} className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+              {notes.length ? (
+                <div className={id === "gaps" ? "space-y-2" : "space-y-3"}>
+                  {notes.map((note, index) =>
+                    "text" in note ? (
+                      <article key={index} className="rounded-lg border border-general-border px-3 py-2 text-sm text-general-foreground [overflow-wrap:anywhere]">
+                        <p>{note.text}</p>
+                        {note.reason?.trim() && (
+                          <p className="mt-1 text-xs text-general-muted-foreground">{note.reason}</p>
+                        )}
+                      </article>
+                    ) : (
+                      <article key={index} className="rounded-lg border border-general-border bg-background p-3.5 shadow-xs [overflow-wrap:anywhere]">
+                        <p className="text-sm leading-relaxed text-general-foreground">{note.message}</p>
+                      </article>
+                    ),
+                  )}
+                </div>
+              ) : (
+                <EmptyPanelState
+                  icon={<Icon aria-hidden className="size-5 text-general-muted-foreground" />}
+                  title={`No ${id}`}
+                  description={`No ${id} were recorded for this page.`}
+                />
+              )}
+            </TabsContent>
+          );
+        })}
       </Tabs>
     </section>
   );

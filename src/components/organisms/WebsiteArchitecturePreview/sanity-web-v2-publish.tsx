@@ -40,7 +40,7 @@ type Operation = {
   deployment: "requested" | "failed" | "verified" | null;
   canRollback: boolean;
 };
-type PublishingStatus = { enabled: boolean; destinationEnabled: boolean; operation: Operation | null };
+type PublishingStatus = { enabled: boolean; destinationEnabled: boolean; operation: Operation | null; liveUrl?: string | null };
 type Review = {
   reviewId: string;
   path: string;
@@ -87,6 +87,31 @@ const labels: Record<string, string> = {
 function inProgress(status?: Status) {
   return status === "queued" || status === "writing" || status === "published";
 }
+
+function isLivePublication(operation?: Operation | null) {
+  return Boolean(operation?.committed && operation.revision && ["verified", "published", "unverified", "restored"].includes(operation.status));
+}
+
+export function useSanityWebV2Publication(businessId: string, pageId: string, enabled: boolean) {
+  const connection = useSanityConnection(enabled ? businessId : null);
+  const active = connection.data?.connected ? connection.data.connection : null;
+  const connectionId = active?.connectionId;
+  const queryKey = ["sanity-web-v2-publication", businessId, connectionId, pageId];
+  const status = useQuery({
+    queryKey,
+    enabled: Boolean(connectionId),
+    queryFn: async ({ signal }) => (await api.get<ApiResponse<PublishingStatus>>(
+      `${endpoint}/status`, "node", { params: { businessId, connectionId, pageId }, signal },
+    )).data,
+    refetchInterval: query => inProgress(query.state.data?.operation?.status) ? 3500 : false,
+    refetchOnWindowFocus: true,
+  });
+  const operation = status.data?.operation;
+  const liveUrl = isLivePublication(operation) ? operation?.url : status.data?.liveUrl;
+  return { connection, active, status, queryKey, liveUrl };
+}
+
+type PublicationState = ReturnType<typeof useSanityWebV2Publication>;
 
 function statusLabel(operation: Operation) {
   if (operation.status === "unverified" && !operation.committed) return "Write unconfirmed";
@@ -162,11 +187,12 @@ function Notice({ tone, children }: { tone: "warning" | "error"; children: React
   );
 }
 
-export function SanityWebV2Publish({ businessId, artifact }: { businessId: string; artifact: ArchitectureContentArtifact }) {
+export function SanityWebV2Publish({ businessId, artifact, publication }: {
+  businessId: string; artifact: ArchitectureContentArtifact; publication: PublicationState;
+}) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
-  const connection = useSanityConnection(businessId);
-  const active = connection.data?.connected && connection.data.connection;
+  const { connection, active } = publication;
   const missingImages = useMissingImages();
   const channels = () => {
     setOpen(false);
@@ -176,7 +202,7 @@ export function SanityWebV2Publish({ businessId, artifact }: { businessId: strin
   return active ? (
     <ConnectedPublish key={active.connectionId} businessId={businessId} connectionId={active.connectionId}
       baseUrl={active.metadata?.previewBaseUrl || active.siteUrl} dataset={active.metadata?.dataset}
-      artifact={artifact} open={open} setOpen={setOpen} onConnect={channels} />
+      artifact={artifact} publication={publication} open={open} setOpen={setOpen} onConnect={channels} />
   ) : (
     <>
       <PagePublishActionsButton onClick={() => setOpen(true)}
@@ -198,15 +224,15 @@ export function SanityWebV2Publish({ businessId, artifact }: { businessId: strin
 }
 
 function ConnectedPublish({
-  businessId, connectionId, baseUrl, dataset, artifact, open, setOpen, onConnect,
+  businessId, connectionId, baseUrl, dataset, artifact, publication, open, setOpen, onConnect,
 }: {
   businessId: string; connectionId: string; baseUrl?: string | null; dataset?: string | null;
-  artifact: ArchitectureContentArtifact; open: boolean; setOpen: (value: boolean) => void; onConnect: () => void;
+  artifact: ArchitectureContentArtifact; publication: PublicationState; open: boolean; setOpen: (value: boolean) => void; onConnect: () => void;
 }) {
   const client = useQueryClient();
   const pageId = artifact.page_id;
   const destination = { businessId, connectionId };
-  const queryKey = ["sanity-web-v2-publication", businessId, connectionId, pageId];
+  const { status, queryKey } = publication;
   const [path, setPath] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("live");
   const [review, setReview] = useState<Review | null>(null);
@@ -214,19 +240,14 @@ function ConnectedPublish({
   const [formError, setFormError] = useState<ReturnType<typeof getError> | null>(null);
   const [confirmRollback, setConfirmRollback] = useState(false);
 
-  const status = useQuery({
-    queryKey,
-    queryFn: async ({ signal }) => (await api.get<ApiResponse<PublishingStatus>>(
-      `${endpoint}/status`, "node", { params: { ...destination, pageId }, signal },
-    )).data,
-    refetchInterval: query => inProgress(query.state.data?.operation?.status) ? 3500 : false,
-    refetchOnWindowFocus: true,
-  });
   const operation = status.data?.operation;
   const currentPath = path ?? (operation?.status === "restored" ? initialPath(artifact) : operation?.path || initialPath(artifact));
   const canPublish = status.data?.destinationEnabled === true;
   const rememberOperation = (next: Operation) => {
-    client.setQueryData<PublishingStatus>(queryKey, { enabled: true, destinationEnabled: true, operation: next });
+    client.setQueryData<PublishingStatus>(queryKey, previous => ({
+      enabled: true, destinationEnabled: true, operation: next,
+      liveUrl: isLivePublication(previous?.operation) ? previous?.operation?.url : previous?.liveUrl,
+    }));
     setReview(null);
     setConfirmRollback(false);
     setFormError(null);
@@ -269,7 +290,7 @@ function ConnectedPublish({
   const working = inProgress(operation?.status);
   const publishBlocked = busy || imagesSaving || missingImages.count > 0;
   const optimize = artifact.action === "OPTIMIZE";
-  const hasLivePage = Boolean(operation?.committed && operation.revision && ["verified", "published", "unverified", "restored"].includes(operation.status));
+  const hasLivePage = isLivePublication(operation);
   const hasDraft = operation?.status === "draft";
   const publishLabel = hasLivePage ? "Republish Live" : "Publish Live";
   const draftLabel = hasDraft || hasLivePage ? "Update Draft" : "Publish Draft";

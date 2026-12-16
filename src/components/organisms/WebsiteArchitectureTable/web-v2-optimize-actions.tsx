@@ -196,7 +196,7 @@ export function WebV2OptimizeActions({
 
   const buildHref = (page: SmartSitemapListPage, pageId: string, inFlight = false) =>
     architectureRequestHref(businessId, pageId, search, {
-      slug: decodePath(page.path),
+      slug: page.path,
       run: inFlight ? "optimize" : undefined,
       v2Scope: "optimize",
     });

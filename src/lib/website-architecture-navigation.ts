@@ -50,6 +50,21 @@ export function formatArchitectureSlug(raw?: string | null): string | undefined 
   return normalized.startsWith("/") ? normalized : `/${normalized}`;
 }
 
+export function resolveArchitectureLiveUrl(raw?: string | null, site?: string): string | undefined {
+  if (!raw) return undefined;
+
+  try {
+    if (/^https?:\/\//i.test(raw)) return new URL(raw).href;
+    if (!site) return undefined;
+
+    const base = new URL(/^https?:\/\//i.test(site) ? site : `https://${site}`);
+    const url = new URL(raw, base.origin);
+    if (url.origin === base.origin && url.protocol === base.protocol) return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
 function tableParams(search: Pick<URLSearchParams, "get">) {
   const params = new URLSearchParams();
   for (const key of [...Object.values(ARCHITECTURE_QUERY_KEYS), ...Object.values(OPTIMIZE_QUERY_KEYS)]) {
@@ -86,8 +101,8 @@ export function architectureRequestHref(
 ) {
   const params = tableParams(search);
   if (title) params.set("title", title.slice(0, 200));
-  const normalizedSlug = formatArchitectureSlug(slug);
-  if (normalizedSlug) params.set("slug", normalizedSlug.slice(0, 200));
+  const previewSlug = v2Scope === "optimize" ? slug?.trim() : formatArchitectureSlug(slug)?.slice(0, 200);
+  if (previewSlug) params.set("slug", previewSlug);
   if (run) params.set("run", run);
   if (v2Scope) {
     params.set("architectureOrigin", "v2");
@@ -98,6 +113,10 @@ export function architectureRequestHref(
     for (const key of ["architectureOrigin", "architectureTab"]) {
       const value = search.get(key);
       if (value) params.set(key, value);
+    }
+    if (params.get("architectureOrigin") === "v2" && params.get("architectureTab") === "optimize") {
+      const livePath = search.get("slug");
+      if (livePath) params.set("slug", livePath);
     }
   }
   const path = `/business/${encodeURIComponent(businessId)}/web/architecture/${encodeURIComponent(pageId)}/view`;

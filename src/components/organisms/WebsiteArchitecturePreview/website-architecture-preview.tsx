@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { EntitlementsGuard } from "@/components/molecules/EntitlementsGuard";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -28,6 +29,7 @@ import {
   architectureListHref,
   architectureRequestHref,
   formatArchitectureSlug,
+  resolveArchitectureLiveUrl,
 } from "@/lib/website-architecture-navigation";
 import type {
   ArchitectureContentArtifact,
@@ -39,7 +41,7 @@ import { ArchitectureInsightsPanel, getPageInsights, insightTabs, type Architect
 import { ArchitectureMetaStrip } from "./architecture-meta-strip";
 import { ArchitectureQuestions, ArchitectureQuestionHistory } from "./website-architecture-questions";
 import { WebsiteArchitectureRenderer } from "./website-architecture-renderer";
-import { SanityWebV2Publish } from "./sanity-web-v2-publish";
+import { SanityWebV2Publish, useSanityWebV2Publication } from "./sanity-web-v2-publish";
 import { ChangesBar } from "./copydesk/changes-bar";
 import { CopydeskProvider, useCopydesk } from "./copydesk/copydesk-context";
 import { CopydeskWorkspace, type WorkspaceSidePanel } from "./copydesk/copydesk-workspace";
@@ -215,6 +217,10 @@ function PreviewContent({
   const artifact = query.data;
   const status = artifact?.request_status;
   const v2 = artifact?.schema_version === 2;
+  const canPublish = v2 && artifact.current?.status === "success" && Boolean(artifact.assembly?.sections?.length) &&
+    (artifact.action === "CREATE" || artifact.action === "OPTIMIZE");
+  const publication = useSanityWebV2Publication(businessId, artifact?.page_id ?? pageId,
+    canPublish && status === "success" && artifact.resolved_page_id == null && !query.isError);
   const sourceId = artifact?.request?.from_page_id;
   const hasSource = v2 && isArchitecturePageId(sourceId) && sourceId !== pageId;
   const source = useQuery({
@@ -231,7 +237,18 @@ function PreviewContent({
     (artifact?.origin === "ad_hoc" ? "New page" : undefined);
   const currentUrl = artifact?.inputs?.page?.current_url?.trim();
   const finalUrl = artifact?.inputs?.page?.final_url?.trim();
-  const pageSlug = formatArchitectureSlug(optimize ? (currentUrl || finalUrl) : (finalUrl || currentUrl)) || slug;
+  const fromOptimizeTab = search.get("architectureOrigin") === "v2" && search.get("architectureTab") === "optimize";
+  const requestedSlug = fromOptimizeTab ? search.get("slug") : null;
+  const optimizePath = requestedSlug?.startsWith("/") ? requestedSlug : undefined;
+  const isLivePage = optimize || artifact?.origin === "published_page";
+  const liveSite = site || artifact?.inputs?.business?.site_url?.trim();
+  const publishedUrl = artifact?.action === "CREATE" ? resolveArchitectureLiveUrl(publication.liveUrl) : undefined;
+  const liveUrl = publishedUrl || (isLivePage || fromOptimizeTab
+    ? resolveArchitectureLiveUrl(currentUrl, liveSite) || resolveArchitectureLiveUrl(optimizePath, liveSite)
+    : undefined);
+  const showLiveUrl = isLivePage || Boolean(liveUrl);
+  const displayUrl = showLiveUrl ? liveUrl || currentUrl || optimizePath || finalUrl : finalUrl || currentUrl;
+  const pageSlug = formatArchitectureSlug(displayUrl) || slug;
   const regenerateUrl = optimize || artifact?.origin === "published_page" ? currentUrl : undefined;
   const regenerate = useMutation({
     retry: false,
@@ -252,7 +269,7 @@ function PreviewContent({
         const tab = search.get("architectureTab");
         router.replace(architectureRequestHref(businessId, result.page_id, search, {
           title: pageTitle,
-          slug: pageSlug,
+          slug: fromOptimizeTab ? optimizePath : pageSlug,
           run: optimize ? "optimize" : "generate",
           v2Scope: origin === "v2" ? tab === "optimize" ? "optimize" : "new-pages" : undefined,
         }));
@@ -364,8 +381,6 @@ function PreviewContent({
   }
 
   const noChange = v2 && artifact.current?.status === "no_change";
-  const canPublish = v2 && artifact.current?.status === "success" && Boolean(artifact.assembly?.sections?.length) &&
-    (artifact.action === "CREATE" || artifact.action === "OPTIMIZE");
   const canRegenerate = canPublish && (Boolean(regenerateUrl) || artifact.origin !== "published_page");
   const failure = status === "error";
   const reasons = artifact?.current?.reasons ?? [];
@@ -403,17 +418,36 @@ function PreviewContent({
           <div className="flex min-w-0 items-center gap-2">
             <PreviewBack href={backHref} />
             <div className="min-w-0 flex-1 space-y-0.5">
-              <Typography
-                variant="h4"
-                className="text-[15px] leading-5 font-medium text-general-foreground [overflow-wrap:anywhere]"
-              >
-                {pageTitle || pageSlug || "Page"}
-              </Typography>
-              {pageTitle && pageSlug && pageSlug !== pageTitle && (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <Typography
+                  variant="h4"
+                  className="min-w-0 text-[15px] leading-5 font-medium text-general-foreground [overflow-wrap:anywhere]"
+                >
+                  {pageTitle || pageSlug || "Page"}
+                </Typography>
+                {liveUrl && (
+                  <Badge variant="outline" className="shrink-0 rounded-sm border-emerald-200 bg-emerald-50 px-1.5 py-0 text-[11px] leading-4 text-emerald-700">
+                    Live
+                  </Badge>
+                )}
+              </div>
+              {pageSlug && (liveUrl || (pageTitle && pageSlug !== pageTitle)) && (
                 <p className="text-xs leading-4 text-general-muted-foreground [overflow-wrap:anywhere]">
-                  <span>{optimize || artifact.origin === "published_page" ? "Live URL" : "Suggested slug"}</span>
+                  <span>{showLiveUrl ? "Live URL" : "Suggested slug"}</span>
                   <span aria-hidden className="mx-1.5 text-general-muted-foreground/50">·</span>
-                  <span className="text-general-secondary-foreground/80">{pageSlug}</span>
+                  {liveUrl ? (
+                    <a
+                      href={liveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={liveUrl}
+                      className="rounded-[2px] text-general-secondary-foreground/80 underline underline-offset-2 hover:text-general-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {pageSlug}
+                    </a>
+                  ) : (
+                    <span className="text-general-secondary-foreground/80">{pageSlug}</span>
+                  )}
                 </p>
               )}
             </div>
@@ -454,7 +488,7 @@ function PreviewContent({
           )
         } actions={
           <>
-            {canPublish && <SanityWebV2Publish key={pageId} businessId={businessId} artifact={artifact} />}
+            {canPublish && <SanityWebV2Publish key={pageId} businessId={businessId} artifact={artifact} publication={publication} />}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button

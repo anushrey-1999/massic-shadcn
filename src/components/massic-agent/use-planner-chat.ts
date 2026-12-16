@@ -27,6 +27,7 @@ const PLANNER_ENTRY_PARAMS = ["surface", "action", "plan", "submit"];
 export function usePlannerChat(
   business: string,
   mode: AgentChatMode = "planner",
+  initialDraft?: ChatDraft,
 ) {
   const { agentId, tag, supportsPlans } = AGENT_CHAT_MODES[mode];
   const [threadId, setThreadId] = useQueryState("thread");
@@ -41,6 +42,7 @@ export function usePlannerChat(
     slot: PLANNER_RUN_SLOT,
     listTags: AGENT_CHAT_MODE_TAGS,
     threadId,
+    initialDraft,
     onThreadChange: (thread, previousKey) => {
       if (supportsPlans && thread && previousKey)
         setPlans((previous) => ({

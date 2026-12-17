@@ -107,6 +107,9 @@ export interface SmartSitemapListPage extends SitePageIdentity {
   indexing: IndexingSummary;
   /** Null until the page is first checked. */
   pageCheck?: PageCheck | null;
+  /** Infer page type; null until the page is typed. */
+  pageType?: string | null;
+  pageSubtype?: string | null;
 }
 
 export interface SmartSitemapListResult {
@@ -171,6 +174,8 @@ export interface SmartSitemapPageResult {
   page: SitePageIdentity & {
     firstSeen: { date: string | null; source: FirstSeenSource };
     pageCheck?: PageCheck | null;
+    pageType?: string | null;
+    pageSubtype?: string | null;
   };
   gsc: GscMetrics | null;
   ga4: Ga4Metrics | null;

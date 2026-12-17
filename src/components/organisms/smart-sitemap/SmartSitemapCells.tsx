@@ -4,6 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils"
 import {
   EMPTY_VALUE,
+  PAGE_TYPE_PENDING_LABEL,
   STATUS_LABELS,
   STATUS_ORDER,
   decodePath,
@@ -13,6 +14,7 @@ import {
   pageCheckDue,
   pageCheckResult,
   pageCheckStatus,
+  pageTypeLabel,
   statusColor,
   statusLabel,
   statusShortLabel,
@@ -92,6 +94,34 @@ export function SmartSitemapStatusCell({ indexing }: { indexing: IndexingSummary
         <span className="truncate">{statusShortLabel(indexing.status)}</span>
       </span>
     </StatusReasonTooltip>
+  )
+}
+
+/** Infer page type; a muted dash until the page is typed. */
+export function SmartSitemapPageTypeCell({
+  pageType,
+  pageSubtype,
+}: {
+  pageType: string | null | undefined
+  pageSubtype?: string | null
+}) {
+  const label = pageTypeLabel(pageType, pageSubtype)
+  if (!label) {
+    return (
+      <Tooltip delayDuration={300}>
+        <TooltipTrigger asChild>
+          <span className="cursor-default text-sm text-general-border-three">{EMPTY_VALUE}</span>
+        </TooltipTrigger>
+        <TooltipContent side="top" sideOffset={8}>
+          {PAGE_TYPE_PENDING_LABEL}
+        </TooltipContent>
+      </Tooltip>
+    )
+  }
+  return (
+    <span className="block truncate text-sm text-general-secondary-foreground" title={label}>
+      {label}
+    </span>
   )
 }
 

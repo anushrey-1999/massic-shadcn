@@ -22,10 +22,13 @@ import { StatusDot } from "./SmartSitemapStatusBadge"
 interface SmartSitemapFiltersProps {
   indexingStatuses: SmartSitemapStatus[]
   pageStatuses: PageCheckFilter[]
+  /** On by default: pages whose latest check returned 404 are left out. */
+  hide404: boolean
   /** Indexing counts for the current results; omitted while loading. */
   statusCounts: Record<SmartSitemapStatus, number> | null
   onToggleIndexing: (status: SmartSitemapStatus) => void
   onTogglePageStatus: (status: PageCheckFilter) => void
+  onToggleHide404: () => void
   onReset: () => void
 }
 
@@ -64,12 +67,14 @@ function FilterOption({
 export function SmartSitemapFilters({
   indexingStatuses,
   pageStatuses,
+  hide404,
   statusCounts,
   onToggleIndexing,
   onTogglePageStatus,
+  onToggleHide404,
   onReset,
 }: SmartSitemapFiltersProps) {
-  const activeCount = indexingStatuses.length + pageStatuses.length
+  const activeCount = indexingStatuses.length + pageStatuses.length + (hide404 ? 1 : 0)
   const selectedIndexing = new Set(indexingStatuses)
   const selectedPage = new Set(pageStatuses)
 
@@ -106,6 +111,12 @@ export function SmartSitemapFilters({
 
         <section className="space-y-1">
           <p className="px-1 text-xs font-medium text-general-muted-foreground">Page status</p>
+          <FilterOption
+            checked={hide404}
+            onToggle={onToggleHide404}
+            label="Hide 404 pages"
+            hint="Pages that no longer exist"
+          />
           {PAGE_CHECK_FILTERS.map((status) => (
             <FilterOption
               key={status}

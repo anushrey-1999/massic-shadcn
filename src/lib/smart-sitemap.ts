@@ -35,6 +35,48 @@ const STATUS_SHORT_LABELS: Partial<Record<SmartSitemapStatus, string>> = {
   pending: "Pending",
 };
 
+const PAGE_TYPE_LABELS: Record<string, string> = {
+  foundational_utility: "Utility",
+  offering: "Offering",
+  offering_collection: "Offering collection",
+  location: "Location",
+  service_area: "Service area",
+  process: "Process",
+  proof: "Proof",
+  pricing: "Pricing",
+  audience: "Audience",
+  use_case_need: "Use case",
+  alternative: "Alternative",
+  comparison: "Comparison",
+  brand: "Brand",
+  editorial: "Editorial",
+};
+
+const PAGE_SUBTYPE_LABELS: Record<string, string> = {
+  home: "Home",
+  about: "About",
+  contact: "Contact",
+  privacy: "Privacy",
+  terms: "Terms",
+  team: "Team",
+  careers: "Careers",
+  faq: "FAQ",
+  security: "Security",
+  legal: "Legal",
+  forms: "Form",
+};
+
+export const PAGE_TYPE_PENDING_LABEL = "Page type not known yet";
+
+/** Utility pages show their subtype (Home, Contact); null while the page is not typed yet. */
+export function pageTypeLabel(pageType: string | null | undefined, pageSubtype?: string | null): string | null {
+  if (!pageType) return null;
+  if (pageType === "foundational_utility" && pageSubtype && PAGE_SUBTYPE_LABELS[pageSubtype]) {
+    return PAGE_SUBTYPE_LABELS[pageSubtype];
+  }
+  return PAGE_TYPE_LABELS[pageType] ?? pageType.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+}
+
 export function statusShortLabel(status: string | null | undefined): string {
   return STATUS_SHORT_LABELS[status as SmartSitemapStatus] ?? statusLabel(status);
 }

@@ -16,6 +16,7 @@ import { SmartSitemapKeywordsPanel } from "@/components/organisms/smart-sitemap/
 import { MetricCard } from "@/components/molecules/analytics/MetricCard";
 import { SmartSitemapStatusBadge } from "@/components/organisms/smart-sitemap/SmartSitemapStatusBadge";
 import { SmartSitemapTrendPanel } from "@/components/organisms/smart-sitemap/SmartSitemapTrendPanel";
+import { PageJourneyPanel } from "@/components/organisms/page-recommendations/PageJourney";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -39,6 +40,8 @@ import {
   formatMetric,
   metricChangeBadge,
   metricValue,
+  PAGE_TYPE_PENDING_LABEL,
+  pageTypeLabel,
   pageUrl,
   siteHost,
   type ChartLineKey,
@@ -62,7 +65,8 @@ const KPI_KEYS: DetailMetricKey[] = [
 const TAB_TRIGGER_CLASS =
   "text-general-foreground h-auto min-h-8 min-w-0 sm:min-w-[125px] flex-1 gap-2 rounded-[10px] px-3 sm:px-4 py-[5.5px] text-sm leading-[1.5] font-medium tracking-[0.07px] data-[state=active]:bg-white data-[state=active]:shadow-none";
 
-type DetailTab = "performance" | "indexing" | "ai";
+type DetailTab = "performance" | "indexing" | "ai" | "recommendation";
+const DETAIL_TABS: readonly DetailTab[] = ["performance", "indexing", "ai", "recommendation"];
 
 function readPeriod(value: string | null): TimePeriodValue {
   return value && resolveTimePeriodRange(value as TimePeriodValue)
@@ -88,7 +92,7 @@ export function SmartSitemapPageTemplate({
   const period = readPeriod(searchParams.get("period"));
   const requestedTab = searchParams.get("tab");
   const tab: DetailTab =
-    requestedTab === "ai" || requestedTab === "indexing" ? requestedTab : "performance";
+    DETAIL_TABS.find((value) => value === requestedTab) ?? "performance";
   const updateParams = useCallback(
     (changes: Record<string, string | null>) => {
       const next = new URLSearchParams(searchParams.toString());
@@ -209,6 +213,16 @@ export function SmartSitemapPageTemplate({
                       {firstSeen?.hint}
                     </TooltipContent>
                   </Tooltip>
+                  <div className="flex items-center gap-1.5">
+                    <dt className="text-general-muted-foreground">Page type</dt>
+                    <dd className="font-medium text-general-foreground">
+                      {pageTypeLabel(data.page.pageType, data.page.pageSubtype) ?? (
+                        <span className="font-normal text-general-muted-foreground">
+                          {PAGE_TYPE_PENDING_LABEL}
+                        </span>
+                      )}
+                    </dd>
+                  </div>
                   <div className="flex items-center gap-2">
                     <dt className="text-general-muted-foreground">Found in</dt>
                     <dd>
@@ -368,6 +382,9 @@ export function SmartSitemapPageTemplate({
                 <TabsTrigger value="ai" className={TAB_TRIGGER_CLASS}>
                   AI
                 </TabsTrigger>
+                <TabsTrigger value="recommendation" className={TAB_TRIGGER_CLASS}>
+                  Recommendation
+                </TabsTrigger>
               </TabsList>
             </Tabs>
 
@@ -417,6 +434,8 @@ export function SmartSitemapPageTemplate({
                   </div>
                 </div>
               )
+            ) : tab === "recommendation" ? (
+              <PageJourneyPanel businessId={businessId} pageId={pageId} />
             ) : tab === "ai" ? (
               data && !pageQuery.isPlaceholderData ? (
                 <SmartSitemapAISection

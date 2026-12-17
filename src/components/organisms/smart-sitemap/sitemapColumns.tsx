@@ -4,6 +4,7 @@ import type { SitemapRollup, SmartSitemapListPage, SmartSitemapSort } from "@/ho
 import {
   SmartSitemapMetricCell,
   SmartSitemapPageCheckCell,
+  SmartSitemapPageTypeCell,
   SmartSitemapSourceTags,
   SmartSitemapStatusCell,
   SmartSitemapStatusMix,
@@ -56,6 +57,15 @@ export const SITEMAP_COLUMNS: SitemapColumn[] = [
     width: 128,
     hint: "HTTP status from Massic's latest live check of the page.",
     page: (row) => <SmartSitemapPageCheckCell check={row.pageCheck} path={row.path} />,
+    folder: () => <span className="text-sm text-general-border-three">{EMPTY_VALUE}</span>,
+  },
+  {
+    id: "pageType",
+    label: "Page type",
+    align: "left",
+    width: 144,
+    hint: "What the page is, from Massic's page classifier. Live, indexable pages only.",
+    page: (row) => <SmartSitemapPageTypeCell pageType={row.pageType} pageSubtype={row.pageSubtype} />,
     folder: () => <span className="text-sm text-general-border-three">{EMPTY_VALUE}</span>,
   },
   metricColumn(

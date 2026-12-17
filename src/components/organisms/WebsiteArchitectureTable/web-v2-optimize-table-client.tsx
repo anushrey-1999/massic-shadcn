@@ -25,7 +25,8 @@ import {
 } from "@/hooks/use-smart-sitemap";
 import { useWebsiteArchitectureTags } from "@/hooks/use-website-architecture-content";
 import { formatVolume } from "@/lib/format";
-import { decodePath, pageUrl } from "@/lib/smart-sitemap";
+import { decodePath, pageTypeLabel, pageUrl } from "@/lib/smart-sitemap";
+import { SmartSitemapPageTypeCell } from "@/components/organisms/smart-sitemap/SmartSitemapCells";
 import { OPTIMIZE_QUERY_KEYS } from "@/lib/website-architecture-navigation";
 import { normalizeWebsiteUrl } from "@/utils/utils";
 import type { ArchitectureContentTag } from "@/types/website-architecture-content-types";
@@ -205,6 +206,19 @@ export function WebV2OptimizeTableClient({
       enableHiding: false,
       size: 360,
       minSize: 260,
+    },
+    {
+      id: "pageType",
+      accessorFn: (row) => pageTypeLabel(row.pageType, row.pageSubtype),
+      header: ({ column }) => <DataTableColumnHeader column={column} label="Page type" />,
+      cell: ({ row }) => (
+        <SmartSitemapPageTypeCell pageType={row.original.pageType} pageSubtype={row.original.pageSubtype} />
+      ),
+      meta: { label: "Page type" },
+      enableSorting: false,
+      enableColumnFilter: false,
+      size: 150,
+      minSize: 120,
     },
     {
       id: "clicks",

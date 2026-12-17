@@ -1,8 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { Loader2, RefreshCw, Search, X } from "lucide-react"
+import { Lightbulb, Loader2, RefreshCw, Search, X } from "lucide-react"
 import { PageHeader } from "@/components/molecules/PageHeader"
 import { PeriodSelector } from "@/components/molecules/analytics/PeriodSelector"
 import {
@@ -27,6 +28,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useDebounce } from "@/hooks/use-debounce"
 import { useBusinessProfileById } from "@/hooks/use-business-profiles"
+import { usePageRecommendationSummary } from "@/hooks/use-page-recommendations"
 import {
   PAGE_CHECK_FILTERS,
   SMART_SITEMAP_SORTS,
@@ -107,6 +109,10 @@ export function SmartSitemapTemplate({ businessId }: { businessId: string }) {
   const { profileData } = useBusinessProfileById(businessId)
   const businessName = profileData?.Name || profileData?.DisplayName || "Business"
   const host = siteHost(profileData?.Website)
+  const recommendationSummary = usePageRecommendationSummary(businessId).data
+  const activeRecommendations = recommendationSummary
+    ? Object.values(recommendationSummary.activeByAction).reduce((sum, count) => sum + count, 0)
+    : 0
 
   const period = readPeriod(searchParams.get("period"))
   const sortBy = readSort(searchParams.get("sort"))
@@ -115,6 +121,8 @@ export function SmartSitemapTemplate({ businessId }: { businessId: string }) {
   const statuses = useMemo(() => readStatuses(statusParam), [statusParam])
   const pageStatusParam = searchParams.get("pageStatus")
   const pageStatuses = useMemo(() => readPageStatuses(pageStatusParam), [pageStatusParam])
+  // 404 pages are hidden by default; `show404=1` turns the filter off.
+  const hide404 = searchParams.get("show404") !== "1"
   const page = readPage(searchParams.get("page"))
   const pageSize = readPageSize(searchParams.get("rows"))
   const urlSearch = searchParams.get("q") ?? ""
@@ -185,8 +193,9 @@ export function SmartSitemapTemplate({ businessId }: { businessId: string }) {
       search: urlSearch || undefined,
       indexingStatuses: statuses,
       pageStatuses,
+      excludeStatusCodes: hide404 ? [404] : undefined,
     }),
-    [period, sortBy, sortOrder, urlSearch, statuses, pageStatuses]
+    [period, sortBy, sortOrder, urlSearch, statuses, pageStatuses, hide404]
   )
 
   const listQuery = useSmartSitemapList(
@@ -203,7 +212,7 @@ export function SmartSitemapTemplate({ businessId }: { businessId: string }) {
   const isEmpty = view === "table" ? listData?.pages.length === 0 : treeRoot?.nodes.length === 0
   const statusCounts = (view === "table" ? listData?.meta.indexing.statusCounts : treeRoot?.meta.indexing.statusCounts) ?? null
   const updating = active.isPlaceholderData || (active.isFetching && !active.isLoading && !treeQuery.isFetchingNextPage)
-  const hasFilters = Boolean(urlSearch || statuses.length || pageStatuses.length)
+  const hasFilters = Boolean(urlSearch || statuses.length || pageStatuses.length || hide404)
 
   const toggleStatus = (status: SmartSitemapStatus) => {
     const next = statuses.includes(status) ? statuses.filter((value) => value !== status) : [...statuses, status]
@@ -219,7 +228,7 @@ export function SmartSitemapTemplate({ businessId }: { businessId: string }) {
 
   const clearFilters = () => {
     setSearchInput("")
-    updateParams({ q: null, status: null, pageStatus: null })
+    updateParams({ q: null, status: null, pageStatus: null, show404: "1" })
   }
 
   const changeSort = ({ sortBy: nextSort, sortOrder: nextOrder }: SitemapSortState) => {
@@ -278,12 +287,23 @@ export function SmartSitemapTemplate({ businessId }: { businessId: string }) {
       <PageHeader breadcrumbs={breadcrumbs} />
       {/* Fixed height: only the table scrolls, so pagination stays in view. On very short screens the page scrolls instead. */}
       <main className="flex min-h-0 w-full max-w-[1224px] flex-1 flex-col overflow-y-auto px-5 py-6 md:px-7">
-        <div className="mb-5">
-          <h1 className="text-xl font-medium text-general-foreground">Sitemap</h1>
-          <p className="mt-1 max-w-2xl text-sm text-general-muted-foreground">
-            Every known page{host ? ` on ${host}` : ""} with search, website and indexing data. Use Tree to compare
-            sections of the site.
-          </p>
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 className="text-xl font-medium text-general-foreground">Sitemap</h1>
+            <p className="mt-1 max-w-2xl text-sm text-general-muted-foreground">
+              Every known page{host ? ` on ${host}` : ""} with search, website and indexing data. Use Tree to compare
+              sections of the site.
+            </p>
+          </div>
+          <Button variant="outline" size="sm" className="shrink-0 gap-1.5" asChild>
+            <Link href={`/business/${businessId}/analytics/pages/recommendations`}>
+              <Lightbulb strokeWidth={1.5} />
+              Recommendations
+              {activeRecommendations ? (
+                <span className="tabular-nums text-general-muted-foreground">{activeRecommendations}</span>
+              ) : null}
+            </Link>
+          </Button>
         </div>
 
         {active.isError && !hasData ? (
@@ -312,10 +332,12 @@ export function SmartSitemapTemplate({ businessId }: { businessId: string }) {
                 <SmartSitemapFilters
                   indexingStatuses={statuses}
                   pageStatuses={pageStatuses}
+                  hide404={hide404}
                   statusCounts={statusCounts}
                   onToggleIndexing={toggleStatus}
                   onTogglePageStatus={togglePageStatus}
-                  onReset={() => updateParams({ status: null, pageStatus: null })}
+                  onToggleHide404={() => updateParams({ show404: hide404 ? "1" : null })}
+                  onReset={() => updateParams({ status: null, pageStatus: null, show404: "1" })}
                 />
                 <div className="relative w-full sm:w-72">
                   <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-general-muted-foreground" />

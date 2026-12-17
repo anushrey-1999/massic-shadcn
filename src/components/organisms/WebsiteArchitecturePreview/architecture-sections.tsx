@@ -30,6 +30,7 @@ import {
   type FieldSource,
 } from "./architecture-section-fields";
 import { useArchitectureImages } from "./images/architecture-images-context";
+import { SectionIcon } from "./section-icon";
 import type { ArchitectureAssemblySection, ArchitectureSectionFields } from "@/types/website-architecture-content-types";
 
 type Section = ArchitectureAssemblySection;
@@ -180,7 +181,7 @@ function ItemCard({ item, frame, row = false, emphasis = false }: { item: Fields
     <article className={cn(CARD, row && picture && "@xl:grid @xl:grid-cols-2 @xl:items-center", emphasis && "bg-muted")}>
       <ImageSlot fields={item} names={["image_ref", "photo_ref"]} frame={frame} />
       <div className="flex min-w-0 flex-1 flex-col gap-4">
-        {textOf(item, "icon") && <span aria-hidden className="text-xl text-primary">{textOf(item, "icon")}</span>}
+        <SectionIcon value={textOf(item, "icon")} />
         {title.text && <ItemTitle><LinkView link={linkOf(item.link_ref ?? item.map_ref)}><Field source={title} /></LinkView></ItemTitle>}
         {role.text && <p className={MUTED}><Field source={role} /></p>}
         {address.text && <p className="whitespace-pre-line"><Field source={address} /></p>}
@@ -666,7 +667,7 @@ function ContactLayout({ section, mode }: LayoutProps) {
       </div>
     );
   } else if (mode === "cta") {
-    body = <Actions ctas={[ctaIn(fields, "cta_ref")]} />;
+    body = <Actions ctas={[ctaIn(fields, "cta_ref"), ctaIn(fields, "secondary_cta")]} />;
   } else if (mode === "booking") {
     body = destination?.url ? <Actions ctas={[{ text: "Open booking", url: destination.url }]} /> : <p className={MUTED}>Booking link needed</p>;
   } else if (mode === "form") {

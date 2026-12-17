@@ -110,7 +110,8 @@ export function toAsset(value: ArchitectureSectionFields): ArchitectureAsset {
 }
 
 export function isImageMissing(asset: ArchitectureAsset | null) {
-  return !asset || asset.placeholder || !asset.url.trim();
+  // Infer can leave the placeholder flag set after saving an image URL.
+  return !asset?.url.trim();
 }
 
 export function imageKindOf(path: string): ArchitectureImageKind {

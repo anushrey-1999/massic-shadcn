@@ -249,7 +249,7 @@ export function AssetView({
   const [failedUrl, setFailedUrl] = useState<string>();
   const [graphicUrl, setGraphicUrl] = useState<string>();
   const url = asset?.url ? resolveUrl(asset.url, site, true) : undefined;
-  if (!url || asset?.placeholder || failedUrl === url) {
+  if (!url || failedUrl === url) {
     return (
       <span className={cn(
         "rounded-lg bg-muted text-sm text-muted-foreground",

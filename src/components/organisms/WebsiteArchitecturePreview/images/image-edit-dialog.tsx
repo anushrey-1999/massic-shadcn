@@ -60,7 +60,7 @@ export function ImageEditDialog({
 }) {
   const video = slot.kind === "video";
   const asset = slot.asset;
-  const current = asset && !asset.placeholder && asset.url.trim() ? asset : null;
+  const current = asset?.url.trim() ? asset : null;
   const setDraft = draft && draft.kind !== "remove" ? draft : undefined;
   const canRemove = Boolean(asset && onRemove && sectionImageRemovable(slot.registryId, slot.path));
   const [source, setSource] = useState<Source>(video || setDraft ? "link" : "upload");

@@ -1,3 +1,4 @@
+import { formatComparisonDates, type AnalyticsComparisonMode } from "@/utils/analytics-comparison";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/hooks/use-api";
 import { resolveGatedLoading, useGoogleDataGate } from "@/hooks/use-business-connections";
@@ -13,6 +14,7 @@ interface GscV2Response {
       previousStart: string;
       previousEnd: string;
     };
+    previousAvailable?: boolean;
     current: Array<{
       keys?: string[];
       pos1_3?: number;
@@ -31,7 +33,8 @@ interface GscV2Response {
 export interface PositionCardData {
   label: string;
   value: number;
-  change: number;
+  change: number | null;
+  comparisonDates?: string;
   key: string;
 }
 
@@ -72,7 +75,8 @@ function toShareChangePercent(currentShare: number, previousShare: number): numb
 export function useTotalQueries(
   businessUniqueId: string | null,
   website: string | null,
-  period: TimePeriodValue = "3 months"
+  period: TimePeriodValue = "3 months",
+  comparisonMode?: AnalyticsComparisonMode,
 ) {
   const gate = useGoogleDataGate(businessUniqueId, "gsc");
   const [visibleLines, setVisibleLines] = useState<Record<string, boolean>>({
@@ -88,7 +92,7 @@ export function useTotalQueries(
     error,
     refetch,
   } = useQuery<GscV2Response>({
-    queryKey: ["overview-position-ranges-v2", businessUniqueId, website, period],
+    queryKey: ["overview-position-ranges-v2", businessUniqueId, website, period, comparisonMode],
     queryFn: async () => {
       if (!businessUniqueId || !website) {
         throw new Error("Missing business ID or website");
@@ -97,6 +101,8 @@ export function useTotalQueries(
       return api.post<GscV2Response>("/analytics/gsc/analytics-v2", "node", {
         dimension: "position-ranges",
         period,
+        comparisonMode,
+        ...(comparisonMode ? { businessUniqueId } : {}),
         site_url: website,
       });
     },
@@ -151,7 +157,8 @@ export function useTotalQueries(
     const previousTotal = previousPos1_3 + previousPos4_20 + previousPos20_plus;
 
     const days = currentRows.length || 1;
-    const previousDays = previousRows.length || 1;
+    const previousAvailable = !comparisonMode || (rawData?.data?.previousAvailable ?? previousRows.length > 0);
+    const comparisonDates = comparisonMode ? formatComparisonDates(rawData?.data?.ranges) : undefined;
 
     const avgCurrent1_3 = Math.floor(currentPos1_3 / days);
     const avgCurrent4_20 = Math.floor(currentPos4_20 / days);
@@ -178,22 +185,25 @@ export function useTotalQueries(
         key: "pos1_3",
         label: "Pos 1-3",
         value: avgCurrent1_3,
-        change: trend1_3,
+        change: previousAvailable ? trend1_3 : null,
+        comparisonDates,
       },
       {
         key: "pos4_20",
         label: "Pos 4-20",
         value: avgCurrent4_20,
-        change: trend4_20,
+        change: previousAvailable ? trend4_20 : null,
+        comparisonDates,
       },
       {
         key: "pos20_plus",
         label: "Pos 20+",
         value: avgCurrent20_plus,
-        change: trend20_plus,
+        change: previousAvailable ? trend20_plus : null,
+        comparisonDates,
       },
     ];
-  }, [rawData?.data?.current, rawData?.data?.previous]);
+  }, [rawData, comparisonMode]);
 
   const normalizedChartData = useMemo(() => {
     if (chartData.length === 0) return [];

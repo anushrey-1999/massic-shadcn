@@ -1,5 +1,6 @@
 "use client";
 
+import { formatComparisonDates, getAnalyticsChange, type AnalyticsComparisonMode } from "@/utils/analytics-comparison";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -95,23 +96,10 @@ const SESSION_COLORS = {
   organicSessions: CHART_SERIES_COLORS.sessions,
 };
 
-function metricChange(
-  current: number | null,
-  previous: number | null,
-  rate = false,
-) {
-  if (current === null || previous === null) return { change: undefined };
-  const change = rate
-    ? (current - previous) * 100
-    : previous > 0
-      ? ((current - previous) / previous) * 100
-      : current > 0
-        ? 1
-        : 0;
+function metricChange(current: number | null, previous: number | null, rate = false) {
   return {
-    change: Number(change.toFixed(1)),
+    change: getAnalyticsChange(current, previous, { percentagePoints: rate, decimals: 1 }),
     changeUnit: rate ? ("pp" as const) : ("%" as const),
-    changeLabel: !rate && previous === 0 && current > 0 ? "New" : undefined,
   };
 }
 
@@ -119,6 +107,7 @@ function metricCell(
   current: number | null,
   previous?: number | null,
   rate = false,
+  comparisonDates?: string,
 ): DataTableMetricCell {
   return {
     value: rate ? percent(current) : count(current ?? 0),
@@ -126,6 +115,7 @@ function metricCell(
     previousValue:
       previous == null ? undefined : rate ? previous * 100 : previous,
     ...(previous === undefined ? {} : metricChange(current, previous, rate)),
+    comparisonDates,
   };
 }
 
@@ -253,6 +243,7 @@ function ReportTable({
 interface AITrafficSectionProps {
   businessId: string | null;
   period: TimePeriodValue;
+  comparisonMode?: AnalyticsComparisonMode;
   groupBy: AnalyticsGroupBy;
   scopeRevision: number;
   onAvailableGroupingsChange: (options: AnalyticsGroupBy[]) => void;
@@ -263,6 +254,7 @@ interface AITrafficSectionProps {
 export function AITrafficSection({
   businessId,
   period,
+  comparisonMode = "previous_period",
   groupBy,
   scopeRevision,
   onAvailableGroupingsChange,
@@ -315,10 +307,14 @@ export function AITrafficSection({
     expanded === "pages",
     pageSort,
     pageScope,
+    comparisonMode,
   );
   const { overview, sources, landingPages, expandedPages, goals, gate } =
     reports;
   const data = overview.data?.data;
+  const comparisonDates = formatComparisonDates(data?.ranges);
+  const previous = data?.previousAvailable === false ? null : data?.previous;
+  const sourceComparisonDates = formatComparisonDates(sources.data?.data.ranges);
 
   useEffect(() => {
     setPage(0);
@@ -365,9 +361,9 @@ export function AITrafficSection({
     return (a.current[key] - b.current[key]) * (sourceSort.direction === "desc" ? -1 : 1);
   }).map((row) => ({
     key: row.name,
-    sessions: metricCell(row.current.sessions, row.previous.sessions),
+    sessions: metricCell(row.current.sessions, row.previousAvailable === false ? null : row.previous.sessions, false, sourceComparisonDates),
     share: percent(row.share),
-    goals: metricCell(row.current.goals, row.previous.goals),
+    goals: metricCell(row.current.goals, row.previousAvailable === false ? null : row.previous.goals, false, sourceComparisonDates),
   }));
   const pageRows = (landingPages.data?.data.rows || []).map((row) => ({
     key: row.page,
@@ -390,22 +386,28 @@ export function AITrafficSection({
         key: channel === "ai" ? "AI Assistant" : "Organic Search",
         sessions: metricCell(
           data.current[channel].sessions,
-          data.previous[channel].sessions,
+          previous?.[channel].sessions ?? null,
+          false,
+          comparisonDates,
         ),
         engagement: metricCell(
           data.current[channel].engagementRate,
-          data.previous[channel].engagementRate,
-          true,
-        ),
+          previous?.[channel].engagementRate ?? null,
+            true,
+          comparisonDates,
+          ),
         goals: metricCell(
           data.current[channel].goals,
-          data.previous[channel].goals,
+          previous?.[channel].goals ?? null,
+          false,
+          comparisonDates,
         ),
         goalRate: metricCell(
           data.current[channel].sessionGoalRate,
-          data.previous[channel].sessionGoalRate,
-          true,
-        ),
+          previous?.[channel].sessionGoalRate ?? null,
+            true,
+          comparisonDates,
+          ),
       }))
     : [];
 
@@ -436,13 +438,13 @@ export function AITrafficSection({
         {
           label: "AI sessions",
           value: count(data.current.ai.sessions),
-          ...metricChange(data.current.ai.sessions, data.previous.ai.sessions),
+          ...metricChange(data.current.ai.sessions, previous?.ai.sessions ?? null),
           help: "Sessions classified by Google Analytics as AI Assistant.",
         },
         {
           label: "Share of total traffic",
           value: percent(data.current.aiShare),
-          ...metricChange(data.current.aiShare, data.previous.aiShare, true),
+          ...metricChange(data.current.aiShare, previous?.aiShare ?? null, true),
           help: pageScope
             ? "AI sessions divided by all sessions that started on this page in the same dates."
             : "AI sessions divided by all sessions in the same dates and GA4 page scope.",
@@ -450,7 +452,7 @@ export function AITrafficSection({
         {
           label: "AI goals",
           value: count(data.current.ai.goals),
-          ...metricChange(data.current.ai.goals, data.previous.ai.goals),
+          ...metricChange(data.current.ai.goals, previous?.ai.goals ?? null),
           help: "GA4 key events. Repeated events can occur in one session; these are not unique leads.",
         },
         {
@@ -458,7 +460,7 @@ export function AITrafficSection({
           value: percent(data.current.ai.sessionGoalRate),
           ...metricChange(
             data.current.ai.sessionGoalRate,
-            data.previous.ai.sessionGoalRate,
+            previous?.ai.sessionGoalRate ?? null,
             true,
           ),
           help: "Percentage of AI Assistant sessions with at least one GA4 key event.",
@@ -517,12 +519,13 @@ export function AITrafficSection({
                         value={metric.value}
                         change={metric.change}
                         changeUnit={metric.changeUnit}
-                        changeLabel={metric.changeLabel}
+                        comparisonDates={comparisonDates}
                       />
                     </div>
                   </TooltipTrigger>
                   <TooltipContent className="max-w-72">
-                    {metric.help} Compared with the previous period.
+                    {metric.help}
+                    {metric.change != null && ` Compared with ${comparisonDates ?? "the previous period"}.`}
                   </TooltipContent>
                 </Tooltip>
               ))}
@@ -552,7 +555,7 @@ export function AITrafficSection({
                           : "Organic Search sessions";
                       const change = metricChange(
                         data.current[channel].sessions,
-                        data.previous[channel].sessions,
+                        previous?.[channel].sessions ?? null,
                       );
                       return {
                         key,
@@ -565,8 +568,8 @@ export function AITrafficSection({
                         ),
                         color: SESSION_COLORS[key],
                         value: count(data.current[channel].sessions),
-                        change: change.change ?? 0,
-                        changeLabel: change.changeLabel,
+                        change: change.change,
+                        comparisonDates,
                         checked: lines[key],
                       };
                     })

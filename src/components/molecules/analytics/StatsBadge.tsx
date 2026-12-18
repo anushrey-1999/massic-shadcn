@@ -4,7 +4,8 @@ import { cn } from "@/lib/utils"
 import { Plus, Minus } from "lucide-react"
 
 interface StatsBadgeProps {
-  value: number
+  value?: number | null
+  comparisonDates?: string
   className?: string
   valueClassName?: string
   showIcon?: boolean
@@ -19,7 +20,10 @@ function formatValue(value: number, unit: "%" | "pp", label?: string): React.Rea
   return `${Math.abs(value)}${unit === "pp" ? " pp" : "%"}`
 }
 
-export function StatsBadge({ value, className, valueClassName, showIcon = true, variant = "pill", unit = "%", label }: StatsBadgeProps) {
+export function StatsBadge({ value, className, valueClassName, showIcon = true, variant = "pill", unit = "%", label, comparisonDates }: StatsBadgeProps) {
+  if (value == null) return null
+  const title = comparisonDates ? `Compared with ${comparisonDates}` : undefined
+
   const isPositive = value > 0
   const isNegative = value < 0
   const isNeutral = value === 0
@@ -42,6 +46,7 @@ export function StatsBadge({ value, className, valueClassName, showIcon = true, 
 
     return (
       <span
+        title={title}
         className={cn(
           wrapperClassName,
           className
@@ -72,6 +77,7 @@ export function StatsBadge({ value, className, valueClassName, showIcon = true, 
 
   return (
     <span
+      title={title}
       className={cn(
         "inline-flex items-baseline text-general-muted-foreground text-xs leading-none",
         className

@@ -1,5 +1,6 @@
 "use client";
 
+import type { AnalyticsComparisonMode } from "@/utils/analytics-comparison";
 import { Typography } from "@/components/ui/typography";
 import {
   ChartNoAxesCombined,
@@ -24,10 +25,15 @@ import { useMemo, useState } from "react";
 
 interface ConversionSectionProps {
   period?: TimePeriodValue;
+  comparisonMode?: AnalyticsComparisonMode;
   ga4TrafficScope?: GA4TrafficScope;
 }
 
-const ConversionSection = ({ period = "3 months", ga4TrafficScope = "all" }: ConversionSectionProps) => {
+const ConversionSection = ({
+  period = "3 months",
+  ga4TrafficScope = "all",
+  comparisonMode,
+}: ConversionSectionProps) => {
   const pathname = usePathname();
   const profiles = useBusinessStore((state) => state.profiles);
 
@@ -51,7 +57,7 @@ const ConversionSection = ({ period = "3 months", ga4TrafficScope = "all" }: Con
     handleGoalsSort,
     loadingState,
     hasGoalsData,
-  } = useGA4Analytics(businessUniqueId, website, period, ga4TrafficScope);
+  } = useGA4Analytics(businessUniqueId, website, period, ga4TrafficScope, comparisonMode);
 
   const [goalsModalOpen, setGoalsModalOpen] = useState(false);
   const showGoalsLoader = loadingState.goals && !hasGoalsData;
@@ -123,11 +129,13 @@ const ConversionSection = ({ period = "3 months", ga4TrafficScope = "all" }: Con
               clicksMetric={{
                 value: sessionsMetric.value,
                 change: sessionsMetric.change,
+                comparisonDates: sessionsMetric.comparisonDates,
                 icon: "clicks",
               }}
               goalsMetric={{
                 value: goalsMetric.value,
                 change: goalsMetric.change,
+                comparisonDates: goalsMetric.comparisonDates,
                 icon: "goals",
               }}
               data={normalizedChartData}

@@ -1,5 +1,6 @@
 "use client";
 
+import type { AnalyticsComparisonMode } from "@/utils/analytics-comparison";
 import { Typography } from "@/components/ui/typography";
 import { ListChecks, Eye, TrendingUp, TrendingDown, ListOrdered } from "lucide-react";
 import React, { useCallback, useMemo, useState } from "react";
@@ -19,12 +20,14 @@ import { usePathname } from "next/navigation";
 
 interface SourcesSectionProps {
   period?: TimePeriodValue;
+  comparisonMode?: AnalyticsComparisonMode;
   hideChannelsChart?: boolean;
   ga4TrafficScope?: GA4TrafficScope;
 }
 
 const SourcesSection = ({
   period = "3 months",
+  comparisonMode,
   hideChannelsChart = false,
   ga4TrafficScope = "all",
 }: SourcesSectionProps) => {
@@ -53,7 +56,7 @@ const SourcesSection = ({
     loadingState,
     hasTopSourcesData,
     hasChannelsData,
-  } = useGA4Analytics(businessUniqueId, website, period, ga4TrafficScope);
+  } = useGA4Analytics(businessUniqueId, website, period, ga4TrafficScope, comparisonMode);
 
   const [topSourcesModalOpen, setTopSourcesModalOpen] = useState(false);
   const showTopSourcesLoader = loadingState.topSources && !hasTopSourcesData;

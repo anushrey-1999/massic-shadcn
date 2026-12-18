@@ -29,6 +29,7 @@ interface AnalyticsToolbarProps {
   ga4ScopeTitle?: string;
 
   periodSelector: ReactNode;
+  periodTooltip?: string;
   /** Active deepdive filter chips, rendered as part of the viewing tier. */
   filterChips?: ReactNode;
 
@@ -70,6 +71,7 @@ export function AnalyticsToolbar({
   ga4ScopePath,
   ga4ScopeTitle,
   periodSelector,
+  periodTooltip = "Period and grouping",
   filterChips,
   onPrimaryDrivers,
   onViewReports,
@@ -154,7 +156,7 @@ export function AnalyticsToolbar({
               <div className="inline-flex cursor-pointer items-center">{periodSelector}</div>
             </TooltipTrigger>
             <TooltipContent side="top" sideOffset={8}>
-              Period and grouping
+              {periodTooltip}
             </TooltipContent>
           </Tooltip>
           {showKeywordScope ? (

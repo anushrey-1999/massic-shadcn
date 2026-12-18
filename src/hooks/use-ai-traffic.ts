@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/hooks/use-api";
 import { useGoogleDataGate } from "@/hooks/use-business-connections";
+import type { AnalyticsComparisonMode } from "@/utils/analytics-comparison";
 import type { TimePeriodValue } from "@/utils/analytics-period";
 import type { AnalyticsChartRange } from "@/utils/analytics-chart-grouping";
 
@@ -23,6 +24,7 @@ export interface AIOverview {
   ranges: AnalyticsChartRange;
   current: ChannelPeriod;
   previous: ChannelPeriod;
+  previousAvailable?: boolean;
   daily: { date: string; aiSessions: number; organicSessions: number }[];
 }
 export interface AISource {
@@ -31,6 +33,7 @@ export interface AISource {
   share: number | null;
   current: AITrafficMetrics;
   previous: AITrafficMetrics;
+  previousAvailable?: boolean;
 }
 export interface AISourceAudit extends Omit<AISource, "share"> {
   medium: string;
@@ -95,6 +98,7 @@ function useAIReport<S extends keyof AIReports>(
   enabled: boolean,
   pagination?: { offset: number; limit: number } & Partial<AILandingPageSort>,
   pageScope?: AIPageScope,
+  comparisonMode?: AnalyticsComparisonMode,
 ) {
   return useQuery<AIResponse<AIReports[S]>, Error>({
     queryKey: [
@@ -105,6 +109,7 @@ function useAIReport<S extends keyof AIReports>(
       section,
       pagination,
       pageScope,
+      comparisonMode,
     ],
     queryFn: async () => {
       const response = await api.post<AIResponse<AIReports[S]>>(
@@ -113,6 +118,7 @@ function useAIReport<S extends keyof AIReports>(
         {
           businessUniqueId,
           ...(pageScope ? pageScope : { period }),
+          comparisonMode,
           section,
           ...pagination,
         },
@@ -141,6 +147,7 @@ export function useAITraffic(
   pagesOpen: boolean,
   pageSort: AILandingPageSort,
   pageScope?: AIPageScope,
+  comparisonMode?: AnalyticsComparisonMode,
 ) {
   const gate = useGoogleDataGate(businessUniqueId, "ga4");
   const overview = useAIReport(
@@ -151,6 +158,7 @@ export function useAITraffic(
     gate.enabled,
     undefined,
     pageScope,
+    comparisonMode,
   );
   const sources = useAIReport(
     "sources",
@@ -160,6 +168,7 @@ export function useAITraffic(
     gate.enabled,
     undefined,
     pageScope,
+    comparisonMode,
   );
   const landingPages = useAIReport(
     "landing_pages",

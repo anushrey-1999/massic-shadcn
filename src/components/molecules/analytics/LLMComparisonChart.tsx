@@ -7,7 +7,6 @@ interface LLMData {
   name: string
   icon: ReactNode
   value: number
-  change: number
   color: string
   rawValue?: number
 }

@@ -697,7 +697,7 @@ export function AnalyticsTemplate() {
                 : null
             }
             ga4ScopeTitle={analyticsScopeLabel(currentGa4Scope)}
-            periodTooltip={isGoogleAiView ? "Period and grouping" : "Period, grouping, and comparison"}
+            periodTooltip="Period, grouping, and comparison"
             periodSelector={
               <PeriodSelector
                 value={selectedPeriod}
@@ -707,10 +707,10 @@ export function AnalyticsTemplate() {
                 disabledGroupByOptions={ALL_GROUP_BY_OPTIONS.filter(
                   (option) => !availableGroupByOptions.includes(option)
                 )}
-                comparison={isGoogleAiView ? undefined : {
+                comparison={{
                   value: comparisonMode,
                   onValueChange: setComparisonMode,
-                  disabled: isAiTrafficView ? isGa4DataBlocked : isToolbarDataBlocked,
+                  disabled: !isGoogleAiView && (isAiTrafficView ? isGa4DataBlocked : isToolbarDataBlocked),
                 }}
                 className="w-auto cursor-pointer"
                 ingestionActive={!isAiTab && isGscIngestionActive}
@@ -854,6 +854,7 @@ export function AnalyticsTemplate() {
                   <GoogleAiVisibilitySection
                     businessId={businessId}
                     period={selectedPeriod}
+                    comparisonMode={comparisonMode}
                     groupBy={groupBy}
                     visibleLines={gscAiVisibleLines}
                     filters={filtersForApi}

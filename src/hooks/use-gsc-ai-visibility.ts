@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/hooks/use-api";
 import { useGoogleDataGate } from "@/hooks/use-business-connections";
 import type { TimePeriodValue } from "@/utils/analytics-period";
+import type { AnalyticsComparisonMode } from "@/utils/analytics-comparison";
 import type { DeepdiveApiFilter } from "@/hooks/use-organic-deepdive-filters";
 
 export type GscAiSurface = "web";
@@ -127,6 +128,7 @@ interface GscAiVisibilityResponse {
 export interface UseGscAiVisibilityParams {
   businessUniqueId: string | null;
   period: TimePeriodValue;
+  comparisonMode?: AnalyticsComparisonMode;
   surface?: GscAiSurface;
   filters?: DeepdiveApiFilter[];
   search?: string;
@@ -142,6 +144,7 @@ export interface UseGscAiVisibilityParams {
 export function useGscAiVisibility({
   businessUniqueId,
   period,
+  comparisonMode = "previous_period",
   surface = "web",
   filters = [],
   search = "",
@@ -160,6 +163,7 @@ export function useGscAiVisibility({
       "gsc-ai-visibility",
       businessUniqueId,
       period,
+      comparisonMode,
       surface,
       filters,
       search,
@@ -177,6 +181,7 @@ export function useGscAiVisibility({
         {
           businessUniqueId,
           period,
+          comparisonMode,
           surface,
           filters,
           search: search || undefined,

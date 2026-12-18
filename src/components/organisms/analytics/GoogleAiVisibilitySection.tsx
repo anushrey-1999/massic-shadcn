@@ -23,10 +23,13 @@ import {
 } from "recharts";
 import {
   useGscAiVisibility,
+  type GscAiContentGroupRow,
+  type GscAiPageRow,
   type GscAiSortKey,
   type GscAiTableFilter,
 } from "@/hooks/use-gsc-ai-visibility";
 import type { TimePeriodValue } from "@/utils/analytics-period";
+import { formatComparisonDates, type AnalyticsComparisonMode } from "@/utils/analytics-comparison";
 import type {
   DeepdiveApiFilter,
   DeepdiveFilter,
@@ -40,7 +43,6 @@ import {
   type GroupedAnalyticsChartPoint,
 } from "@/utils/analytics-chart-grouping";
 import { ANALYTICS_CHART_STYLE, CHART_SERIES_COLORS } from "@/utils/analytics-metrics";
-import { calculateTrend } from "@/utils/gsc-deepdive-utils";
 import { MetricCard } from "@/components/molecules/analytics/MetricCard";
 import { ChartLegend } from "@/components/molecules/analytics/ChartLegend";
 import { ChartOverlayToggle } from "@/components/molecules/analytics/ChartOverlayToggle";
@@ -62,6 +64,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 interface GoogleAiVisibilitySectionProps {
   businessId: string | null;
   period: TimePeriodValue;
+  comparisonMode: AnalyticsComparisonMode;
   groupBy: AnalyticsGroupBy;
   visibleLines: Record<string, boolean>;
   filters?: DeepdiveApiFilter[];
@@ -104,16 +107,6 @@ function formatCtr(value: number | null | undefined): string {
   return `${(value * 100).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`;
 }
 
-function getSignedChange(current: number, previous: number): number {
-  const trend = calculateTrend(current, previous);
-  if (trend.isInfinity) {
-    return current > 0 ? Infinity : 0;
-  }
-  if (trend.trend === "down") return -trend.value;
-  if (trend.trend === "up") return trend.value;
-  return 0;
-}
-
 function normalizePageForDisplay(value: string): string {
   const raw = String(value || "").trim();
   if (!raw) return "/";
@@ -144,36 +137,40 @@ function normalizeToZeroHundred(value: number, min: number, max: number): number
   return Math.max(0, Math.min(100, normalized * 100));
 }
 
-function toCountMetricCell(current: number, previous: number): DataTableMetricCell {
+function toVisibilityMetricCells(
+  row: GscAiPageRow | GscAiContentGroupRow,
+  comparisonDates?: string,
+): Record<"impressions" | "clicks" | "ctr", DataTableMetricCell> {
   return {
-    value: formatNumber(current),
-    rawValue: current,
-    previousValue: previous,
-    change: getSignedChange(current, previous),
-  };
-}
-
-function toCtrMetricCell(
-  currentCtr: number | null,
-  previousCtr: number | null
-): DataTableMetricCell {
-  const hasChange = currentCtr !== null && previousCtr !== null;
-  const changePp = hasChange
-    ? Number(((currentCtr - previousCtr) * 100).toFixed(1))
-    : undefined;
-  return {
-    value: formatCtr(currentCtr),
-    rawValue: currentCtr === null ? undefined : Number((currentCtr * 100).toFixed(1)),
-    previousValue:
-      previousCtr === null ? undefined : Number((previousCtr * 100).toFixed(1)),
-    change: changePp,
-    changeUnit: changePp !== undefined ? "pp" : undefined,
+    impressions: {
+      value: formatNumber(row.impressions),
+      rawValue: row.impressions,
+      previousValue: row.previousImpressions,
+      change: row.impressionsChangePct,
+      comparisonDates,
+    },
+    clicks: {
+      value: formatNumber(row.clicks),
+      rawValue: row.clicks,
+      previousValue: row.previousClicks,
+      change: row.clicksChangePct,
+      comparisonDates,
+    },
+    ctr: {
+      value: formatCtr(row.ctr),
+      rawValue: row.ctr === null ? undefined : row.ctr * 100,
+      previousValue: row.previousCtr === null ? undefined : row.previousCtr * 100,
+      change: row.ctrChangePp,
+      changeUnit: "pp",
+      comparisonDates,
+    },
   };
 }
 
 export function GoogleAiVisibilitySection({
   businessId,
   period,
+  comparisonMode,
   groupBy,
   visibleLines,
   filters = [],
@@ -197,11 +194,12 @@ export function GoogleAiVisibilitySection({
   useEffect(() => {
     setModalPage(0);
     setExpanded(null);
-  }, [businessId, period, filters]);
+  }, [businessId, period, comparisonMode, filters]);
 
   const summaryQuery = useGscAiVisibility({
     businessUniqueId: businessId,
     period,
+    comparisonMode,
     surface: "web",
     filters,
     include: ["summary"],
@@ -210,6 +208,7 @@ export function GoogleAiVisibilitySection({
   const contentGroupsQuery = useGscAiVisibility({
     businessUniqueId: businessId,
     period,
+    comparisonMode,
     surface: "web",
     filters,
     tableFilter: cgFilter,
@@ -221,6 +220,7 @@ export function GoogleAiVisibilitySection({
   const pagesQuery = useGscAiVisibility({
     businessUniqueId: businessId,
     period,
+    comparisonMode,
     surface: "web",
     filters,
     tableFilter: pageFilter,
@@ -234,6 +234,7 @@ export function GoogleAiVisibilitySection({
   const expandedPagesQuery = useGscAiVisibility({
     businessUniqueId: businessId,
     period,
+    comparisonMode,
     surface: "web",
     filters,
     tableFilter: pageFilter,
@@ -246,6 +247,10 @@ export function GoogleAiVisibilitySection({
   });
 
   const data = summaryQuery.data?.data;
+  const previousRange = (data ?? pagesQuery.data?.data ?? contentGroupsQuery.data?.data)?.ranges.previous;
+  const comparisonDates = previousRange
+    ? formatComparisonDates({ previousStart: previousRange.start, previousEnd: previousRange.end })
+    : undefined;
   const gate = summaryQuery.gate;
 
   const availableGroupings = useMemo(
@@ -463,22 +468,18 @@ export function GoogleAiVisibilitySection({
       key: row.name,
       _rawKey: row.key,
       _source: row.source,
-      impressions: toCountMetricCell(row.impressions, row.previousImpressions),
-      clicks: toCountMetricCell(row.clicks, row.previousClicks),
-      ctr: toCtrMetricCell(row.ctr, row.previousCtr),
+      ...toVisibilityMetricCells(row, comparisonDates),
     }));
-  }, [contentGroupsQuery.data]);
+  }, [contentGroupsQuery.data, comparisonDates]);
 
   const mapPageRows = useCallback(
     (rows: NonNullable<typeof pagesQuery.data>["data"]["pages"]["rows"]): DataTableRow[] =>
       rows.map((row) => ({
         key: normalizePageForDisplay(row.page),
         _rawKey: row.page,
-        impressions: toCountMetricCell(row.impressions, row.previousImpressions),
-        clicks: toCountMetricCell(row.clicks, row.previousClicks),
-        ctr: toCtrMetricCell(row.ctr, row.previousCtr),
+        ...toVisibilityMetricCells(row, comparisonDates),
       })),
-    []
+    [comparisonDates]
   );
 
   const pageRows = useMemo(
@@ -559,18 +560,11 @@ export function GoogleAiVisibilitySection({
   );
 
   const currentImpressions = data?.totals?.current.impressions ?? 0;
-  const previousImpressions = data?.totals?.previous.impressions ?? 0;
   const currentClicks = data?.totals?.current.clicks ?? 0;
-  const previousClicks = data?.totals?.previous.clicks ?? 0;
   const currentCtr = data?.totals?.current.ctr ?? null;
-  const previousCtr = data?.totals?.previous.ctr ?? null;
-
-  const impressionsChange = getSignedChange(currentImpressions, previousImpressions);
-  const clicksChange = getSignedChange(currentClicks, previousClicks);
-  const ctrChangePp =
-    currentCtr !== null && previousCtr !== null
-      ? Number(((currentCtr - previousCtr) * 100).toFixed(1))
-      : undefined;
+  const impressionsChange = data?.totals?.changes.impressionsPct;
+  const clicksChange = data?.totals?.changes.clicksPct;
+  const ctrChangePp = data?.totals?.changes.ctrPp;
 
   const hasChartData = chartDataToRender.some((point) => point.gscAvailable !== false);
 
@@ -584,6 +578,7 @@ export function GoogleAiVisibilitySection({
             color: CHART_SERIES_COLORS.impressions,
             value: formatNumber(currentImpressions),
             change: impressionsChange,
+            comparisonDates,
             checked: true,
           },
         ]
@@ -597,6 +592,7 @@ export function GoogleAiVisibilitySection({
             color: CHART_SERIES_COLORS.clicks,
             value: formatNumber(currentClicks),
             change: clicksChange,
+            comparisonDates,
             checked: true,
           },
         ]
@@ -665,18 +661,21 @@ export function GoogleAiVisibilitySection({
                 value={formatNumber(currentImpressions)}
                 change={impressionsChange}
                 changeUnit="%"
+                comparisonDates={comparisonDates}
               />
               <MetricCard
                 label="Clicks"
                 value={formatNumber(currentClicks)}
                 change={clicksChange}
                 changeUnit="%"
+                comparisonDates={comparisonDates}
               />
               <MetricCard
                 label="CTR"
                 value={formatCtr(currentCtr)}
                 change={ctrChangePp}
-                changeUnit={ctrChangePp !== undefined ? "pp" : undefined}
+                changeUnit="pp"
+                comparisonDates={comparisonDates}
               />
             </div>
 

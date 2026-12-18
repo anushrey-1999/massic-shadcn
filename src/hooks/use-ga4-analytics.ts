@@ -1,3 +1,4 @@
+import { formatComparisonDates, getAnalyticsChange, type AnalyticsComparisonMode } from "@/utils/analytics-comparison"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@/hooks/use-api"
 import { resolveGatedLoading, useGoogleDataGate } from "@/hooks/use-business-connections"
@@ -24,6 +25,7 @@ interface V2Response<T = any> {
     ranges: V2Ranges
     current: T[]
     previous: T[]
+    previousAvailable?: boolean
   }
 }
 
@@ -46,8 +48,8 @@ export interface GA4TableDataFormatted {
   key: string
   rawKey?: string
   source?: ContentGroupFilterSource
-  sessions: { value: string | number; change: number; rawValue: number; previousValue: number }
-  goals: { value: string | number; change: number; rawValue: number; previousValue: number }
+  sessions: { value: string | number; change?: number | null; rawValue: number; previousValue?: number; comparisonDates?: string }
+  goals: { value: string | number; change?: number | null; rawValue: number; previousValue?: number; comparisonDates?: string }
 }
 
 export interface GA4ChannelDataFormatted {
@@ -58,9 +60,9 @@ export interface GA4ChannelDataFormatted {
 
 export interface GA4TrackedCtaDataFormatted {
   trackedCta: string
-  users: { value: string | number; change: number; rawValue: number; previousValue: number }
-  conversionRate: { value: string | number; change: number; rawValue: number; previousValue: number }
-  goals: { value: string | number; change: number; rawValue: number; previousValue: number }
+  users: { value: string | number; change?: number | null; rawValue: number; previousValue?: number; comparisonDates?: string }
+  conversionRate: { value: string | number; change?: number | null; rawValue: number; previousValue?: number; comparisonDates?: string }
+  goals: { value: string | number; change?: number | null; rawValue: number; previousValue?: number; comparisonDates?: string }
 }
 
 interface TimescaleTableInternal {
@@ -69,10 +71,10 @@ interface TimescaleTableInternal {
   source?: ContentGroupFilterSource
   sessions: number
   goals: number
-  previousSessions: number
-  previousGoals: number
-  sessionsChange: number
-  goalsChange: number
+  previousSessions: number | null
+  previousGoals: number | null
+  sessionsChange: number | null | undefined
+  goalsChange: number | null | undefined
 }
 
 interface TrackedCtaTableInternal {
@@ -80,12 +82,12 @@ interface TrackedCtaTableInternal {
   users: number
   goals: number
   conversionRate: number
-  previousUsers: number
-  previousGoals: number
-  previousConversionRate: number
-  usersChange: number
-  goalsChange: number
-  conversionRateChange: number
+  previousUsers: number | null
+  previousGoals: number | null
+  previousConversionRate: number | null
+  usersChange: number | null | undefined
+  goalsChange: number | null | undefined
+  conversionRateChange: number | null | undefined
 }
 
 export interface GA4AnalyticsLoadingState {
@@ -181,7 +183,8 @@ function asNumber(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
-function signedChange(current: number, previous: number): number {
+function signedChange(current: number, previous: number | null, mode?: AnalyticsComparisonMode) {
+  if (mode || previous === null) return getAnalyticsChange(current, previous)
   if (previous <= 0) {
     return current > 0 ? Infinity : 0
   }
@@ -216,7 +219,7 @@ function buildTimescaleRowIdentity(row?: Ga4MetricRow): string {
   return `${source}:${rawKey.toLowerCase()}`
 }
 
-function buildTimescaleTableRows(current: Ga4MetricRow[], previous: Ga4MetricRow[]): TimescaleTableInternal[] {
+function buildTimescaleTableRows(current: Ga4MetricRow[], previous: Ga4MetricRow[], comparisonMode?: AnalyticsComparisonMode): TimescaleTableInternal[] {
   const previousMap = new Map<string, Ga4MetricRow>()
 
   for (const row of previous || []) {
@@ -231,9 +234,9 @@ function buildTimescaleTableRows(current: Ga4MetricRow[], previous: Ga4MetricRow
     const previousRow = previousMap.get(keyNormalized)
 
     const sessionsCurrent = asNumber(row?.sessions)
-    const sessionsPrevious = asNumber(previousRow?.sessions)
+    const sessionsPrevious = comparisonMode && !previousRow ? null : asNumber(previousRow?.sessions)
     const goalsCurrent = asNumber(row?.keyEvents)
-    const goalsPrevious = asNumber(previousRow?.keyEvents)
+    const goalsPrevious = comparisonMode && !previousRow ? null : asNumber(previousRow?.keyEvents)
 
     return {
       key: keyRaw,
@@ -243,8 +246,8 @@ function buildTimescaleTableRows(current: Ga4MetricRow[], previous: Ga4MetricRow
       goals: goalsCurrent,
       previousSessions: sessionsPrevious,
       previousGoals: goalsPrevious,
-      sessionsChange: signedChange(sessionsCurrent, sessionsPrevious),
-      goalsChange: signedChange(goalsCurrent, goalsPrevious),
+      sessionsChange: signedChange(sessionsCurrent, sessionsPrevious, comparisonMode),
+      goalsChange: signedChange(goalsCurrent, goalsPrevious, comparisonMode),
     }
   })
 }
@@ -253,7 +256,7 @@ function buildTrackedCtaRowIdentity(row?: Ga4MetricRow): string {
   return String(row?.keys?.[0] || "").trim().toLowerCase()
 }
 
-function buildTrackedCtaTableRows(current: Ga4MetricRow[], previous: Ga4MetricRow[]): TrackedCtaTableInternal[] {
+function buildTrackedCtaTableRows(current: Ga4MetricRow[], previous: Ga4MetricRow[], comparisonMode?: AnalyticsComparisonMode): TrackedCtaTableInternal[] {
   const currentMap = new Map<string, Ga4MetricRow>()
   const previousMap = new Map<string, Ga4MetricRow>()
 
@@ -278,13 +281,14 @@ function buildTrackedCtaTableRows(current: Ga4MetricRow[], previous: Ga4MetricRo
     const currentRow = currentMap.get(identity)
     const previousRow = previousMap.get(identity)
     const key = String(currentRow?.keys?.[0] || previousRow?.keys?.[0] || "").trim()
+    const comparable = !comparisonMode || Boolean(currentRow && previousRow)
 
     const currentUsers = asNumber(currentRow?.activeUsers)
-    const previousUsers = asNumber(previousRow?.activeUsers)
+    const previousUsers = comparable ? asNumber(previousRow?.activeUsers) : null
     const currentGoals = asNumber(currentRow?.keyEvents)
-    const previousGoals = asNumber(previousRow?.keyEvents)
+    const previousGoals = comparable ? asNumber(previousRow?.keyEvents) : null
     const currentConversionRate = asNumber(currentRow?.conversionRate)
-    const previousConversionRate = asNumber(previousRow?.conversionRate)
+    const previousConversionRate = comparable ? asNumber(previousRow?.conversionRate) : null
 
     return {
       key,
@@ -294,9 +298,9 @@ function buildTrackedCtaTableRows(current: Ga4MetricRow[], previous: Ga4MetricRo
       previousUsers,
       previousGoals,
       previousConversionRate,
-      usersChange: signedChange(currentUsers, previousUsers),
-      goalsChange: signedChange(currentGoals, previousGoals),
-      conversionRateChange: signedChange(currentConversionRate, previousConversionRate),
+      usersChange: signedChange(currentUsers, previousUsers, comparisonMode),
+      goalsChange: signedChange(currentGoals, previousGoals, comparisonMode),
+      conversionRateChange: signedChange(currentConversionRate, previousConversionRate, comparisonMode),
     }
   }).filter((row) => row.key)
 }
@@ -305,10 +309,10 @@ function includeTimescaleRow(row: TimescaleTableInternal, filter: TableFilterTyp
   if (filter === "popular") return true
 
   if (filter === "growing") {
-    return row.sessionsChange > 0 || row.goalsChange > 0
+    return (row.sessionsChange ?? 0) > 0 || (row.goalsChange ?? 0) > 0
   }
 
-  return row.sessionsChange < 0 || row.goalsChange < 0
+  return (row.sessionsChange ?? 0) < 0 || (row.goalsChange ?? 0) < 0
 }
 
 function sortTimescaleRows(
@@ -326,10 +330,10 @@ function includeTrackedCtaRow(row: TrackedCtaTableInternal, filter: TableFilterT
   if (filter === "popular") return true
 
   if (filter === "growing") {
-    return row.usersChange > 0 || row.goalsChange > 0 || row.conversionRateChange > 0
+    return (row.usersChange ?? 0) > 0 || (row.goalsChange ?? 0) > 0 || (row.conversionRateChange ?? 0) > 0
   }
 
-  return row.usersChange < 0 || row.goalsChange < 0 || row.conversionRateChange < 0
+  return (row.usersChange ?? 0) < 0 || (row.goalsChange ?? 0) < 0 || (row.conversionRateChange ?? 0) < 0
 }
 
 function sortTrackedCtaRows(
@@ -360,12 +364,14 @@ function buildBasePayload(
   businessUniqueId: string | null,
   period: TimePeriodValue,
   website: string,
-  trafficScope: GA4TrafficScope
+  trafficScope: GA4TrafficScope,
+  comparisonMode?: AnalyticsComparisonMode,
 ) {
   return {
     businessUniqueId: businessUniqueId || undefined,
     site_url: website,
     period,
+    comparisonMode,
     traffic_scope: trafficScope,
   }
 }
@@ -374,7 +380,8 @@ export function useGA4Analytics(
   businessUniqueId: string | null,
   website: string | null,
   period: TimePeriodValue = "3 months",
-  trafficScope: GA4TrafficScope = "all"
+  trafficScope: GA4TrafficScope = "all",
+  comparisonMode?: AnalyticsComparisonMode,
 ) {
   const [goalsFilter, setGoalsFilter] = useState<TableFilterType>("popular")
   const [topSourcesFilter, setTopSourcesFilter] = useState<TableFilterType>("popular")
@@ -389,12 +396,12 @@ export function useGA4Analytics(
   const gate = useGoogleDataGate(businessUniqueId, "ga4")
   const enabled = gate.enabled && Boolean(businessUniqueId && website)
   const basePayload = useMemo(
-    () => (website ? buildBasePayload(businessUniqueId, period, website, trafficScope) : null),
-    [businessUniqueId, period, website, trafficScope]
+    () => (website ? buildBasePayload(businessUniqueId, period, website, trafficScope, comparisonMode) : null),
+    [businessUniqueId, period, website, trafficScope, comparisonMode]
   )
 
   const dateQuery = useQuery<V2Response<Ga4MetricRow>>({
-    queryKey: ["ga4-date-all", trafficScope, businessUniqueId, website, period],
+    queryKey: ["ga4-date-all", trafficScope, businessUniqueId, website, period, comparisonMode],
     queryFn: async () => {
       if (!basePayload) {
         throw new Error("Missing business ID or website")
@@ -415,7 +422,7 @@ export function useGA4Analytics(
   })
 
   const contentGroupQuery = useQuery<V2Response<Ga4MetricRow>>({
-    queryKey: ["ga4-content-group-all", trafficScope, businessUniqueId, website, period],
+    queryKey: ["ga4-content-group-all", trafficScope, businessUniqueId, website, period, comparisonMode],
     queryFn: async () => {
       if (!basePayload) {
         throw new Error("Missing business ID or website")
@@ -437,7 +444,7 @@ export function useGA4Analytics(
   })
 
   const pageQuery = useQuery<V2Response<Ga4MetricRow>>({
-    queryKey: ["ga4-page-all", trafficScope, businessUniqueId, website, period],
+    queryKey: ["ga4-page-all", trafficScope, businessUniqueId, website, period, comparisonMode],
     queryFn: async () => {
       if (!basePayload) {
         throw new Error("Missing business ID or website")
@@ -459,7 +466,7 @@ export function useGA4Analytics(
   })
 
   const trackedCtaQuery = useQuery<V2Response<Ga4MetricRow>>({
-    queryKey: ["ga4-tracked-cta", trafficScope, businessUniqueId, website, period],
+    queryKey: ["ga4-tracked-cta", trafficScope, businessUniqueId, website, period, comparisonMode],
     queryFn: async () => {
       if (!basePayload) {
         throw new Error("Missing business ID or website")
@@ -481,7 +488,7 @@ export function useGA4Analytics(
   })
 
   const sourceMediumQuery = useQuery<V2Response<Ga4MetricRow>>({
-    queryKey: ["ga4-source-medium", trafficScope, businessUniqueId, website, period],
+    queryKey: ["ga4-source-medium", trafficScope, businessUniqueId, website, period, comparisonMode],
     queryFn: async () => {
       if (!basePayload) {
         throw new Error("Missing business ID or website")
@@ -503,7 +510,7 @@ export function useGA4Analytics(
   })
 
   const channelGroupQuery = useQuery<V2Response<Ga4MetricRow>>({
-    queryKey: ["ga4-channel-group", trafficScope, businessUniqueId, website, period],
+    queryKey: ["ga4-channel-group", trafficScope, businessUniqueId, website, period, comparisonMode],
     queryFn: async () => {
       if (!basePayload) {
         throw new Error("Missing business ID or website")
@@ -533,6 +540,8 @@ export function useGA4Analytics(
 
   const dateRows = dateData.data.current
   const previousDateRows = dateData.data.previous
+  const previousAvailable = dateData.data.previousAvailable ?? previousDateRows.length > 0
+  const comparisonDates = comparisonMode ? formatComparisonDates(dateData.data.ranges) : undefined
 
   const chartData = useMemo<GA4ChartDataFormatted[]>(() => {
     return dateRows
@@ -551,41 +560,43 @@ export function useGA4Analytics(
 
   const sessionsMetric = useMemo(() => {
     const current = sumRows(dateRows, "sessions")
-    const previous = sumRows(previousDateRows, "sessions")
+    const previous = comparisonMode && !previousAvailable ? null : sumRows(previousDateRows, "sessions")
     return {
       value: formatNumber(current),
-      change: signedChange(current, previous),
+      change: signedChange(current, previous, comparisonMode),
+      comparisonDates,
     }
-  }, [dateRows, previousDateRows])
+  }, [dateRows, previousDateRows, previousAvailable, comparisonMode, comparisonDates])
 
   const goalsMetric = useMemo(() => {
     const current = sumRows(dateRows, "keyEvents")
-    const previous = sumRows(previousDateRows, "keyEvents")
+    const previous = comparisonMode && !previousAvailable ? null : sumRows(previousDateRows, "keyEvents")
     return {
       value: formatNumber(current),
-      change: signedChange(current, previous),
+      change: signedChange(current, previous, comparisonMode),
+      comparisonDates,
     }
-  }, [dateRows, previousDateRows])
+  }, [dateRows, previousDateRows, previousAvailable, comparisonMode, comparisonDates])
 
   const goalsRows = useMemo(() => {
-    return buildTrackedCtaTableRows(trackedCtaData.data.current, trackedCtaData.data.previous)
-  }, [trackedCtaData.data.current, trackedCtaData.data.previous])
+    return buildTrackedCtaTableRows(trackedCtaData.data.current, trackedCtaData.data.previous, comparisonMode)
+  }, [trackedCtaData.data.current, trackedCtaData.data.previous, comparisonMode])
 
   const contentGroupRows = useMemo(() => {
-    return buildTimescaleTableRows(contentGroupData.data.current, contentGroupData.data.previous)
-  }, [contentGroupData.data.current, contentGroupData.data.previous])
+    return buildTimescaleTableRows(contentGroupData.data.current, contentGroupData.data.previous, comparisonMode)
+  }, [contentGroupData.data.current, contentGroupData.data.previous, comparisonMode])
 
   const topPageRows = useMemo(() => {
-    return buildTimescaleTableRows(pageData.data.current, pageData.data.previous)
-  }, [pageData.data.current, pageData.data.previous])
+    return buildTimescaleTableRows(pageData.data.current, pageData.data.previous, comparisonMode)
+  }, [pageData.data.current, pageData.data.previous, comparisonMode])
 
   const sourceMediumRows = useMemo(() => {
-    return buildTimescaleTableRows(sourceMediumData.data.current, sourceMediumData.data.previous)
-  }, [sourceMediumData.data.current, sourceMediumData.data.previous])
+    return buildTimescaleTableRows(sourceMediumData.data.current, sourceMediumData.data.previous, comparisonMode)
+  }, [sourceMediumData.data.current, sourceMediumData.data.previous, comparisonMode])
 
   const channelRows = useMemo(() => {
-    return buildTimescaleTableRows(channelGroupData.data.current, channelGroupData.data.previous)
-  }, [channelGroupData.data.current, channelGroupData.data.previous])
+    return buildTimescaleTableRows(channelGroupData.data.current, channelGroupData.data.previous, comparisonMode)
+  }, [channelGroupData.data.current, channelGroupData.data.previous, comparisonMode])
 
   const goalsData = useMemo<GA4TrackedCtaDataFormatted[]>(() => {
     return sortTrackedCtaRows(
@@ -597,22 +608,25 @@ export function useGA4Analytics(
         value: formatNumber(row.users),
         change: row.usersChange,
         rawValue: row.users,
-        previousValue: row.previousUsers,
+        previousValue: row.previousUsers ?? undefined,
+        comparisonDates,
       },
       conversionRate: {
         value: formatPercent(row.conversionRate),
         change: row.conversionRateChange,
         rawValue: row.conversionRate * 100,
-        previousValue: row.previousConversionRate * 100,
+        previousValue: row.previousConversionRate === null ? undefined : row.previousConversionRate * 100,
+        comparisonDates,
       },
       goals: {
         value: formatNumber(row.goals),
         change: row.goalsChange,
         rawValue: row.goals,
-        previousValue: row.previousGoals,
+        previousValue: row.previousGoals ?? undefined,
+        comparisonDates,
       },
     }))
-  }, [goalsFilter, goalsRows, goalsSort])
+  }, [goalsFilter, goalsRows, goalsSort, comparisonDates])
 
   const topSourcesData = useMemo<GA4TableDataFormatted[]>(() => {
     return sortTimescaleRows(
@@ -626,13 +640,15 @@ export function useGA4Analytics(
         value: formatNumber(row.sessions),
         change: row.sessionsChange,
         rawValue: row.sessions,
-        previousValue: row.previousSessions,
+        previousValue: row.previousSessions ?? undefined,
+        comparisonDates,
       },
       goals: {
         value: formatNumber(row.goals),
         change: row.goalsChange,
         rawValue: row.goals,
-        previousValue: row.previousGoals,
+        previousValue: row.previousGoals ?? undefined,
+        comparisonDates,
       },
     }))
   }, [sourceMediumRows, topSourcesFilter, topSourcesSort])
@@ -647,13 +663,15 @@ export function useGA4Analytics(
         value: formatNumber(row.sessions),
         change: row.sessionsChange,
         rawValue: row.sessions,
-        previousValue: row.previousSessions,
+        previousValue: row.previousSessions ?? undefined,
+        comparisonDates,
       },
       goals: {
         value: formatNumber(row.goals),
         change: row.goalsChange,
         rawValue: row.goals,
-        previousValue: row.previousGoals,
+        previousValue: row.previousGoals ?? undefined,
+        comparisonDates,
       },
     }))
   }, [contentGroupRows, contentGroupsFilter, contentGroupsSort])
@@ -670,13 +688,15 @@ export function useGA4Analytics(
         value: formatNumber(row.sessions),
         change: row.sessionsChange,
         rawValue: row.sessions,
-        previousValue: row.previousSessions,
+        previousValue: row.previousSessions ?? undefined,
+        comparisonDates,
       },
       goals: {
         value: formatNumber(row.goals),
         change: row.goalsChange,
         rawValue: row.goals,
-        previousValue: row.previousGoals,
+        previousValue: row.previousGoals ?? undefined,
+        comparisonDates,
       },
     }))
   }, [topPageRows, topPagesFilter, topPagesSort])

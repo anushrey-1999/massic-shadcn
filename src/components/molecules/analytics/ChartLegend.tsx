@@ -9,7 +9,8 @@ interface ChartLegendItem {
   label?: string;
   icon: React.ReactNode;
   value: string;
-  change: number;
+  change?: number | null;
+  comparisonDates?: string;
   color?: string;
   checked?: boolean;
   changeLabel?: string;
@@ -69,7 +70,7 @@ export function ChartLegend({
                 {item.value}
               </span>
               <StatsBadge
-                value={item.change}
+                value={item.change} comparisonDates={item.comparisonDates}
                 label={item.changeLabel}
                 variant="big"
                 className="flex items-baseline"
@@ -110,7 +111,7 @@ export function ChartLegend({
                 {item.value}
               </span>
               <StatsBadge
-                value={item.change}
+                value={item.change} comparisonDates={item.comparisonDates}
                 variant="small"
                 valueClassName="text-[11px]"
                 className="flex items-end"
@@ -127,7 +128,8 @@ interface PositionLegendItem {
   key: string;
   label: string;
   value: number;
-  change: number;
+  change?: number | null;
+  comparisonDates?: string;
   color: string;
   checked?: boolean;
 }
@@ -162,7 +164,7 @@ export function PositionLegend({
           <div className="flex items-baseline">
             <span className="text-sm">{item.label}</span>
             <span className="text-sm font-medium">{item.value}</span>
-            <StatsBadge value={item.change} variant="plain" />
+            <StatsBadge value={item.change} comparisonDates={item.comparisonDates} variant="plain" />
           </div>
         </div>
       ))}

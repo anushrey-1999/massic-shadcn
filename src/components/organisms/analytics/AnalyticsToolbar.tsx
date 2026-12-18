@@ -154,7 +154,7 @@ export function AnalyticsToolbar({
               <div className="inline-flex cursor-pointer items-center">{periodSelector}</div>
             </TooltipTrigger>
             <TooltipContent side="top" sideOffset={8}>
-              Period and grouping
+              Period, grouping, and comparison
             </TooltipContent>
           </Tooltip>
           {showKeywordScope ? (

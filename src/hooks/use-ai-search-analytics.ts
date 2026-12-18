@@ -3,20 +3,21 @@ import { api } from "@/hooks/use-api"
 import { resolveGatedLoading, useGoogleDataGate } from "@/hooks/use-business-connections"
 import { useMemo } from "react"
 import type { TimePeriodValue } from "@/utils/analytics-period"
+import { formatComparisonDates, type AnalyticsComparisonMode } from "@/utils/analytics-comparison"
 
 export type { TimePeriodValue }
 
 interface AITrendValue {
   Total: string
-  Diff: string
-  Trend: "up" | "down"
+  Diff: string | null
+  Trend: "up" | "down" | null
 }
 
 interface AISourceData {
   Source: string
   Total: string
-  Diff: string
-  Trend: "up" | "down"
+  Diff: string | null
+  Trend: "up" | "down" | null
 }
 
 interface AITimeSeriesPoint {
@@ -28,6 +29,7 @@ interface AISearchApiResponse {
   err?: boolean
   message?: string
   data?: string
+  ranges?: { previousStart: string; previousEnd: string }
 }
 
 interface AISearchParsedData {
@@ -41,7 +43,8 @@ interface AISearchParsedData {
 export interface AITrafficMetric {
   label: string
   value: string | number
-  change: number
+  change: number | null
+  comparisonDates?: string
 }
 
 export interface AIChartDataPoint {
@@ -52,7 +55,7 @@ export interface AIChartDataPoint {
 export interface AISourceFormatted {
   name: string
   value: number
-  change: number
+  change: number | null
   color: string
 }
 
@@ -73,10 +76,11 @@ const DEFAULT_AI_SOURCES = [
   { key: "bing.com/chat", name: "Bing", color: "#00A4EF" },
 ]
 
-function parsePercentageChange(diff: string, trend: "up" | "down"): number {
-  if (!diff) return 0
+function parsePercentageChange(diff: string | null, trend: "up" | "down" | null): number | null {
+  if (!diff || !trend) return null
   const numericValue = parseFloat(diff.replace("%", ""))
-  const value = isNaN(numericValue) ? 0 : Math.round(numericValue)
+  if (!Number.isFinite(numericValue)) return null
+  const value = Math.round(numericValue)
   return trend === "down" ? -value : value
 }
 
@@ -104,7 +108,8 @@ function getSourceColor(source: string): string {
 export function useAISearchAnalytics(
   businessUniqueId: string | null,
   website: string | null,
-  period: TimePeriodValue = "3 months"
+  period: TimePeriodValue = "3 months",
+  comparisonMode: AnalyticsComparisonMode = "previous_period",
 ) {
   const gate = useGoogleDataGate(businessUniqueId, "ga4")
 
@@ -115,7 +120,7 @@ export function useAISearchAnalytics(
     error,
     refetch,
   } = useQuery<AISearchApiResponse>({
-    queryKey: ["ai-search-analytics", businessUniqueId, website, period],
+    queryKey: ["ai-search-analytics", businessUniqueId, website, period, comparisonMode],
     queryFn: async () => {
       if (!businessUniqueId || !website) {
         throw new Error("Missing business ID or website")
@@ -126,6 +131,7 @@ export function useAISearchAnalytics(
         website: website,
         origin: "ui",
         Period: period,
+        comparisonMode,
         mode: "changemetric",
         dimensions: [
           { name: "date" },
@@ -247,7 +253,7 @@ export function useAISearchAnalytics(
       return {
         name: defaultSource.name,
         value: 0,
-        change: 0,
+        change: null,
         color: defaultSource.color,
       }
     })
@@ -267,25 +273,29 @@ export function useAISearchAnalytics(
     }))
   }, [aiSourcesData])
 
+  const comparisonDates = formatComparisonDates(rawData?.ranges)
   const metricsForCard = useMemo<AITrafficMetric[]>(() => {
     return [
       {
         label: "AI Traffic",
         value: aiTrafficMetric?.Total || "0",
-        change: aiTrafficMetric ? parsePercentageChange(aiTrafficMetric.Diff, aiTrafficMetric.Trend) : 0,
+        change: aiTrafficMetric ? parsePercentageChange(aiTrafficMetric.Diff, aiTrafficMetric.Trend) : null,
+        comparisonDates,
       },
       {
         label: "% Total Traffic",
         value: totalTrafficMetric?.Total || "0%",
-        change: totalTrafficMetric ? parsePercentageChange(totalTrafficMetric.Diff, totalTrafficMetric.Trend) : 0,
+        change: totalTrafficMetric ? parsePercentageChange(totalTrafficMetric.Diff, totalTrafficMetric.Trend) : null,
+        comparisonDates,
       },
       {
         label: "AI Goals",
         value: aiKeyEventsMetric?.Total || "0",
-        change: aiKeyEventsMetric ? parsePercentageChange(aiKeyEventsMetric.Diff, aiKeyEventsMetric.Trend) : 0,
+        change: aiKeyEventsMetric ? parsePercentageChange(aiKeyEventsMetric.Diff, aiKeyEventsMetric.Trend) : null,
+        comparisonDates,
       },
     ]
-  }, [aiTrafficMetric, totalTrafficMetric, aiKeyEventsMetric])
+  }, [aiTrafficMetric, totalTrafficMetric, aiKeyEventsMetric, comparisonDates])
 
   const hasChartData = chartData.length > 0
   const hasSourcesData = aiSourcesData.length > 0

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { api } from "@/hooks/use-api"
 import { resolveGatedLoading, useGoogleDataGate } from "@/hooks/use-business-connections"
 import { useMemo, useState, useCallback, useEffect } from "react"
+import { formatComparisonDates, getAnalyticsChange, type AnalyticsComparisonMode } from "@/utils/analytics-comparison"
 import { calculateTrend } from "@/utils/gsc-deepdive-utils"
 import type { DeepdiveApiFilter } from "@/hooks/use-organic-deepdive-filters"
 import { eachDayOfInterval, format, isValid, parseISO } from "date-fns"
@@ -17,7 +18,7 @@ export type SortDirection = "asc" | "desc"
 
 interface TrendDetail {
   Total: string
-  Diff: string
+  Diff?: string
   Trend: "up" | "down"
 }
 
@@ -49,7 +50,8 @@ export interface ChartLegendItem {
   key: string
   icon: React.ReactNode
   value: string
-  change: number
+  change?: number | null
+  comparisonDates?: string
   checked?: boolean
 }
 
@@ -61,9 +63,10 @@ export interface FunnelChartItem {
 
 interface MetricCell {
   value: string | number
-  change?: number
+  change?: number | null
   rawValue?: number
   previousValue?: number
+  comparisonDates?: string
 }
 
 export interface GSCTableDataFormatted {
@@ -88,6 +91,7 @@ export interface V2Response<T = any> {
   data: {
     ranges: V2Ranges
     dataThrough?: string | null
+    previousAvailable?: boolean
     current: T[]
     previous: T[]
   }
@@ -123,9 +127,9 @@ interface Ga4MetricRow {
 
 interface MergedMetric {
   current: number
-  previous: number
+  previous: number | null
   available: boolean
-  change?: number
+  change?: number | null
 }
 
 interface MergedRow {
@@ -282,7 +286,8 @@ function normalizePageKey(value: string): string | null {
   return normalized.toLowerCase()
 }
 
-function getSignedChange(current: number, previous: number): number {
+function getSignedChange(current: number, previous: number | null, mode?: AnalyticsComparisonMode) {
+  if (mode || previous === null) return getAnalyticsChange(current, previous)
   const trend = calculateTrend(current, previous)
   if (trend.isInfinity) {
     return current > 0 ? Infinity : 0
@@ -293,14 +298,14 @@ function getSignedChange(current: number, previous: number): number {
   return 0
 }
 
-function toTrendDetail(current: number, previous: number): TrendDetail {
-  const signedChange = getSignedChange(current, previous)
-  const absValue = Number.isFinite(signedChange) ? Math.abs(signedChange) : "∞"
+function toTrendDetail(current: number, previous: number | null, mode?: AnalyticsComparisonMode): TrendDetail {
+  const signedChange = getSignedChange(current, previous, mode)
+  const absValue = signedChange == null ? undefined : Number.isFinite(signedChange) ? Math.abs(signedChange) : "∞"
 
   return {
     Total: formatNumber(current),
-    Diff: `${absValue}%`,
-    Trend: signedChange < 0 ? "down" : "up",
+    Diff: absValue === undefined ? undefined : `${absValue}%`,
+    Trend: (signedChange ?? 0) < 0 ? "down" : "up",
   }
 }
 
@@ -309,7 +314,7 @@ function percentage(part: number, whole: number): string {
   return `${((part / whole) * 100).toFixed(1)}%`
 }
 
-function toMetricCell(metric: MergedMetric): MetricCell {
+function toMetricCell(metric: MergedMetric, comparisonDates?: string): MetricCell {
   if (!metric.available) {
     return { value: "—" }
   }
@@ -318,7 +323,8 @@ function toMetricCell(metric: MergedMetric): MetricCell {
     value: formatNumber(metric.current),
     change: metric.change,
     rawValue: metric.current,
-    previousValue: metric.previous,
+    previousValue: metric.previous ?? undefined,
+    comparisonDates,
   }
 }
 
@@ -329,7 +335,7 @@ function includeByFilter(row: MergedRow, filter: TableFilterType, includeGa4: bo
     row.impressions.change,
     row.clicks.change,
     ...(includeGa4 ? [row.sessions.change, row.goals.change] : []),
-  ].filter((value): value is number => value !== undefined)
+  ].filter((value): value is number => value != null)
 
   if (filter === "growing") return changes.some((value) => value > 0)
   return changes.some((value) => value < 0)
@@ -467,6 +473,7 @@ function buildMergedRows({
   ga4Current,
   ga4Previous,
   ga4SourceAvailable,
+  comparisonMode,
   keyNormalizer,
   rawKeyResolver,
   sourceResolver,
@@ -478,6 +485,7 @@ function buildMergedRows({
   ga4Current: Ga4MetricRow[]
   ga4Previous: Ga4MetricRow[]
   ga4SourceAvailable: boolean
+  comparisonMode?: AnalyticsComparisonMode
   keyNormalizer: (row: GscMetricRow | Ga4MetricRow, value: string) => string | null
   rawKeyResolver?: (row: GscMetricRow | Ga4MetricRow, displayValue: string) => string
   sourceResolver?: (row: GscMetricRow | Ga4MetricRow) => ContentGroupFilterSource | undefined
@@ -511,14 +519,16 @@ function buildMergedRows({
         | Ga4MetricRow
 
     const impressionsCurrent = asNumber(gscCurrentRow?.impressions)
-    const impressionsPrevious = asNumber(gscPreviousRow?.impressions)
+    const gscComparable = !comparisonMode || Boolean(gscCurrentRow && gscPreviousRow)
+    const ga4Comparable = !comparisonMode || Boolean(ga4CurrentRow && ga4PreviousRow)
+    const impressionsPrevious = gscComparable ? asNumber(gscPreviousRow?.impressions) : null
     const clicksCurrent = asNumber(gscCurrentRow?.clicks)
-    const clicksPrevious = asNumber(gscPreviousRow?.clicks)
+    const clicksPrevious = gscComparable ? asNumber(gscPreviousRow?.clicks) : null
 
     const sessionsCurrent = asNumber(ga4CurrentRow?.sessions)
-    const sessionsPrevious = asNumber(ga4PreviousRow?.sessions)
+    const sessionsPrevious = ga4Comparable ? asNumber(ga4PreviousRow?.sessions) : null
     const goalsCurrent = asNumber(ga4CurrentRow?.keyEvents)
-    const goalsPrevious = asNumber(ga4PreviousRow?.keyEvents)
+    const goalsPrevious = ga4Comparable ? asNumber(ga4PreviousRow?.keyEvents) : null
 
     rows.push({
       key: displayKey,
@@ -528,25 +538,25 @@ function buildMergedRows({
         current: impressionsCurrent,
         previous: impressionsPrevious,
         available: gscAvailable,
-        change: gscAvailable ? getSignedChange(impressionsCurrent, impressionsPrevious) : undefined,
+        change: gscAvailable ? getSignedChange(impressionsCurrent, impressionsPrevious, comparisonMode) : undefined,
       },
       clicks: {
         current: clicksCurrent,
         previous: clicksPrevious,
         available: gscAvailable,
-        change: gscAvailable ? getSignedChange(clicksCurrent, clicksPrevious) : undefined,
+        change: gscAvailable ? getSignedChange(clicksCurrent, clicksPrevious, comparisonMode) : undefined,
       },
       sessions: {
         current: sessionsCurrent,
         previous: sessionsPrevious,
         available: ga4Available,
-        change: ga4Available ? getSignedChange(sessionsCurrent, sessionsPrevious) : undefined,
+        change: ga4Available ? getSignedChange(sessionsCurrent, sessionsPrevious, comparisonMode) : undefined,
       },
       goals: {
         current: goalsCurrent,
         previous: goalsPrevious,
         available: ga4Available,
-        change: ga4Available ? getSignedChange(goalsCurrent, goalsPrevious) : undefined,
+        change: ga4Available ? getSignedChange(goalsCurrent, goalsPrevious, comparisonMode) : undefined,
       },
     })
   }
@@ -554,7 +564,11 @@ function buildMergedRows({
   return rows
 }
 
-function buildGscOnlyRows(current: GscMetricRow[], previous: GscMetricRow[]): MergedRow[] {
+function buildGscOnlyRows(
+  current: GscMetricRow[],
+  previous: GscMetricRow[],
+  comparisonMode?: AnalyticsComparisonMode,
+): MergedRow[] {
   const currentMap = buildMap(
     current,
     (row) => (row.keys?.[0] || "").trim().toLowerCase(),
@@ -570,9 +584,9 @@ function buildGscOnlyRows(current: GscMetricRow[], previous: GscMetricRow[]): Me
     const previousRow = previousMap.get(key)?.row
 
     const impressionsCurrent = asNumber(currentEntry.row.impressions)
-    const impressionsPrevious = asNumber(previousRow?.impressions)
+    const impressionsPrevious = comparisonMode && !previousRow ? null : asNumber(previousRow?.impressions)
     const clicksCurrent = asNumber(currentEntry.row.clicks)
-    const clicksPrevious = asNumber(previousRow?.clicks)
+    const clicksPrevious = comparisonMode && !previousRow ? null : asNumber(previousRow?.clicks)
 
     return {
       key: currentEntry.key,
@@ -581,13 +595,13 @@ function buildGscOnlyRows(current: GscMetricRow[], previous: GscMetricRow[]): Me
         current: impressionsCurrent,
         previous: impressionsPrevious,
         available: true,
-        change: getSignedChange(impressionsCurrent, impressionsPrevious),
+        change: getSignedChange(impressionsCurrent, impressionsPrevious, comparisonMode),
       },
       clicks: {
         current: clicksCurrent,
         previous: clicksPrevious,
         available: true,
-        change: getSignedChange(clicksCurrent, clicksPrevious),
+        change: getSignedChange(clicksCurrent, clicksPrevious, comparisonMode),
       },
       sessions: { current: 0, previous: 0, available: false },
       goals: { current: 0, previous: 0, available: false },
@@ -714,7 +728,9 @@ export function useGSCAnalytics(
   website: string | null,
   period: TimePeriodValue = "3 months",
   filters: DeepdiveApiFilter[] = [],
-  ga4TrafficScope: GA4TrafficScope = "organic"
+  ga4TrafficScope: GA4TrafficScope = "organic",
+  comparisonMode?: AnalyticsComparisonMode,
+  loadMovingAverageHistory = false,
 ) {
   const [contentGroupsFilter, setContentGroupsFilter] = useState<TableFilterType>("popular")
   const [topPagesFilter, setTopPagesFilter] = useState<TableFilterType>("popular")
@@ -750,14 +766,15 @@ export function useGSCAnalytics(
       website
         ? {
             ...buildBasePayload(period, website, filters),
+            comparisonMode,
             businessUniqueId: businessUniqueId || undefined,
           }
         : null,
-    [businessUniqueId, filters, period, website]
+    [businessUniqueId, filters, period, website, comparisonMode]
   )
 
   const gscBulkQuery = useQuery<GscBulkResponse>({
-    queryKey: ["gsc-bulk", "source-data-through-v1", businessUniqueId, website, period, filtersQueryKey],
+    queryKey: ["gsc-bulk", "source-data-through-v1", businessUniqueId, website, period, filtersQueryKey, comparisonMode],
     queryFn: async () => {
       if (!basePayload) {
         throw new Error("Missing business ID or website")
@@ -813,7 +830,7 @@ export function useGSCAnalytics(
   })
 
   const ga4DateQuery = useQuery<V2Response<Ga4MetricRow>>({
-    queryKey: ["ga4-date", "source-data-through-v1", ga4TrafficScope, businessUniqueId, website, period, filtersQueryKey],
+    queryKey: ["ga4-date", "source-data-through-v1", ga4TrafficScope, businessUniqueId, website, period, filtersQueryKey, comparisonMode],
     queryFn: async () => {
       if (!basePayload) {
         throw new Error("Missing business ID or website")
@@ -835,7 +852,7 @@ export function useGSCAnalytics(
   })
 
   const ga4ContentGroupsQuery = useQuery<V2Response<Ga4MetricRow>>({
-    queryKey: ["ga4-content-groups", ga4TrafficScope, businessUniqueId, website, period, filtersQueryKey],
+    queryKey: ["ga4-content-groups", ga4TrafficScope, businessUniqueId, website, period, filtersQueryKey, comparisonMode],
     queryFn: async () => {
       if (!basePayload) {
         throw new Error("Missing business ID or website")
@@ -858,7 +875,7 @@ export function useGSCAnalytics(
   })
 
   const ga4TopPagesQuery = useQuery<V2Response<Ga4MetricRow>>({
-    queryKey: ["ga4-top-pages", ga4TrafficScope, businessUniqueId, website, period, filtersQueryKey],
+    queryKey: ["ga4-top-pages", ga4TrafficScope, businessUniqueId, website, period, filtersQueryKey, comparisonMode],
     queryFn: async () => {
       if (!basePayload) {
         throw new Error("Missing business ID or website")
@@ -901,6 +918,10 @@ export function useGSCAnalytics(
     }
   }, [ga4DateData.data.ranges, gscDateData.data.ranges])
 
+  const comparisonDates = comparisonMode ? formatComparisonDates(chartRanges) : undefined
+  const gscPreviousAvailable = gscDateData.data.previousAvailable ?? gscDateData.data.previous.length > 0
+  const ga4PreviousAvailable = ga4DateData.data.previousAvailable ?? ga4DateData.data.previous.length > 0
+
   const rawCurrentChartData = useMemo<GSCChartDataPoint[]>(() => {
     const gscImpressionsMap = extractDateMap(gscDateData.data.current, "impressions")
     const gscClicksMap = extractDateMap(gscDateData.data.current, "clicks")
@@ -919,38 +940,56 @@ export function useGSCAnalytics(
     })
   }, [chartRanges.currentEnd, chartRanges.currentStart, ga4DateData.data.current, ga4DateData.data.dataThrough, gscDateData.data.current, gscDateData.data.dataThrough])
 
+  const adjacentHistoryQuery = useQuery({
+    queryKey: ["analytics-moving-average-history", businessUniqueId, website, period, filtersQueryKey, ga4TrafficScope, enabled, ga4Enabled],
+    queryFn: async () => {
+      if (!basePayload) return null
+      const payload = { ...basePayload, comparisonMode: "previous_period", dimension: "date" }
+      const [gsc, ga4] = await Promise.all([
+        enabled
+          ? api.post<V2Response<GscMetricRow>>("/analytics/gsc/analytics-v2", "node", payload)
+          : null,
+        ga4Enabled
+          ? api.post<V2Response<Ga4MetricRow>>("/analytics/ga4/analytics-v2", "node", { ...payload, traffic_scope: ga4TrafficScope })
+          : null,
+      ])
+      return { gsc: gsc?.data, ga4: ga4?.data }
+    },
+    enabled: loadMovingAverageHistory && comparisonMode === "year_over_year" && (enabled || ga4Enabled),
+    staleTime: 5 * 60 * 1000,
+  })
+
   const rawPreviousChartData = useMemo<GSCChartDataPoint[]>(() => {
-    const gscImpressionsMap = extractDateMap(gscDateData.data.previous, "impressions")
-    const gscClicksMap = extractDateMap(gscDateData.data.previous, "clicks")
-    const ga4SessionsMap = extractDateMap(ga4DateData.data.previous, "sessions")
-    const ga4GoalsMap = extractDateMap(ga4DateData.data.previous, "keyEvents")
+    const gsc = comparisonMode === "year_over_year" ? adjacentHistoryQuery.data?.gsc : gscDateData.data
+    const ga4 = comparisonMode === "year_over_year" ? adjacentHistoryQuery.data?.ga4 : ga4DateData.data
+    const ranges = gsc?.ranges || ga4?.ranges
 
     return buildDailyChartSeries({
-      impressionsMap: gscImpressionsMap,
-      clicksMap: gscClicksMap,
-      sessionsMap: ga4SessionsMap,
-      goalsMap: ga4GoalsMap,
-      gscDataThrough: gscDateData.data.dataThrough,
-      ga4DataThrough: ga4DateData.data.dataThrough,
-      start: chartRanges.previousStart,
-      end: chartRanges.previousEnd,
+      impressionsMap: extractDateMap(gsc?.previous || [], "impressions"),
+      clicksMap: extractDateMap(gsc?.previous || [], "clicks"),
+      sessionsMap: extractDateMap(ga4?.previous || [], "sessions"),
+      goalsMap: extractDateMap(ga4?.previous || [], "keyEvents"),
+      gscDataThrough: gsc?.dataThrough,
+      ga4DataThrough: ga4?.dataThrough,
+      start: ranges?.previousStart,
+      end: ranges?.previousEnd,
     })
-  }, [chartRanges.previousEnd, chartRanges.previousStart, ga4DateData.data.dataThrough, ga4DateData.data.previous, gscDateData.data.dataThrough, gscDateData.data.previous])
+  }, [comparisonMode, adjacentHistoryQuery.data, ga4DateData.data, gscDateData.data])
 
   const chartData = rawCurrentChartData
 
   const totals = useMemo(() => {
     const currentImpressions = gscDateData.data.current.reduce((sum, row) => sum + asNumber(row.impressions), 0)
-    const previousImpressions = gscDateData.data.previous.reduce((sum, row) => sum + asNumber(row.impressions), 0)
+    const previousImpressions = comparisonMode && !gscPreviousAvailable ? null : gscDateData.data.previous.reduce((sum, row) => sum + asNumber(row.impressions), 0)
 
     const currentClicks = gscDateData.data.current.reduce((sum, row) => sum + asNumber(row.clicks), 0)
-    const previousClicks = gscDateData.data.previous.reduce((sum, row) => sum + asNumber(row.clicks), 0)
+    const previousClicks = comparisonMode && !gscPreviousAvailable ? null : gscDateData.data.previous.reduce((sum, row) => sum + asNumber(row.clicks), 0)
 
     const currentSessions = ga4DateData.data.current.reduce((sum, row) => sum + asNumber(row.sessions), 0)
-    const previousSessions = ga4DateData.data.previous.reduce((sum, row) => sum + asNumber(row.sessions), 0)
+    const previousSessions = comparisonMode && !ga4PreviousAvailable ? null : ga4DateData.data.previous.reduce((sum, row) => sum + asNumber(row.sessions), 0)
 
     const currentGoals = ga4DateData.data.current.reduce((sum, row) => sum + asNumber(row.keyEvents), 0)
-    const previousGoals = ga4DateData.data.previous.reduce((sum, row) => sum + asNumber(row.keyEvents), 0)
+    const previousGoals = comparisonMode && !ga4PreviousAvailable ? null : ga4DateData.data.previous.reduce((sum, row) => sum + asNumber(row.keyEvents), 0)
 
     return {
       currentImpressions,
@@ -962,22 +1001,22 @@ export function useGSCAnalytics(
       currentGoals,
       previousGoals,
     }
-  }, [ga4DateData.data.current, ga4DateData.data.previous, gscDateData.data.current, gscDateData.data.previous])
+  }, [comparisonMode, gscPreviousAvailable, ga4PreviousAvailable, ga4DateData.data.current, ga4DateData.data.previous, gscDateData.data.current, gscDateData.data.previous])
 
   const trendData = useMemo<GSCTrendData>(() => {
     return {
-      Imp: toTrendDetail(totals.currentImpressions, totals.previousImpressions),
-      Clk: toTrendDetail(totals.currentClicks, totals.previousClicks),
-      sessions: toTrendDetail(totals.currentSessions, totals.previousSessions),
-      goals: toTrendDetail(totals.currentGoals, totals.previousGoals),
+      Imp: toTrendDetail(totals.currentImpressions, totals.previousImpressions, comparisonMode),
+      Clk: toTrendDetail(totals.currentClicks, totals.previousClicks, comparisonMode),
+      sessions: toTrendDetail(totals.currentSessions, totals.previousSessions, comparisonMode),
+      goals: toTrendDetail(totals.currentGoals, totals.previousGoals, comparisonMode),
     }
-  }, [totals])
+  }, [totals, comparisonMode])
 
   const chartLegendItems = useMemo<ChartLegendItem[]>(() => {
-    const impressionsChange = getSignedChange(totals.currentImpressions, totals.previousImpressions)
-    const clicksChange = getSignedChange(totals.currentClicks, totals.previousClicks)
-    const sessionsChange = getSignedChange(totals.currentSessions, totals.previousSessions)
-    const goalsChange = getSignedChange(totals.currentGoals, totals.previousGoals)
+    const impressionsChange = getSignedChange(totals.currentImpressions, totals.previousImpressions, comparisonMode)
+    const clicksChange = getSignedChange(totals.currentClicks, totals.previousClicks, comparisonMode)
+    const sessionsChange = getSignedChange(totals.currentSessions, totals.previousSessions, comparisonMode)
+    const goalsChange = getSignedChange(totals.currentGoals, totals.previousGoals, comparisonMode)
 
     return [
       {
@@ -986,6 +1025,7 @@ export function useGSCAnalytics(
         value: formatNumber(totals.currentImpressions),
         change: impressionsChange,
         checked: true,
+        comparisonDates,
       },
       {
         key: "clicks",
@@ -993,6 +1033,7 @@ export function useGSCAnalytics(
         value: formatNumber(totals.currentClicks),
         change: clicksChange,
         checked: true,
+        comparisonDates,
       },
       {
         key: "sessions",
@@ -1000,6 +1041,7 @@ export function useGSCAnalytics(
         value: formatNumber(totals.currentSessions),
         change: sessionsChange,
         checked: true,
+        comparisonDates,
       },
       {
         key: "goals",
@@ -1007,9 +1049,10 @@ export function useGSCAnalytics(
         value: formatNumber(totals.currentGoals),
         change: goalsChange,
         checked: true,
+        comparisonDates,
       },
     ]
-  }, [totals])
+  }, [totals, comparisonMode, comparisonDates])
 
   const funnelData = useMemo<GSCFunnelData>(() => {
     return {
@@ -1104,6 +1147,7 @@ export function useGSCAnalytics(
       ga4Current: ga4ContentData.data.current,
       ga4Previous: ga4ContentData.data.previous,
       ga4SourceAvailable: ga4Enabled,
+      comparisonMode,
       keyNormalizer: (row, value) => {
         if (row.source === "custom") {
           const customName = String((row as GscMetricRow).group || row.keys?.[0] || value || "").trim()
@@ -1119,7 +1163,7 @@ export function useGSCAnalytics(
       gscDisplayResolver: (row) => row.keys?.[0] || row.group || row.displayName || "",
       ga4DisplayResolver: (row) => row.keys?.[0] || "",
     })
-  }, [ga4ContentData.data.current, ga4ContentData.data.previous, ga4Enabled, gscContentData.data.current, gscContentData.data.previous])
+  }, [comparisonMode, ga4ContentData.data.current, ga4ContentData.data.previous, ga4Enabled, gscContentData.data.current, gscContentData.data.previous])
 
   const normalizedContentGroupRows = useMemo(() => {
     const map = new Map<string, MergedRow>()
@@ -1147,16 +1191,17 @@ export function useGSCAnalytics(
       ga4Current: ga4PagesData.data.current,
       ga4Previous: ga4PagesData.data.previous,
       ga4SourceAvailable: ga4Enabled,
+      comparisonMode,
       keyNormalizer: (_row, value) => normalizePageKey(value),
       rawKeyResolver: (row, displayValue) => String(row.keys?.[0] || displayValue || "").trim(),
       gscDisplayResolver: (row) => row.keys?.[0] || "",
       ga4DisplayResolver: (row) => row.keys?.[0] || "",
     })
-  }, [ga4Enabled, ga4PagesData.data.current, ga4PagesData.data.previous, gscPagesData.data.current, gscPagesData.data.previous])
+  }, [comparisonMode, ga4Enabled, ga4PagesData.data.current, ga4PagesData.data.previous, gscPagesData.data.current, gscPagesData.data.previous])
 
   const topQueryRows = useMemo(() => {
-    return buildGscOnlyRows(gscQueriesData.data.current, gscQueriesData.data.previous)
-  }, [gscQueriesData.data.current, gscQueriesData.data.previous])
+    return buildGscOnlyRows(gscQueriesData.data.current, gscQueriesData.data.previous, comparisonMode)
+  }, [comparisonMode, gscQueriesData.data.current, gscQueriesData.data.previous])
 
   const filterAndSortMergedTableData = useCallback((
     data: MergedRow[],
@@ -1171,16 +1216,16 @@ export function useGSCAnalytics(
         key: row.key,
         rawKey: row.rawKey,
         source: row.source,
-        impressions: toMetricCell(row.impressions),
-        clicks: toMetricCell(row.clicks),
+        impressions: toMetricCell(row.impressions, comparisonDates),
+        clicks: toMetricCell(row.clicks, comparisonDates),
         ...(includeGa4Columns
           ? {
-            sessions: toMetricCell(row.sessions),
-            goals: toMetricCell(row.goals),
+            sessions: toMetricCell(row.sessions, comparisonDates),
+            goals: toMetricCell(row.goals, comparisonDates),
           }
           : {}),
       }))
-  }, [])
+  }, [comparisonDates])
 
   const contentGroupsData = useMemo(() => {
     return filterAndSortMergedTableData(

@@ -1,5 +1,6 @@
 "use client";
 
+import type { AnalyticsComparisonMode } from "@/utils/analytics-comparison";
 import { Typography } from "@/components/ui/typography";
 import { Button } from "@/components/ui/button";
 import { TimePeriodValue } from "@/hooks/use-gsc-analytics";
@@ -39,6 +40,7 @@ import type {
 
 interface DiscoveryPerformanceSectionProps {
   period?: TimePeriodValue;
+  comparisonMode?: AnalyticsComparisonMode;
   visibleMetrics?: Record<string, boolean>;
   filters?: DeepdiveApiFilter[];
   onSelectFilter?: (filter: DeepdiveFilter) => void;
@@ -71,6 +73,7 @@ function normalizePageForDisplay(value: string): string {
 
 const DiscoveryPerformanceSection = ({
   period = "3 months",
+  comparisonMode,
   visibleMetrics,
   filters = [],
   onSelectFilter,
@@ -117,7 +120,7 @@ const DiscoveryPerformanceSection = ({
     hasTopQueriesData,
     isGa4MetricsAvailable,
     isGa4ConnectionBlocked,
-  } = useGSCAnalytics(businessUniqueId, website, period, filters, ga4TrafficScope);
+  } = useGSCAnalytics(businessUniqueId, website, period, filters, ga4TrafficScope, comparisonMode);
 
   const {
     positionLegendItems,
@@ -126,7 +129,7 @@ const DiscoveryPerformanceSection = ({
     isLoading: isLoadingPositions,
     hasData: hasPositionData,
     handleLegendToggle: handlePositionLegendToggle,
-  } = useTotalQueries(businessUniqueId, website, period);
+  } = useTotalQueries(businessUniqueId, website, period, comparisonMode);
 
   const {
     chartData,
@@ -135,7 +138,7 @@ const DiscoveryPerformanceSection = ({
     isLoading: isLoadingAI,
     hasChartData,
     hasSourcesData,
-  } = useAISearchAnalytics(businessUniqueId, website, period);
+  } = useAISearchAnalytics(businessUniqueId, website, period, comparisonMode);
 
   const llmIcons: Record<string, React.ReactNode> = {
     chatgpt: (
@@ -274,7 +277,6 @@ const DiscoveryPerformanceSection = ({
           icon: icon,
           value: source.normalizedValue,
           rawValue: source.value,
-          change: source.change,
           color: customColor,
         };
       })
@@ -348,11 +350,8 @@ const DiscoveryPerformanceSection = ({
     hasGscMetricSelected ||
     (ga4MetricsAvailable && (metricVisibility.sessions || metricVisibility.goals));
   const shouldShowNoGscMetricsState = hasActiveQueryFilter && !hasGscMetricSelected;
-  const showContentGroupsLoader =
-    loadingState.contentGroups &&
-    (!hasContentGroupsData || !hasAvailableDiscoveryMetric);
-  const showTopPagesLoader =
-    loadingState.topPages && (!hasTopPagesData || !hasAvailableDiscoveryMetric);
+  const showContentGroupsLoader = loadingState.contentGroups;
+  const showTopPagesLoader = loadingState.topPages;
   const showTopQueriesLoader = loadingState.topQueries && !hasTopQueriesData;
 
   const contentGroupColumns = useMemo<DataTableColumn[]>(() => {

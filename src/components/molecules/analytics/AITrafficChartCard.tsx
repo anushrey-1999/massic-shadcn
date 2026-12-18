@@ -16,7 +16,8 @@ import { cn } from "@/lib/utils"
 interface Metric {
   label: string
   value: string | number
-  change: number
+  change: number | null
+  comparisonDates?: string
 }
 
 interface AITrafficChartCardProps {
@@ -121,7 +122,7 @@ export function AITrafficChartCard({
             <span className="text-xs font-medium text-general-muted-foreground">{metric.label}</span>
             <div className="flex items-end gap-2 justify-between">
               <span className="text-base leading-none text-general-foreground font-medium">{metric.value}</span>
-              <StatsBadge value={metric.change} variant="plain" className="flex items-end" />
+              <StatsBadge value={metric.change} comparisonDates={metric.comparisonDates} variant="plain" className="flex items-end" />
             </div>
           </div>
         ))}

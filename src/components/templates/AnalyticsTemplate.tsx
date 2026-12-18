@@ -23,6 +23,7 @@ import { LocalSearchSection } from "@/components/organisms/analytics/LocalSearch
 import SourcesSection from "@/components/organisms/analytics/SourcesSection";
 import ConversionSection from "@/components/organisms/analytics/ConversionSection";
 import ConversionOverviewSection from "@/components/organisms/analytics/ConversionOverviewSection";
+import type { AnalyticsComparisonMode } from "@/utils/analytics-comparison";
 import { Button } from "@/components/ui/button";
 import { useBusinessProfileById } from "@/hooks/use-business-profiles";
 import { useBusinessConnections } from "@/hooks/use-business-connections";
@@ -211,6 +212,7 @@ export function AnalyticsTemplate() {
   const searchParams = useSearchParams();
   const [selectedPeriod, setSelectedPeriod] =
     useState<TimePeriodValue>("3 months");
+  const [comparisonMode, setComparisonMode] = useState<AnalyticsComparisonMode>("previous_period");
   const [selectedTab, setSelectedTab] = useState<AnalyticsScope>(
     searchParams.get("tab") === "ai-traffic" ? "ai-traffic" : searchParams.get("tab") === "organic" ? "organic" : "all"
   );
@@ -588,6 +590,11 @@ export function AnalyticsTemplate() {
               disabledGroupByOptions={ALL_GROUP_BY_OPTIONS.filter(
                 (option) => !availableGroupByOptions.includes(option)
               )}
+              comparison={{
+                value: comparisonMode,
+                onValueChange: setComparisonMode,
+                disabled: selectedTab === "ai-traffic" ? isGa4DataBlocked : isToolbarDataBlocked,
+              }}
               className="w-auto cursor-pointer"
               ingestionActive={selectedTab !== "ai-traffic" && isGscIngestionActive}
               disabled={isGa4DataBlocked}
@@ -685,6 +692,7 @@ export function AnalyticsTemplate() {
           <AITrafficSection
             businessId={businessId}
             period={selectedPeriod}
+            comparisonMode={comparisonMode}
             groupBy={groupBy}
             scopeRevision={desiredGa4ScopeRevision}
             visibleLines={aiVisibleLines}
@@ -720,6 +728,7 @@ export function AnalyticsTemplate() {
             <div className="p-7 pb-10">
               <OrganicPerformanceSection
                 period={selectedPeriod}
+                comparisonMode={comparisonMode}
                 visibleLines={overviewVisibleLines}
                 onLegendToggle={handleChartLineToggle}
                 filters={filtersForApi}
@@ -732,6 +741,7 @@ export function AnalyticsTemplate() {
             </div>
             <DiscoveryPerformanceSection
               period={selectedPeriod}
+              comparisonMode={comparisonMode}
               visibleMetrics={overviewVisibleLines}
               filters={filtersForApi}
               onSelectFilter={isGscIngestionActive ? undefined : handleOverviewFilterSelect}
@@ -745,6 +755,7 @@ export function AnalyticsTemplate() {
               <>
                 <SourcesSection
                   period={selectedPeriod}
+                  comparisonMode={comparisonMode}
                   hideChannelsChart={selectedTab === "organic"}
                   ga4TrafficScope={ga4TrafficScope}
                 />
@@ -753,6 +764,7 @@ export function AnalyticsTemplate() {
                 ) : null}
                 <ConversionSection
                   period={selectedPeriod}
+                  comparisonMode={comparisonMode}
                   ga4TrafficScope={ga4TrafficScope}
                 />
                 <LocalSearchSection period={selectedPeriod} locations={localSearchLocations} />

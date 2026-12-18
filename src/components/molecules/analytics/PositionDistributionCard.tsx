@@ -11,7 +11,8 @@ interface PositionItem {
   key: string;
   label: string;
   value: number;
-  change: number;
+  change: number | null;
+  comparisonDates?: string;
   checked?: boolean;
 }
 
@@ -161,7 +162,7 @@ export function PositionDistributionCard({
                   {position.value}
                 </span>
                 <StatsBadge
-                  value={position.change}
+                  value={position.change} comparisonDates={position.comparisonDates}
                   variant="small"
                   valueClassName="text-[11px]"
                   className="flex items-end"

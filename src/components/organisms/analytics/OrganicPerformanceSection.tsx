@@ -1,5 +1,6 @@
 "use client";
 
+import type { AnalyticsComparisonMode } from "@/utils/analytics-comparison";
 import {
   Eye,
   MousePointerClick,
@@ -360,6 +361,7 @@ function AnomalyCircleMarker(props: {
 
 export interface OrganicPerformanceSectionProps {
   period?: TimePeriodValue;
+  comparisonMode?: AnalyticsComparisonMode;
   visibleLines?: Record<string, boolean>;
   onLegendToggle?: (key: string, checked: boolean) => void;
   filters?: DeepdiveApiFilter[];
@@ -373,6 +375,7 @@ export interface OrganicPerformanceSectionProps {
 
 export function OrganicPerformanceSection({
   period = "3 months",
+  comparisonMode,
   visibleLines: visibleLinesProp,
   onLegendToggle: onLegendToggleProp,
   filters = [],
@@ -405,6 +408,8 @@ export function OrganicPerformanceSection({
     };
   }, [pathname, profiles]);
 
+  const [movingAverageOn, setMovingAverageOn] = useState(false);
+
   const {
     chartData,
     rawCurrentChartData,
@@ -416,7 +421,7 @@ export function OrganicPerformanceSection({
     hasFunnelData,
     loadingState,
     hasData,
-  } = useGSCAnalytics(businessUniqueId, website, period, filters, ga4TrafficScope);
+  } = useGSCAnalytics(businessUniqueId, website, period, filters, ga4TrafficScope, comparisonMode, movingAverageOn);
 
   const {
     metricCards,
@@ -432,7 +437,7 @@ export function OrganicPerformanceSection({
     status: brandedStatus,
     statusMessage: brandedStatusMessage,
     isLoading: isLoadingBranded,
-  } = useBrandedNonBranded(businessUniqueId, website, period);
+  } = useBrandedNonBranded(businessUniqueId, website, period, comparisonMode);
 
   const {
     goalData,
@@ -459,7 +464,6 @@ export function OrganicPerformanceSection({
   // Overlays are opt-in per chart, so their data is only fetched once switched on.
   const [anomalyHighlightsOn, setAnomalyHighlightsOn] = useState(false);
   const [trackingOverlaysOn, setTrackingOverlaysOn] = useState(false);
-  const [movingAverageOn, setMovingAverageOn] = useState(false);
 
   const [visibleLinesLocal, setVisibleLinesLocal] = useState<
     Record<string, boolean>
@@ -1185,6 +1189,7 @@ export function OrganicPerformanceSection({
                 label={brandedCard.title}
                 value={brandedCard.percentage}
                 change={brandedCard.change}
+                comparisonDates={brandedCard.comparisonDates}
                 sparklineData={brandedCard.sparklineData}
                 isLoading={isLoadingBranded}
                 showArrowButton={true}
@@ -1198,6 +1203,7 @@ export function OrganicPerformanceSection({
                 label={nonBrandedCard.title}
                 value={nonBrandedCard.percentage}
                 change={nonBrandedCard.change}
+                comparisonDates={nonBrandedCard.comparisonDates}
                 sparklineData={nonBrandedCard.sparklineData}
                 isLoading={isLoadingBranded}
               />

@@ -1,3 +1,4 @@
+import { formatComparisonDates, type AnalyticsComparisonMode } from "@/utils/analytics-comparison"
 import { useQuery } from "@tanstack/react-query"
 import { useMemo } from "react"
 import { AxiosError } from "axios"
@@ -21,6 +22,8 @@ interface BrandedNonBrandedApiResponse {
   | "GSC_NOT_CONNECTED"
   | string
   message?: string
+  previousAvailable?: boolean
+  ranges?: { previousStart: string; previousEnd: string }
   branded?: MetricCompare
   nonBranded?: MetricCompare
 }
@@ -33,7 +36,9 @@ export type BrandedNonBrandedStatus =
   | "gsc-not-connected"
   | "error"
 
-function parseSignedChange(metric: MetricCompare | undefined): number {
+function parseSignedChange(metric: MetricCompare | undefined, previousAvailable?: boolean) {
+  if (previousAvailable === false) return null
+  if (previousAvailable === true && !metric?.Diff) return undefined
   const diffRaw = metric?.Diff || "0%"
   const numeric = parseFloat(String(diffRaw).replace("%", ""))
   const abs = Number.isFinite(numeric) ? Math.round(numeric) : 0
@@ -45,7 +50,8 @@ function parseSignedChange(metric: MetricCompare | undefined): number {
 async function fetchBrandedNonBranded(
   businessId: string,
   website: string,
-  period: TimePeriodValue
+  period: TimePeriodValue,
+  comparisonMode?: AnalyticsComparisonMode,
 ): Promise<BrandedNonBrandedApiResponse> {
   try {
     return await api.post<BrandedNonBrandedApiResponse>(
@@ -55,6 +61,7 @@ async function fetchBrandedNonBranded(
         uniqueId: businessId,
         website,
         Period: period,
+        comparisonMode,
         origin: "ui",
       }
     )
@@ -71,7 +78,8 @@ async function fetchBrandedNonBranded(
 export function useBrandedNonBranded(
   businessId: string | null,
   website: string | null,
-  period: TimePeriodValue
+  period: TimePeriodValue,
+  comparisonMode?: AnalyticsComparisonMode,
 ) {
   const gate = useGoogleDataGate(businessId, "gsc")
 
@@ -82,8 +90,8 @@ export function useBrandedNonBranded(
     isError,
     error,
   } = useQuery({
-    queryKey: ["branded-nonbranded", businessId, website, period],
-    queryFn: () => fetchBrandedNonBranded(businessId!, website!, period),
+    queryKey: ["branded-nonbranded", businessId, website, period, comparisonMode],
+    queryFn: () => fetchBrandedNonBranded(businessId!, website!, period, comparisonMode),
     enabled: gate.enabled && !!businessId && !!website,
     staleTime: 5 * 60 * 1000,
     retry: 1,
@@ -129,7 +137,8 @@ export function useBrandedNonBranded(
       title: "Branded",
       percentage: apiData?.branded?.Percentage || "0%",
       value: 0,
-      change: parseSignedChange(apiData?.branded),
+      change: parseSignedChange(apiData?.branded, apiData?.previousAvailable),
+      comparisonDates: formatComparisonDates(apiData?.ranges),
       sparklineData: [],
     }
   }, [apiData])
@@ -140,7 +149,8 @@ export function useBrandedNonBranded(
       title: "Non-branded",
       percentage: apiData?.nonBranded?.Percentage || "0%",
       value: 0,
-      change: parseSignedChange(apiData?.nonBranded),
+      change: parseSignedChange(apiData?.nonBranded, apiData?.previousAvailable),
+      comparisonDates: formatComparisonDates(apiData?.ranges),
       sparklineData: [],
     }
   }, [apiData])

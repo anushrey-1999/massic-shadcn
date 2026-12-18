@@ -10,7 +10,8 @@ interface MetricCardProps {
   icon?: React.ReactNode
   label?: string
   value?: string
-  change?: number
+  change?: number | null
+  comparisonDates?: string
   changeUnit?: "%" | "pp"
   changeLabel?: string
   sparklineData?: number[]
@@ -29,6 +30,7 @@ export function MetricCard({
   label,
   value,
   change,
+  comparisonDates,
   changeUnit,
   changeLabel,
   sparklineData,
@@ -110,7 +112,7 @@ export function MetricCard({
     )
   }
 
-  const isPositive = change !== undefined ? change >= 0 : true
+  const isPositive = change != null ? change >= 0 : true
 
   const cardContent = (
     <div
@@ -129,8 +131,8 @@ export function MetricCard({
         </div>
         <div className="flex items-baseline gap-1">
           {value && <span className="text-3xl font-semibold leading-none text-general-unofficial-foreground-alt">{value}</span>}
-          {change !== undefined && (
-            <StatsBadge value={change} unit={changeUnit} label={changeLabel} className="leading-none" valueClassName="text-base" />
+          {change != null && (
+            <StatsBadge comparisonDates={comparisonDates} value={change} unit={changeUnit} label={changeLabel} className="leading-none" valueClassName="text-base" />
           )}
         </div>
       </div>

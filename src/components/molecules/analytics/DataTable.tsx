@@ -27,7 +27,8 @@ export interface DataTableColumn {
 
 export interface DataTableMetricCell {
   value: string | number
-  change?: number
+  change?: number | null
+  comparisonDates?: string
   changeUnit?: "%" | "pp"
   changeLabel?: string
   rawValue?: number
@@ -146,7 +147,7 @@ function getTrendTooltipContent(
   deltaValue: number
   metricLabel: string
 } | null {
-  if (cell.change === undefined) return null
+  if (cell.change == null) return null
   if (cell.rawValue === undefined || cell.previousValue === undefined) return null
 
   return {
@@ -270,8 +271,8 @@ export function DataTable({
   const tableContent = (
     <>
       {isLoading ? (
-        <div className={cn("flex items-center justify-center rounded-lg", variant === "card" ? "h-[200px]" : "h-full min-h-[300px]")}>
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <div role="status" aria-label="Loading table" className={cn("flex items-center justify-center rounded-lg", variant === "card" ? "h-[200px]" : "h-full min-h-[300px]")}>
+          <Loader2 aria-hidden="true" className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
       ) : !hasData || data.length === 0 ? (
         <div className={cn("flex items-center justify-center rounded-lg text-muted-foreground text-sm", variant === "card" ? "h-[200px]" : "h-full min-h-[300px]")}>
@@ -446,18 +447,18 @@ export function DataTable({
                                   {valueTooltipContent}
                                 </TooltipContent>
                               </Tooltip>
-                              {(cellValue as DataTableMetricCell).change !== undefined && (
+                              {(cellValue as DataTableMetricCell).change != null && (
                                 trendTooltip ? (
                                   <Tooltip>
                                     <TooltipTrigger asChild>
                                       <span className="inline-flex cursor-default">
-                                        <StatsBadge value={(cellValue as DataTableMetricCell).change as number} unit={(cellValue as DataTableMetricCell).changeUnit} label={(cellValue as DataTableMetricCell).changeLabel} className={cn("leading-none flex items-center", styles.badge)} />
+                                        <StatsBadge value={(cellValue as DataTableMetricCell).change} comparisonDates={(cellValue as DataTableMetricCell).comparisonDates} unit={(cellValue as DataTableMetricCell).changeUnit} label={(cellValue as DataTableMetricCell).changeLabel} className={cn("leading-none flex items-center", styles.badge)} />
                                       </span>
                                     </TooltipTrigger>
                                     <TooltipContent className="px-2.5 py-2">
                                       <div className="flex flex-col gap-0.5">
                                         <span className="text-[11px] text-background/80">
-                                          {formatTrendTooltipNumber(trendTooltip.previousValue)} previous period
+                                          {formatTrendTooltipNumber(trendTooltip.previousValue)} {(cellValue as DataTableMetricCell).comparisonDates ?? "previous period"}
                                         </span>
                                         {trendTooltip.deltaValue !== 0 && (
                                           <span
@@ -474,7 +475,7 @@ export function DataTable({
                                     </TooltipContent>
                                   </Tooltip>
                                 ) : (
-                                  <StatsBadge value={(cellValue as DataTableMetricCell).change as number} unit={(cellValue as DataTableMetricCell).changeUnit} label={(cellValue as DataTableMetricCell).changeLabel} className={cn("leading-none flex items-center", styles.badge)} />
+                                  <StatsBadge value={(cellValue as DataTableMetricCell).change} comparisonDates={(cellValue as DataTableMetricCell).comparisonDates} unit={(cellValue as DataTableMetricCell).changeUnit} label={(cellValue as DataTableMetricCell).changeLabel} className={cn("leading-none flex items-center", styles.badge)} />
                                 )
                               )}
                             </div>

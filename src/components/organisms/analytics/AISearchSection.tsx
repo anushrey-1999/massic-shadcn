@@ -81,7 +81,6 @@ export function AISearchSection({ period = "3 months" }: AISearchSectionProps) {
       icon: getIconForSource(source.name),
       value: source.normalizedValue,
       rawValue: source.value,
-      change: source.change,
       color: source.color,
     }))
   }, [normalizedSourcesData])

@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Separator } from "@/components/ui/separator"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { ANALYTICS_TOOLBAR_BUTTON_CLASS } from "@/components/molecules/analytics/AnalyticsHeaderActions"
 import { cn } from "@/lib/utils"
 import type { AnalyticsGroupBy } from "@/utils/analytics-chart-grouping"
+import type { AnalyticsComparisonMode } from "@/utils/analytics-comparison"
 import {
   OPT_IN_TIME_PERIODS,
   PERIOD_SELECTOR_GROUPS,
@@ -46,6 +48,11 @@ interface PeriodSelectorProps {
   groupBy?: AnalyticsGroupBy
   onGroupByChange?: (value: AnalyticsGroupBy) => void
   disabledGroupByOptions?: AnalyticsGroupBy[]
+  comparison?: {
+    value: AnalyticsComparisonMode
+    onValueChange: (value: AnalyticsComparisonMode) => void
+    disabled?: boolean
+  }
   /** When true, only 7 days / 14 days / 3 months are selectable. */
   ingestionActive?: boolean
   disabled?: boolean
@@ -100,6 +107,7 @@ export function PeriodSelector({
   groupBy,
   onGroupByChange,
   disabledGroupByOptions = [],
+  comparison,
   ingestionActive = false,
   disabled = false,
   optInPeriods = NO_OPT_IN_PERIODS,
@@ -209,92 +217,109 @@ export function PeriodSelector({
       <PopoverContent
         align="start"
         sideOffset={8}
-        className={cn("p-0", showGroupBySelector ? "w-[280px]" : "w-[260px]")}
+        className={cn(
+          "max-h-[var(--radix-popover-content-available-height)] overflow-y-auto p-2",
+          showGroupBySelector ? "w-[280px]" : "w-[260px]"
+        )}
       >
-        <div>
+        <div className="space-y-2">
           {showGroupBySelector ? (
-            <>
-              <div className="p-1">
-                <div className="flex w-full items-center rounded-[12px] bg-general-border p-[3px]">
-                  {GROUP_BY_OPTIONS.map((option) => {
-                    const isSelected = option.value === groupBy
-                    const isDisabled = disabledGroupByOptions.includes(option.value)
+            <div role="group" aria-label="Group by" className="flex w-full items-center rounded-lg bg-muted p-1">
+              {GROUP_BY_OPTIONS.map((option) => {
+                const isSelected = option.value === groupBy
+                const isDisabled = disabledGroupByOptions.includes(option.value)
 
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() => onGroupByChange?.(option.value)}
-                        disabled={isDisabled}
-                        className={cn(
-                          "flex-1 rounded-[10px] px-3 py-2 text-sm font-medium tracking-[0.07px] transition-colors",
-                          isSelected
-                            ? "bg-white text-foreground shadow-sm"
-                            : "text-muted-foreground hover:text-foreground",
-                          isDisabled && "cursor-not-allowed opacity-40"
-                        )}
-                      >
-                        {option.label}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-              <Separator />
-            </>
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => onGroupByChange?.(option.value)}
+                    disabled={isDisabled}
+                    aria-pressed={isSelected}
+                    className={cn(
+                      "h-8 flex-1 rounded-md px-3 text-sm font-medium transition-colors",
+                      isSelected
+                        ? "bg-white text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground",
+                      isDisabled && "cursor-not-allowed opacity-40"
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                )
+              })}
+            </div>
           ) : null}
+
+          {comparison && (
+            <Tabs
+              value={comparison.value}
+              activationMode="manual"
+              onValueChange={(mode) => {
+                if (mode === "previous_period" || mode === "year_over_year") {
+                  comparison.onValueChange(mode)
+                }
+              }}
+            >
+              <TabsList aria-label="Compare with" className="h-auto w-full rounded-lg bg-muted p-1">
+                <TabsTrigger value="previous_period" disabled={comparison.disabled} className="h-8 basis-0 rounded-md data-[state=active]:shadow-sm">
+                  Previous period
+                </TabsTrigger>
+                <TabsTrigger value="year_over_year" disabled={comparison.disabled} className="h-8 basis-0 rounded-md data-[state=active]:shadow-sm">
+                  Year over year
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
 
           {periodGroups.map((group, index) => (
             <div key={group.id}>
-              {index > 0 ? <Separator /> : null}
-              <div className="p-1">
-                {group.options.map((period) => {
-                  const isActive = !isCustomValue && value === period.value
-                  const isDisabled = ingestionActive && !INGESTION_ALLOWED_PERIODS.has(period.value)
+              {index > 0 && <Separator className="mb-2" />}
+              {group.options.map((period) => {
+                const isActive = !isCustomValue && value === period.value
+                const isDisabled = ingestionActive && !INGESTION_ALLOWED_PERIODS.has(period.value)
 
-                  const btn = (
-                    <button
-                      key={period.id}
-                      type="button"
-                      disabled={isDisabled}
-                      onClick={() => !isDisabled && handlePresetSelect(period.value)}
-                      className={cn(
-                        "flex w-full items-start justify-between rounded-md px-3 py-2 text-left transition-colors",
-                        !isDisabled && "hover:bg-muted/60",
-                        isActive && "bg-muted",
-                        isDisabled && "cursor-not-allowed opacity-40"
-                      )}
-                    >
-                      <span className="flex flex-col">
-                        <span className="text-sm font-medium text-foreground">{period.label}</span>
-                        {isActive ? (
-                          <span className="text-xs text-muted-foreground">
-                            {formatTimePeriodSummary(period.value)}
-                          </span>
-                        ) : null}
-                      </span>
-                      {isActive ? <Check className="mt-0.5 h-4 w-4 text-primary" /> : null}
-                    </button>
+                const btn = (
+                  <button
+                    key={period.id}
+                    type="button"
+                    disabled={isDisabled}
+                    onClick={() => !isDisabled && handlePresetSelect(period.value)}
+                    className={cn(
+                      "flex w-full items-start justify-between rounded-md px-3 py-2 text-left transition-colors",
+                      !isDisabled && "hover:bg-muted/60",
+                      isActive && "bg-muted",
+                      isDisabled && "cursor-not-allowed opacity-40"
+                    )}
+                  >
+                    <span className="flex flex-col">
+                      <span className="text-sm font-medium text-foreground">{period.label}</span>
+                      {isActive ? (
+                        <span className="text-xs text-muted-foreground">
+                          {formatTimePeriodSummary(period.value)}
+                        </span>
+                      ) : null}
+                    </span>
+                    {isActive ? <Check className="mt-0.5 h-4 w-4 text-primary" /> : null}
+                  </button>
+                )
+
+                if (isDisabled) {
+                  return (
+                    <Tooltip key={period.id}>
+                      <TooltipTrigger asChild>{btn}</TooltipTrigger>
+                      <TooltipContent side="left">{INGESTION_DISABLED_TOOLTIP}</TooltipContent>
+                    </Tooltip>
                   )
+                }
 
-                  if (isDisabled) {
-                    return (
-                      <Tooltip key={period.id}>
-                        <TooltipTrigger asChild>{btn}</TooltipTrigger>
-                        <TooltipContent side="left">{INGESTION_DISABLED_TOOLTIP}</TooltipContent>
-                      </Tooltip>
-                    )
-                  }
-
-                  return btn
-                })}
-              </div>
+                return btn
+              })}
             </div>
           ))}
 
-          <Separator />
-
-          <div className="p-1">
+          <div>
+            <Separator className="mb-2" />
             {ingestionActive ? (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -331,9 +356,9 @@ export function PeriodSelector({
           </div>
 
           {customExpanded ? (
-            <>
-              <Separator />
-              <div className="space-y-3 p-3">
+            <div>
+              <Separator className="mb-2" />
+              <div className="space-y-3 px-3 pb-2 pt-1">
                 <div className="space-y-2">
                   <div className="space-y-1">
                     <label className="text-xs font-medium text-muted-foreground">From</label>
@@ -371,7 +396,7 @@ export function PeriodSelector({
                   </Button>
                 </div>
               </div>
-            </>
+            </div>
           ) : null}
         </div>
       </PopoverContent>

@@ -370,7 +370,7 @@ export function ClassificationSteps({ businessId, onShowRecommendations }: { bus
     return (
       <div className="rounded-lg border border-dashed border-general-border-three bg-white px-6 py-12 text-center">
         <p className="text-sm font-medium text-general-foreground">Not classified yet</p>
-        <p className="mt-1 text-sm text-general-muted-foreground">Steps appear after the first monthly run.</p>
+        <p className="mt-1 text-sm text-general-muted-foreground">Steps appear after the first weekly run.</p>
       </div>
     )
   }

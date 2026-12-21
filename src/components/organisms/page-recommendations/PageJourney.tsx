@@ -29,7 +29,6 @@ import { cn } from "@/lib/utils"
 import { JsonActions, Pill } from "./RecommendationData"
 
 const TIER_ORDER = ["T1", "T2", "T3", "T4"]
-const IGNORED_DIAGNOSTICS = new Set(["RETIRE", "IDENTITY", "CONSOLIDATE"])
 const MAX_QUERIES = 5
 
 export type StepState = "done" | "stopped" | "waiting"
@@ -86,15 +85,17 @@ function matchedTiers(classification: ClassificationRecord): [string, JsonObject
   )
 }
 
-/** The first reasons a page was not flagged: the check it failed, else why each tier did not match. */
-function notFlaggedReasons(classification: ClassificationRecord): { gate: string | null; tiers: [string, string][] } {
-  const diagnostics = classification.diagnostics
-  const gate = typeof diagnostics.OPTIMIZE === "string" ? diagnostics.OPTIMIZE : null
-  const tiers = Object.entries(diagnostics)
-    .filter(([key, value]) => !IGNORED_DIAGNOSTICS.has(key) && key !== "OPTIMIZE" && typeof value === "string")
-    .map(([key, value]) => [key, value as string] as [string, string])
-    .sort(([a], [b]) => TIER_ORDER.indexOf(a) - TIER_ORDER.indexOf(b))
-  return { gate, tiers }
+function consolidateStep(record: ClassificationRecord): Step {
+  const title = "Consolidate"
+  if (record.classification === "CONSOLIDATE") {
+    return { title, detail: `Merge with ${record.relatedPage?.path ?? "another page"}${record.priority ? ` · ${record.priority}` : ""}`, state: "done" }
+  }
+  const value = record.diagnostics.CONSOLIDATE
+  const pair = value && typeof value === "object" && !Array.isArray(value) ? value : null
+  const reason = typeof value === "string" ? value : pair?.reason
+  if (typeof reason !== "string") return { title, detail: "No pair diagnostics recorded", state: "waiting" }
+  const related = typeof pair?.relatedPageId === "string" ? ` · Related page: ${pair.relatedPageId}` : ""
+  return { title, detail: `${plainReason(reason)}${related}`, state: reason === "SURVIVOR" ? "done" : "stopped" }
 }
 
 function journey(data: PageClassificationResult, active: RecommendationDetail | undefined): Step[] {
@@ -104,27 +105,23 @@ function journey(data: PageClassificationResult, active: RecommendationDetail | 
     steps.push({ title: "Checks", detail: "Not classified yet", state: "waiting" })
     return steps
   }
-  const { gate, tiers } = notFlaggedReasons(classification)
-  if (gate) {
+  const gate = classification.diagnostics.OPTIMIZE
+  if (typeof gate === "string") {
     const why = skipExplanation(gate)
-    steps.push({ title: "Checks", detail: `Skipped: ${plainReason(gate)}.${why ? ` ${why}` : ""}`, state: "stopped" })
-    return steps
-  }
-  steps.push({ title: "Checks", detail: "Passed: live, indexable and seen in Google", state: "done" })
-
-  if (classification.classification === "NONE") {
+    steps.push({ title: "Optimize", detail: `Skipped: ${plainReason(gate)}.${why ? ` ${why}` : ""}`, state: "stopped" })
+  } else if (classification.classification === "OPTIMIZE") {
+    const { tier, priority } = classification
     steps.push({
-      title: "Tier",
-      detail: `No tier matched${tiers[0] ? `. Closest miss: ${tiers[0][0]}, ${plainReason(tiers[0][1]).toLowerCase()}` : ""}`,
-      state: "stopped",
+      title: "Optimize",
+      detail: [tier, TIER_MEANING[tier ?? ""], priority].filter(Boolean).join(" · "),
+      state: "done",
     })
-    return steps
+  } else {
+    const missed = TIER_ORDER.some((tier) => typeof classification.diagnostics[tier] === "string")
+    steps.push({ title: "Optimize", detail: missed ? "No Optimize tier selected" : "No Optimize result recorded", state: missed ? "stopped" : "waiting" })
   }
-  const tierLabel =
-    classification.classification === "CONSOLIDATE"
-      ? `Consolidate with ${classification.relatedPage?.path ?? "another page"}`
-      : `${classification.tier} · ${TIER_MEANING[classification.tier ?? ""] ?? ""}`
-  steps.push({ title: "Tier", detail: `${tierLabel} · ${classification.priority ?? ""}`, state: "done" })
+  steps.push(consolidateStep(classification))
+  if (classification.classification === "NONE" && !active) return steps
   steps.push(
     active
       ? {
@@ -162,7 +159,10 @@ export function PageJourneyView({ data }: { data: PageClassificationResult }) {
   const classification = data.classification
   const active = data.recommendations.find((item) => item.status === "OPEN" || item.status === "IN_PROGRESS")
   const tiers = classification ? matchedTiers(classification) : []
-  const notFlagged = classification?.classification === "NONE" ? notFlaggedReasons(classification) : null
+  const misses = TIER_ORDER.flatMap((tier) => {
+    const code = classification?.diagnostics[tier]
+    return typeof code === "string" ? [{ tier, code }] : []
+  })
   const queries = (active?.queries ?? []).slice(0, MAX_QUERIES)
 
   return (
@@ -204,10 +204,10 @@ export function PageJourneyView({ data }: { data: PageClassificationResult }) {
         </Section>
       ) : null}
 
-      {notFlagged && notFlagged.tiers.length ? (
-        <Section title="Why no tier matched">
+      {misses.length ? (
+        <Section title="Optimize tiers that did not match">
           <ul className="space-y-1 text-sm">
-            {notFlagged.tiers.map(([tier, code]) => (
+            {misses.map(({ tier, code }) => (
               <li key={tier} className="flex gap-2">
                 <span className="w-7 shrink-0 font-medium text-general-foreground">{tier}</span>
                 <span className="text-general-muted-foreground">{plainReason(code)}</span>

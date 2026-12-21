@@ -28,7 +28,7 @@ export const APPROVAL_LABELS: Record<ApprovalStatus, string> = {
 export const TIER_MEANING: Record<string, string> = {
   T1: "Lots of visits, few conversions",
   T2: "Seen a lot in Google, rarely clicked",
-  T3: "Ranks just off page one (positions 4–20)",
+  T3: "Ranks in positions 4–20",
   T4: "Search traffic is dropping",
   CONSOLIDATE_PAIR: "Competes with another page for the same searches",
 };
@@ -63,7 +63,23 @@ const PLAIN_REASONS: Record<string, string> = {
   NO_DECLINE: "Traffic is not dropping",
   AWAITING_SECOND_MONTH: "Needs a second month to confirm",
   QUERY_DATA_MISSING: "No search query data",
-  NO_CANDIDATE_PAIR: "No overlapping page",
+  NO_CANDIDATE_PAIR: "No candidate pair found",
+  SURVIVOR: "This page would be kept in a merge",
+  SUPERSEDED_BY_OPTIMIZE: "Optimize took priority over this pair",
+  CONFLICT: "A page in this pair was already assigned to another pair",
+  WEAKER_IMPRESSIONS_LOW: "The weaker page has too few impressions",
+  IMPRESSION_OVERLAP_LOW: "Too few impressions come from shared searches",
+  CLICK_OVERLAP_LOW: "Too few clicks come from shared searches",
+  HALF_OVERLAP_LOW: "Not enough overlap in both halves of the period",
+  COVERAGE_LOW: "Too little query data to compare the pages",
+  COVERAGE_UNRELIABLE: "Query impressions exceed page impressions",
+  BOTH_TOP_10: "Both pages rank in the top 10",
+  INDEPENDENT_CLICKS: "The weaker page earns clicks from distinct searches",
+  INDEPENDENT_TOP_10: "The weaker page ranks in the top 10 for a distinct search",
+  INDEPENDENT_IMPRESSIONS: "Too many impressions come from distinct searches",
+  NON_ORGANIC_SESSIONS: "The weaker page has significant traffic outside organic search",
+  NO_ADDITIONAL_EVIDENCE: "Overlap alone does not prove the pages compete",
+  CONSOLIDATE_PAIR: "Pages compete for the same searches",
 };
 
 /** One line on what a skip reason means, for people who don't know the gate codes. */
@@ -94,7 +110,9 @@ export function skipExplanation(code: string): string {
 }
 
 export function plainReason(code: string): string {
-  return PLAIN_REASONS[code] ?? PLAIN_REASONS[code.split(":")[0]] ?? humanizeCode(code);
+  const [reason, ...details] = code.split(":");
+  const label = Object.hasOwn(PLAIN_REASONS, reason) ? PLAIN_REASONS[reason] : humanizeCode(reason);
+  return [label, ...details].join(" · ");
 }
 
 type Evidence = { [key: string]: unknown };

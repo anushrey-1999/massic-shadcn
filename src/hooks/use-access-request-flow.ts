@@ -107,11 +107,11 @@ export function useSelectContributorAssets(token: string, sessionToken: string |
 
 export function useExecuteContributorGrant(token: string, sessionToken: string | null) {
   const queryClient = useQueryClient();
-  return useMutation<Record<string, unknown>, Error, { product: Product }>({
-    mutationFn: async ({ product }) => {
+  return useMutation<Record<string, unknown>, Error, { product: Product; selectedAssetIds?: string[] }>({
+    mutationFn: async ({ product, selectedAssetIds }) => {
       const res = await publicPost<ApiResponse<Record<string, unknown>>>(
         `/access-request/${token}/contributor/${product}/execute`,
-        { sessionToken }
+        { sessionToken, selectedAssetIds }
       );
       if (!res.success) throw new Error(res.message || "Failed to grant access");
       return res.data;

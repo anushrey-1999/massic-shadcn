@@ -27,7 +27,7 @@ import {
   useVerifyContributorManualStep,
 } from "@/hooks/use-access-request-flow";
 import { getBaseURLByPlatform } from "@/hooks/use-api";
-import type { AccessCheck, Product } from "@/types/access-request";
+import type { AccessCheck, GbpInviteResult, Product } from "@/types/access-request";
 import { cn } from "@/lib/utils";
 import { getSearchConsoleUsersUrl } from "@/utils/google-search-console";
 import { ProductIcon } from "./ProductIcon";
@@ -72,6 +72,8 @@ const STATUS_COPY: Record<string, { label: string; className: string }> = {
   viewer_only: { label: "Needs higher access", className: "border-amber-200 bg-amber-50 text-amber-700" },
   no_access_found: { label: "No access here", className: "border-gray-200 bg-gray-50 text-gray-500" },
   failed: { label: "Needs retry", className: "border-red-200 bg-red-50 text-red-700" },
+  pending_acceptance: { label: "Awaiting acceptance", className: "border-blue-200 bg-blue-50 text-blue-700" },
+  partial_invite: { label: "Some invitations need retry", className: "border-amber-200 bg-amber-50 text-amber-700" },
   pending: { label: "Not checked", className: "border-gray-200 bg-gray-50 text-gray-600" },
 };
 
@@ -103,6 +105,33 @@ function assetSubtext(asset: Asset) {
     asset.publicId,
   ].filter(Boolean);
   return parts.join(" · ");
+}
+
+const GBP_INVITE_COPY = {
+  invited: { label: "Invite sent", className: "border-green-200 bg-green-50 text-green-700" },
+  already_invited: { label: "Already invited", className: "border-blue-200 bg-blue-50 text-blue-700" },
+  failed: { label: "Invite failed", className: "border-red-200 bg-red-50 text-red-700" },
+};
+
+function gbpAddress(asset: Asset) {
+  const address = asset.storefrontAddress as {
+    addressLines?: string[]; locality?: string; administrativeArea?: string; postalCode?: string;
+  } | null | undefined;
+  if (!address) return "";
+  return [...(address.addressLines || []), address.locality,
+    [address.administrativeArea, address.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+}
+
+function GbpMapsLink({ asset }: { asset: Asset }) {
+  const mapsUri = (asset.metadata as { mapsUri?: string } | undefined)?.mapsUri;
+  if (!mapsUri || !/^https:\/\/(?:maps\.google\.com\/maps(?:[/?]|$)|www\.google\.com\/maps(?:[/?]|$))/.test(mapsUri)) {
+    return null;
+  }
+  return (
+    <a href={mapsUri} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-muted-foreground underline underline-offset-2">
+      View location on Google Maps <ExternalLink className="h-3 w-3" aria-hidden="true" />
+    </a>
+  );
 }
 
 function gbpAccountLabel(asset: Asset) {
@@ -244,6 +273,7 @@ function AssetRow({
   checked,
   disabledReason,
   isConnectedAsset = false,
+  inviteStatus,
   onToggle,
   product,
 }: {
@@ -251,6 +281,7 @@ function AssetRow({
   checked: boolean;
   disabledReason?: string | null;
   isConnectedAsset?: boolean;
+  inviteStatus?: GbpInviteResult["inviteStatus"];
   onToggle: () => void;
   product?: Product | null;
 }) {
@@ -258,71 +289,79 @@ function AssetRow({
   const isManual = asset.matchStatus === "manual_selected";
   const disabled = Boolean(disabledReason);
   const gbpRole = product === "gbp" ? getEffectiveGbpRole(asset) : null;
+  const address = product === "gbp" ? gbpAddress(asset) : "";
+  const subtext = product === "gbp" ? address : assetSubtext(asset);
 
   return (
-    <label
-      className={cn(
-        "flex items-start gap-3 p-3",
-        disabled ? "cursor-not-allowed bg-gray-50 opacity-70" : "cursor-pointer"
-      )}
-      title={disabledReason || undefined}
-    >
-      <Checkbox
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onToggle}
-      />
-      <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 flex-wrap items-center gap-2">
-          <TruncatedText text={assetLabel(asset)} className="max-w-[280px] text-sm font-medium text-gray-900" />
-          {isConnectedAsset && (
-            <Badge variant="outline" className="border-green-200 bg-green-50 text-[10px] text-green-700">
-              Connected
-            </Badge>
-          )}
-          {!isConnectedAsset && isMatched && (
-            <Badge
-              variant="outline"
-              className={cn(
-                "text-[10px]",
-                disabled
-                  ? "border-amber-200 bg-amber-50 text-amber-700"
-                  : "border-blue-200 bg-blue-50 text-blue-700"
-              )}
-            >
-              {disabled ? "Needs higher access" : "Can grant"}
-            </Badge>
-          )}
-          {!isConnectedAsset && isManual && (
-            <Badge variant="outline" className="border-violet-200 bg-violet-50 text-[10px] text-violet-700">
-              Selected manually
-            </Badge>
-          )}
-          {!isConnectedAsset && !isMatched && !isManual && (
-            <Badge variant="outline" className="border-gray-200 bg-gray-50 text-[10px] text-gray-500">
-              Not matched
-            </Badge>
-          )}
-          {gbpRole && (
-            <Badge
-              variant="outline"
-              className={cn(
-                "text-[10px]",
-                isGbpGrantable(asset)
-                  ? "border-green-200 bg-green-50 text-green-700"
-                  : "border-gray-200 bg-gray-100 text-gray-600"
-              )}
-            >
-              {formatRole(gbpRole)}
-            </Badge>
+    <div>
+      <label
+        className={cn(
+          "flex items-start gap-3 p-3",
+          disabled ? "cursor-not-allowed bg-gray-50 opacity-70" : "cursor-pointer"
+        )}
+        title={disabledReason || undefined}
+      >
+        <Checkbox
+          checked={checked}
+          disabled={disabled}
+          onCheckedChange={onToggle}
+        />
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 flex-wrap items-center gap-2">
+            <TruncatedText text={assetLabel(asset)} className="max-w-[280px] text-sm font-medium text-gray-900" />
+            {isConnectedAsset && (
+              <Badge variant="outline" className="border-green-200 bg-green-50 text-[10px] text-green-700">
+                Connected
+              </Badge>
+            )}
+            {inviteStatus && <Badge variant="outline" className={GBP_INVITE_COPY[inviteStatus].className}>{GBP_INVITE_COPY[inviteStatus].label}</Badge>}
+            {!inviteStatus && !isConnectedAsset && isMatched && (
+              <Badge
+                variant="outline"
+                className={cn(
+                  "text-[10px]",
+                  disabled
+                    ? "border-amber-200 bg-amber-50 text-amber-700"
+                    : "border-blue-200 bg-blue-50 text-blue-700"
+                )}
+              >
+                {disabled ? "Needs higher access" : "Can grant"}
+              </Badge>
+            )}
+            {!inviteStatus && !isConnectedAsset && isManual && (
+              <Badge variant="outline" className="border-violet-200 bg-violet-50 text-[10px] text-violet-700">
+                Selected manually
+              </Badge>
+            )}
+            {!inviteStatus && !isConnectedAsset && !isMatched && !isManual && (
+              <Badge variant="outline" className="border-gray-200 bg-gray-50 text-[10px] text-gray-500">
+                Not matched
+              </Badge>
+            )}
+            {gbpRole && (
+              <Badge
+                variant="outline"
+                className={cn(
+                  "text-[10px]",
+                  isGbpGrantable(asset)
+                    ? "border-green-200 bg-green-50 text-green-700"
+                    : "border-gray-200 bg-gray-100 text-gray-600"
+                )}
+              >
+                {formatRole(gbpRole)}
+              </Badge>
+            )}
+          </span>
+          {subtext && <span className="block text-xs text-gray-500">{subtext}</span>}
+          {disabledReason && (!inviteStatus || inviteStatus === "failed") && (
+            <span className="mt-1 block text-xs text-gray-500">{disabledReason}</span>
           )}
         </span>
-        {assetSubtext(asset) && <span className="block text-xs text-gray-500">{assetSubtext(asset)}</span>}
-        {disabledReason && (
-          <span className="mt-1 block text-xs text-gray-500">{disabledReason}</span>
-        )}
-      </span>
-    </label>
+      </label>
+      {product === "gbp" && !address && (
+        <div className="-mt-2 pb-3 pl-9"><GbpMapsLink asset={asset} /></div>
+      )}
+    </div>
   );
 }
 
@@ -331,22 +370,27 @@ function AssetList({
   product,
   selected,
   disabledConnectedAssetKeys,
+  inviteResults,
   onToggle,
 }: {
   assets: Asset[];
   product: Product;
   selected: Set<string>;
   disabledConnectedAssetKeys: Set<string>;
+  inviteResults: Map<string, GbpInviteResult>;
   onToggle: (asset: Asset) => void;
 }) {
   const renderAsset = (asset: Asset) => {
+    const inviteStatus = inviteResults.get(assetKey(asset))?.inviteStatus;
+    const hasInvitation = inviteStatus === "invited" || inviteStatus === "already_invited";
     return (
       <AssetRow
         key={assetKey(asset)}
         asset={asset}
-        checked={selected.has(assetKey(asset)) || disabledConnectedAssetKeys.has(assetKey(asset))}
-        disabledReason={getAssetDisabledReason(product, asset, disabledConnectedAssetKeys)}
+        checked={hasInvitation || selected.has(assetKey(asset)) || disabledConnectedAssetKeys.has(assetKey(asset))}
+        disabledReason={hasInvitation ? GBP_INVITE_COPY[inviteStatus].label : getAssetDisabledReason(product, asset, disabledConnectedAssetKeys)}
         isConnectedAsset={disabledConnectedAssetKeys.has(assetKey(asset))}
+        inviteStatus={inviteStatus}
         onToggle={() => onToggle(asset)}
         product={product}
       />
@@ -400,6 +444,10 @@ export function ContributorAccessWizard({ token, sessionToken }: ContributorAcce
   const active = activeProduct || products[0];
   const activeCheck = active ? checksByProduct.get(active) : undefined;
   const activeAggregate = active ? data?.aggregate?.[active] : undefined;
+  const gbpInviteResults = useMemo(
+    () => new Map((activeAggregate?.inviteResults || []).map(result => [assetKey(result), result])),
+    [activeAggregate?.inviteResults]
+  );
   const currentContributorId = data?.contributor?.id;
   const connectedAssetKeys = useMemo(() => getConnectedAssetKeys(activeCheck), [activeCheck]);
   const { matchedAssets: rawMatchedAssets, otherAssets: rawOtherAssets, autoSelectedAssetIds } = groupedAssets(activeCheck);
@@ -426,7 +474,10 @@ export function ContributorAccessWizard({ token, sessionToken }: ContributorAcce
   );
   const selected = selectedByProduct[active || ""] || new Set<string>();
   const allVisibleAssets = [...matchedAssets, ...otherAssets];
-  const selectableAssets = allVisibleAssets.filter((asset) => !getAssetDisabledReason(active, asset, disabledConnectedAssetKeys));
+  const selectableAssets = allVisibleAssets.filter((asset) => {
+    const invite = gbpInviteResults.get(assetKey(asset));
+    return (!invite || invite.inviteStatus === "failed") && !getAssetDisabledReason(active, asset, disabledConnectedAssetKeys);
+  });
   const selectedAssets = selectableAssets.filter((asset) => selected.has(assetKey(asset)));
   const selectedAssetsKey = selectedAssets.map(assetKey).join("|");
   const hasAnyAccess = matchedAssets.length + otherAssets.length > 0;
@@ -444,6 +495,7 @@ export function ContributorAccessWizard({ token, sessionToken }: ContributorAcce
   const activeStatus = statusCopy(isConnectedByAnyContributor ? "connected" : activeCheck?.status);
   const activeProductLabel = active ? PRODUCT_CONFIG[active].label : "this product";
   const isGscInstructionActive = active === "gsc" && instructionsFor === "gsc";
+  const needsGbpSelection = active === "gbp" && rawMatchedAssets.length > 1;
 
   useEffect(() => {
     if (!isGscInstructionActive) return;
@@ -451,13 +503,13 @@ export function ContributorAccessWizard({ token, sessionToken }: ContributorAcce
   }, [isGscInstructionActive]);
 
   useEffect(() => {
-    if (!active || autoSelectedAssetIds.length === 0 || selectedByProduct[active]) return;
+    if (!active || needsGbpSelection || autoSelectedAssetIds.length === 0 || selectedByProduct[active]) return;
     const selectableIds = new Set(selectableAssets.map(assetKey));
     setSelectedByProduct((prev) => ({
       ...prev,
       [active]: new Set(autoSelectedAssetIds.filter((id) => selectableIds.has(id))),
     }));
-  }, [active, autoSelectedAssetIds, selectableAssets, selectedByProduct]);
+  }, [active, autoSelectedAssetIds, needsGbpSelection, selectableAssets, selectedByProduct]);
 
   const verifyGscAccess = useCallback(
     async ({ silent }: { silent: boolean }) => {
@@ -526,9 +578,9 @@ export function ContributorAccessWizard({ token, sessionToken }: ContributorAcce
   }, [isGscInstructionActive, verifyGscAccess]);
 
   function toggleAsset(asset: Asset) {
-    if (!active) return;
-    if (getAssetDisabledReason(active, asset, disabledConnectedAssetKeys)) return;
+    if (!active || selectAssets.isPending || executeGrant.isPending) return;
     const key = assetKey(asset);
+    if (!selectableAssets.some(item => assetKey(item) === key)) return;
     setSelectedByProduct((prev) => {
       const next = new Set(prev[active] || []);
       if (next.has(key)) next.delete(key);
@@ -538,7 +590,7 @@ export function ContributorAccessWizard({ token, sessionToken }: ContributorAcce
   }
 
   async function handleGrant() {
-    if (!active) return;
+    if (!active || selectAssets.isPending || executeGrant.isPending) return;
     if (selectedAssets.length === 0) return;
     try {
       await selectAssets.mutateAsync({ product: active, selectedAssets });
@@ -550,8 +602,13 @@ export function ContributorAccessWizard({ token, sessionToken }: ContributorAcce
         setInstructionsFor(active);
         return;
       }
-      await executeGrant.mutateAsync({ product: active });
+      await executeGrant.mutateAsync({
+        product: active,
+        ...(active === "gbp" && { selectedAssetIds: selectedAssets.map(assetKey) }),
+      });
       await refetch();
+
+      if (active === "gbp") return;
 
       if (!successToastShownRef.current.has(active)) {
         successToastShownRef.current.add(active);
@@ -562,7 +619,9 @@ export function ContributorAccessWizard({ token, sessionToken }: ContributorAcce
       // preflight blocking a non-owner role on a specific location) as a
       // toast instead of letting them bubble up as an unhandled rejection.
       await refetch();
-      toast.error(error instanceof Error ? error.message : `Could not grant ${PRODUCT_CONFIG[active].shortLabel} access. Please try again.`);
+      toast.error(active === "gbp"
+        ? "We couldn’t finish sending invitations. Check the location results and try again."
+        : error instanceof Error ? error.message : `Could not grant ${PRODUCT_CONFIG[active].shortLabel} access. Please try again.`);
     }
   }
 
@@ -580,7 +639,7 @@ export function ContributorAccessWizard({ token, sessionToken }: ContributorAcce
     (asset) => !matchedAssets.some((matchedAsset) => assetKey(matchedAsset) === assetKey(asset))
   );
   const ctaLabel =
-    isConnectedByAnyContributor && selectedAssets.length === 0
+    active === "gbp" ? "Send invitations" : isConnectedByAnyContributor && selectedAssets.length === 0
     ? "Select access to continue"
     : isConnectedByAnyContributor
     ? "Grant more access"
@@ -680,6 +739,27 @@ export function ContributorAccessWizard({ token, sessionToken }: ContributorAcce
               </div>
 
             <div className="space-y-4">
+              {active === "gbp" && gbpInviteResults.size > 0 && (
+                <section aria-live="polite" className="rounded-lg border border-border p-4">
+                  <h3 className="text-sm font-medium">Invitation results</h3>
+                  <ul className="mt-2 divide-y divide-border">
+                    {[...gbpInviteResults.values()].map(result => {
+                      const status = GBP_INVITE_COPY[result.inviteStatus];
+                      const address = gbpAddress(result);
+                      return (
+                        <li key={assetKey(result)} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                          <div className="min-w-0 text-sm">
+                            <p className="font-medium">{assetLabel(result)}</p>
+                            {address ? <p className="text-xs text-muted-foreground">{address}</p> : <GbpMapsLink asset={result} />}
+                            {result.inviteMessage && <p className="text-xs text-muted-foreground">{result.inviteMessage}</p>}
+                          </div>
+                          <Badge variant="outline" className={status.className}>{status.label}</Badge>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              )}
               {isConnectedByAnyContributor && (
                 <div className="rounded-lg border border-green-200 bg-green-50 p-4">
                   <div className="flex items-start gap-3">
@@ -731,7 +811,7 @@ export function ContributorAccessWizard({ token, sessionToken }: ContributorAcce
                   <div>
                     <p className="text-sm font-medium text-gray-900">Access found for {website}</p>
                     <p className="text-xs text-gray-600">
-                      Massic found the following likely matches for this business.
+                      {needsGbpSelection ? "Select the locations you want to share." : "Massic found the following likely matches for this business."}
                     </p>
                   </div>
                   <Badge variant="outline" className={activeStatus.className}>{activeStatus.label}</Badge>
@@ -750,6 +830,7 @@ export function ContributorAccessWizard({ token, sessionToken }: ContributorAcce
                       product={active}
                       selected={selected}
                       disabledConnectedAssetKeys={disabledConnectedAssetKeys}
+                      inviteResults={gbpInviteResults}
                       onToggle={toggleAsset}
                     />
                   </div>
@@ -793,6 +874,7 @@ export function ContributorAccessWizard({ token, sessionToken }: ContributorAcce
                           product={active}
                           selected={selected}
                           disabledConnectedAssetKeys={disabledConnectedAssetKeys}
+                          inviteResults={gbpInviteResults}
                           onToggle={toggleAsset}
                         />
                       </div>
@@ -814,6 +896,7 @@ export function ContributorAccessWizard({ token, sessionToken }: ContributorAcce
                           product={active}
                           selected={selected}
                           disabledConnectedAssetKeys={disabledConnectedAssetKeys}
+                          inviteResults={gbpInviteResults}
                           onToggle={toggleAsset}
                         />
                       </div>

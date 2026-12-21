@@ -135,6 +135,8 @@ export type AccessCheckStatus =
   | "multiple_possible_matches"
   | "manual_review"
   | "manual_match_selected"
+  | "pending_acceptance"
+  | "partial_invite"
   | "pending"
   | "failed";
 
@@ -201,6 +203,11 @@ export interface AccessEvent {
   createdAt: string;
 }
 
+export type GbpInviteResult = Record<string, unknown> & {
+  inviteStatus: "invited" | "already_invited" | "failed";
+  inviteMessage: string | null;
+};
+
 export interface AccessProductAggregate {
   product: Product;
   status: AccessCheckStatus;
@@ -213,6 +220,7 @@ export interface AccessProductAggregate {
    * connected just because the product-level status is.
    */
   connectedAssets?: Record<string, unknown>[] | null;
+  inviteResults?: GbpInviteResult[];
 }
 
 export interface AccessRequestVisitResponse {

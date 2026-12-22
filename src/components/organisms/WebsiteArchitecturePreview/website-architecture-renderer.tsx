@@ -77,7 +77,7 @@ export function WebsiteArchitectureRenderer({
 }) {
   const assembly = artifact.assembly;
   const sections = Array.isArray(assembly?.sections) ? assembly.sections.filter(isAssemblySection) : [];
-  const showAssembly = sections.some(hasSectionRenderer);
+  const showAssembly = artifact.schema_version === 2 ? sections.length > 0 : sections.some(hasSectionRenderer);
   const legacyPackage = artifact.schema_version === 2 ? undefined : artifact.package;
   const draft = legacyPackage?.draft?.trim();
   const written = legacyPackage?.sections?.filter((section) => section.heading?.trim() || section.markdown?.trim()) ?? [];
@@ -140,7 +140,7 @@ export function WebsiteArchitectureRenderer({
             </div>
           </div>
         )}
-        <div className={exportRef ? undefined : "@container min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"}>
+        <div className={exportRef ? undefined : "@container relative min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"}>
           {!exportRef && docHeader}
           <article
             ref={exportRef ?? previewRef}

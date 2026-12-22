@@ -2,7 +2,7 @@
 
 import { createContext, Fragment, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Element, ElementContent, Root } from "hast";
-import { ImagePlus, Pencil } from "lucide-react";
+import { ImageOff, ImagePlus, Pencil } from "lucide-react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
@@ -10,7 +10,7 @@ import {
   imageKindOf,
   imageSlotKey,
   isImageMissing,
-  sectionHasImageField,
+  toAsset,
   type ArchitectureAsset,
 } from "@/lib/website-architecture-images";
 import type {
@@ -49,8 +49,13 @@ function remember(value: ArchitectureSectionFields, path: string) {
   return value;
 }
 
-function pathOf(fields: ArchitectureSectionFields) {
+export function pathOf(fields: ArchitectureSectionFields) {
   return fieldPaths.get(fields) ?? "fields";
+}
+
+export function objectOf(fields: ArchitectureSectionFields, key: string) {
+  const item = record(fields[key]);
+  return item ? remember(item, `${pathOf(fields)}.${key}`) : null;
 }
 
 export function textOf(fields: ArchitectureSectionFields, key: string) {
@@ -76,7 +81,11 @@ export function fieldOf(fields: ArchitectureSectionFields, ...names: string[]): 
 function useFieldTag(path: string | undefined) {
   const tags = useContext(ArchitectureFieldTagContext);
   const instance = useContext(ArchitectureSectionInstance);
+  const slots = useContext(ArchitectureSectionImageSlots);
   if (!tags.enabled || !path) return null;
+  // Event dates are authored copy. Only article and collection dates come from the site.
+  if (/\.(breadcrumb|author_name|author_image_ref|read_time)(\.|$)/.test(path) ||
+    (path.endsWith(".date") && !slots?.registryId.startsWith("event."))) return null;
   return { path, marked: instance !== null && tags.marked.get(instance)?.has(path) === true };
 }
 
@@ -190,12 +199,7 @@ export function linkOf(value: ArchitectureSectionField | undefined): LinkRef | n
 
 export function assetOf(value: ArchitectureSectionField | undefined): Asset | null {
   const item = record(value);
-  return item ? {
-    url: textOf(item, "url"),
-    alt: textOf(item, "alt"),
-    placeholder: boolOf(item, "placeholder"),
-    need: textOf(item, "need"),
-  } : null;
+  return item ? toAsset(item) : null;
 }
 
 function resolveUrl(value: string, site: string | undefined, media = false) {
@@ -217,7 +221,7 @@ function resolveUrl(value: string, site: string | undefined, media = false) {
  * Frames match the published site's sections: every item in a row gets the same shape, whatever the upload's shape.
  * `wide` spans two grid columns at the same height; `portrait` is for people.
  */
-export type AssetFrame = "media" | "split" | "portrait" | "wide" | "cover";
+export type AssetFrame = "media" | "split" | "portrait" | "wide" | "cover" | "thumbnail";
 
 const FRAMES: Record<AssetFrame, string> = {
   media: "aspect-3/2",
@@ -225,6 +229,7 @@ const FRAMES: Record<AssetFrame, string> = {
   portrait: "aspect-4/5",
   wide: "aspect-3/2 @xl:aspect-3/1",
   cover: "h-full min-h-88",
+  thumbnail: "aspect-square",
 };
 
 // Logos, badges and icons are vector or small uploads: frames show them whole, never enlarged past their own size.
@@ -249,7 +254,19 @@ export function AssetView({
   const [failedUrl, setFailedUrl] = useState<string>();
   const [graphicUrl, setGraphicUrl] = useState<string>();
   const url = asset?.url ? resolveUrl(asset.url, site, true) : undefined;
+  const exporting = useContext(ArchitectureExportMode);
+  if (!asset?.url.trim() && (exporting || !asset?.alt.trim())) return null;
+  const unavailable = !asset?.url.trim()
+    ? `${video ? "Video" : "Image"} needed: ${asset?.alt}`
+    : asset?.alt || (video ? "Video unavailable" : "Image unavailable");
   if (!url || failedUrl === url) {
+    if (frame === "thumbnail") {
+      return (
+        <span role="img" aria-label={unavailable} title={unavailable} className="grid aspect-square place-items-center rounded-lg bg-muted text-muted-foreground">
+          <ImageOff aria-hidden className="size-5" strokeWidth={1.5} />
+        </span>
+      );
+    }
     return (
       <span className={cn(
         "rounded-lg bg-muted text-sm text-muted-foreground",
@@ -257,7 +274,7 @@ export function AssetView({
           ? "inline-block max-w-full break-words px-2 py-1 align-middle"
           : cn("flex w-full items-center justify-center px-4 py-3 text-center", frame ? FRAMES[frame] : "min-h-40"),
       )}>
-        {asset?.need || asset?.alt || (video ? "Video unavailable" : "Image unavailable")}
+        {unavailable}
       </span>
     );
   }
@@ -288,7 +305,7 @@ export function AssetView({
       className={inline
         ? "inline-block h-auto max-h-16 w-auto max-w-full rounded-md object-contain align-middle"
         : frame
-          ? cn("block w-full rounded-lg", FRAMES[frame], graphic ? "object-scale-down p-6" : frame === "portrait" ? "object-cover object-top" : "object-cover")
+          ? cn("block w-full rounded-lg", FRAMES[frame], graphic ? cn("object-scale-down", frame !== "thumbnail" && "p-6") : frame === "portrait" ? "object-cover object-top" : "object-cover")
           : "block h-auto max-h-128 w-full rounded-lg object-contain"}
     />
   );
@@ -311,11 +328,6 @@ function changedUnder(paths: ReadonlySet<string> | undefined, path: string) {
   return false;
 }
 
-/**
- * An image or video field the section draws: the first of `names` that is set. When none is, the first name the
- * section's layout has is the field an "Add image" creates. `always` keeps the empty frame when the field is missing,
- * as those layouts did.
- */
 /** The small floating button over an image or section; callers set its position and when it shows. */
 export const IMAGE_CONTROL = cn(
   "absolute z-20 inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-general-border bg-background px-2 py-1",
@@ -326,13 +338,12 @@ export const IMAGE_CONTROL = cn(
 export const IMAGE_CONTROL_HIDDEN = "pointer-events-none opacity-0";
 
 export function ImageSlot({
-  fields, names, video = false, frame, always = false,
+  fields, name, video = false, frame,
 }: {
   fields: ArchitectureSectionFields;
-  names: readonly string[];
+  name: string;
   video?: boolean;
   frame?: AssetFrame;
-  always?: boolean;
 }) {
   const images = useArchitectureImages();
   const exporting = useContext(ArchitectureExportMode);
@@ -340,66 +351,72 @@ export function ImageSlot({
   const tags = useContext(ArchitectureFieldTagContext);
   const slots = useContext(ArchitectureSectionImageSlots);
   const registryId = slots?.registryId ?? "";
-  const name = names.find((key) => fields[key] != null) ??
-    names.find((key) => sectionHasImageField(registryId, key)) ?? names[0];
-  const value = fields[name];
+  const value = name.split(".").reduce<ArchitectureSectionField | undefined>(
+    (parent, key) => Array.isArray(parent) ? parent[Number(key)] : record(parent)?.[key], fields,
+  );
   const path = `${pathOf(fields)}.${name}`;
-  const absent = value == null;
-  const editing = Boolean(images?.enabled && instance && !exporting);
-  const addable = absent && sectionHasImageField(registryId, name);
-  const report = slots?.report;
-
-  useEffect(() => {
-    if (!editing || always || !addable || !report) return;
-    report(path, true);
-    return () => report(path, false);
-  }, [addable, always, editing, path, report]);
-
   const key = instance ? imageSlotKey(instance, path) : "";
   const entry = images?.index.byKey.get(key);
   const asset = entry?.asset ?? assetOf(value);
-  if (absent && !always && !(editing && addable && slots?.revealed)) return null;
+  const absent = !asset?.url.trim() && !asset?.alt.trim();
+  const editing = Boolean(images?.enabled && instance && !exporting && !path.endsWith(".author_image_ref"));
+  const report = slots?.report;
+
+  useEffect(() => {
+    if (!editing || !absent || !report) return;
+    report(path, true);
+    return () => report(path, false);
+  }, [absent, editing, path, report]);
+
+  if (absent && !(editing && slots?.revealed)) return null;
 
   const marked = Boolean(instance && tags.enabled && !exporting && changedUnder(tags.marked.get(instance), path));
-  const view = <AssetView asset={asset} video={video} frame={frame} />;
-  if (!editing || !images || !instance || (absent && !addable)) {
+  const kind = video ? "video" : imageKindOf(path, asset?.url);
+  const view = <AssetView asset={asset} video={kind === "video"} frame={frame} />;
+  if (!editing || !images || !instance) {
     return marked ? <div data-field-change="" className="rounded-lg ring-2 ring-amber-400 ring-offset-2">{view}</div> : view;
   }
 
   const missing = entry ? entry.missing : isImageMissing(asset);
-  const kind = video ? "video" : imageKindOf(path);
   const staged = images.drafts.has(key);
   const noun = kind === "video" ? "video" : "image";
   const open = () => images.open({
     instanceId: instance, registryId: entry?.registryId ?? registryId, path, kind, asset: absent ? null : asset,
   });
   const cornerLabel = staged ? "Unsaved · Edit" : missing ? `Add ${noun}` : `Replace ${noun}`;
-  const pinned = frame === "cover" || staged;
-  // The whole image opens the editor, except a video (its controls need the clicks) and a cover (its copy panel sits on top).
-  const wholeImage = !missing && kind === "image" && frame !== "cover";
+  const compact = frame === "thumbnail";
+  const imageLabel = asset?.alt ? `${cornerLabel}: ${asset.alt}` : cornerLabel;
+  const wholeImage = !missing && kind === "image";
   return (
     <div
       data-architecture-image=""
       data-field-change={marked ? "" : undefined}
-      className={cn("group/image relative min-w-0 rounded-lg", marked && "ring-2 ring-amber-400 ring-offset-2")}
+      className={cn("relative min-w-0 rounded-lg", frame === "cover" && "h-full", marked && "ring-2 ring-amber-400 ring-offset-2")}
     >
       {missing ? (
         <button
           type="button"
           onClick={open}
+          aria-label={compact ? imageLabel : undefined}
+          title={compact ? imageLabel : undefined}
           className={cn(
             "group/add flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-general-border-three",
-            "bg-muted px-4 py-3 text-center text-sm text-muted-foreground transition-colors",
+            "bg-muted text-center text-sm text-muted-foreground transition-colors",
+            !compact && "px-4 py-3",
             "hover:border-general-muted-foreground hover:bg-general-secondary hover:text-foreground",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
             frame ? FRAMES[frame] : "min-h-40",
           )}
         >
           <ImagePlus aria-hidden className="size-5 transition-transform group-hover/add:scale-110 motion-reduce:transition-none" strokeWidth={1.5} />
-          <span className="max-w-sm">{asset?.need || asset?.alt || `This section can show ${kind === "video" ? "a video" : "an image"}.`}</span>
-          <span className="text-xs font-medium text-foreground underline-offset-2 group-hover/add:underline">
-            {staged ? `Unsaved ${noun} · Edit` : absent ? `Optional · Add ${noun}` : `Add ${noun}`}
-          </span>
+          {!compact && (
+            <>
+              {asset?.alt && <span className="max-w-sm">{video ? "Video needed" : "Image needed"}: {asset.alt}</span>}
+              <span className="text-xs font-medium text-foreground underline-offset-2 group-hover/add:underline">
+                {staged ? `Unsaved ${noun} · Edit` : `Add ${noun}`}
+              </span>
+            </>
+          )}
         </button>
       ) : view}
       {wholeImage && (
@@ -408,18 +425,20 @@ export function ImageSlot({
           tabIndex={-1}
           aria-hidden
           onClick={open}
-          className="absolute inset-0 z-10 cursor-pointer rounded-[inherit] bg-black/0 transition-colors hover:bg-black/10 motion-reduce:transition-none"
+          className="absolute inset-0 cursor-pointer rounded-[inherit] transition-colors hover:bg-foreground/10 motion-reduce:transition-none"
         />
       )}
-      {/* Cover images sit under the hero's copy panel, so their control stays visible above it. */}
       {(!missing || frame === "cover") && (
         <button
           type="button"
           onClick={open}
-          className={cn(IMAGE_CONTROL, "top-2 right-2", pinned ? "opacity-100" : IMAGE_CONTROL_HIDDEN, !pinned && "group-hover/image:pointer-events-auto group-hover/image:opacity-100")}
+          aria-label={compact ? imageLabel : undefined}
+          title={compact ? imageLabel : undefined}
+          className={cn(IMAGE_CONTROL, "top-2 right-2", compact && "p-1.5", !staged && IMAGE_CONTROL_HIDDEN,
+            "group-hover/section:pointer-events-auto group-hover/section:opacity-100 group-focus-within/section:pointer-events-auto group-focus-within/section:opacity-100")}
         >
           {missing ? <ImagePlus aria-hidden className="size-3" /> : <Pencil aria-hidden className="size-3" />}
-          {cornerLabel}
+          {!compact && cornerLabel}
         </button>
       )}
     </div>
@@ -445,15 +464,18 @@ export function PreviewLink({
   );
 }
 
-export function CtaView({ cta, secondary = false }: { cta: Cta | null; secondary?: boolean }) {
+export function CtaView({ cta, secondary = false, compact = false }: { cta: Cta | null; secondary?: boolean; compact?: boolean }) {
   if (!cta?.text.trim()) return null;
-  const className = "inline-flex max-w-full items-center justify-center rounded-lg border px-5 py-3 text-center text-base leading-tight font-semibold";
+  const className = cn(
+    "inline-flex max-w-full items-center justify-center rounded-lg border text-center leading-tight",
+    compact ? "min-h-9 px-3 py-2 text-sm font-medium" : "px-5 py-3 text-base font-semibold",
+  );
   return (
     <PreviewLink
       url={cta.url}
       className={cn(className, secondary
-        ? "border-current bg-transparent text-primary hover:bg-muted"
-        : "border-transparent bg-primary text-primary-foreground hover:bg-primary/90")}
+        ? "preview-cta-secondary border-current bg-transparent text-primary hover:bg-muted"
+        : "preview-cta-primary border-transparent bg-primary text-primary-foreground hover:bg-primary/90")}
       fallback={<span className={cn(className, "border-transparent bg-muted text-muted-foreground")}>{cta.source ? <Field source={cta.source} /> : cta.text}</span>}
     >
       {cta.source ? <Field source={cta.source} /> : cta.text}
@@ -462,7 +484,7 @@ export function CtaView({ cta, secondary = false }: { cta: Cta | null; secondary
 }
 
 export function LinkView({ link, children }: { link: LinkRef | null; children: ReactNode }) {
-  return <PreviewLink url={link?.url} className="text-primary underline underline-offset-4">{children}</PreviewLink>;
+  return <PreviewLink url={link?.url} className="preview-inline-link text-primary underline underline-offset-4">{children}</PreviewLink>;
 }
 
 function isWhitespace(node: Root["children"][number]) {
@@ -538,7 +560,7 @@ const MARKDOWN_COMPONENTS: Components = {
     );
   },
   img: ({ src, alt }) => (
-    <AssetView inline asset={{ url: typeof src === "string" ? src : "", alt: alt ?? "", placeholder: false, need: "" }} />
+    <AssetView inline asset={{ url: typeof src === "string" ? src : "", alt: alt ?? "" }} />
   ),
   table: ({ children }) => <div className="overflow-x-auto"><table>{children}</table></div>,
 };

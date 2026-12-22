@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { WebMapSettings } from "./web-map-settings";
 import {
   CheckCircle2,
   ChevronDown,
@@ -1545,17 +1546,18 @@ export function WebChannelsTab({
       {showHeader && (
         <header className="space-y-1">
           <Typography variant="h4">
-            {isWebV2 ? "Web channels" : "Integrations"}
+            {isWebV2 ? "Web settings" : "Integrations"}
           </Typography>
           <p className="text-sm text-general-muted-foreground">
             {isWebV2
-              ? "Connect Sanity to publish Web V2 pages from Massic."
+              ? "Manage map locations and publishing connections."
               : "Connect your sites to publish content from Massic."}
           </p>
         </header>
       )}
 
       <div className="space-y-3">
+        {isWebV2 && <WebMapSettings key={businessId} businessId={businessId} />}
         {!isWebV2 && (
         <>
         {/* WordPress */}

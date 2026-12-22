@@ -22,7 +22,7 @@ export function SectionIcon({ value }: { value: string }) {
   return (
     <svg
       {...attributes}
-      className="text-xl text-primary"
+      className="preview-section-icon text-xl text-primary"
       aria-hidden="true"
       dangerouslySetInnerHTML={{ __html: body }}
     />

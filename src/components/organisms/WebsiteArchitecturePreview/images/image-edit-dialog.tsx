@@ -14,7 +14,6 @@ import {
   ARCHITECTURE_IMAGE_TYPES,
   imageFileError,
   imageUrlError,
-  sectionImageRemovable,
   sectionLabelOf,
   type ArchitectureImageSlot,
 } from "@/lib/website-architecture-images";
@@ -62,11 +61,11 @@ export function ImageEditDialog({
   const asset = slot.asset;
   const current = asset?.url.trim() ? asset : null;
   const setDraft = draft && draft.kind !== "remove" ? draft : undefined;
-  const canRemove = Boolean(asset && onRemove && sectionImageRemovable(slot.registryId, slot.path));
+  const canRemove = Boolean(current && onRemove);
   const [source, setSource] = useState<Source>(video || setDraft ? "link" : "upload");
   const [link, setLink] = useState(setDraft?.url ?? current?.url ?? "");
   const [linkTouched, setLinkTouched] = useState(false);
-  const [alt, setAlt] = useState(setDraft?.alt ?? current?.alt ?? "");
+  const [alt, setAlt] = useState(setDraft?.alt ?? asset?.alt ?? "");
   const [upload, setUpload] = useState<UploadState | null>(null);
   const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState<{ url: string; status: "loading" | "loaded" | "failed" }>({ url: "", status: "loading" });
@@ -92,7 +91,7 @@ export function ImageEditDialog({
     setPreview((previous) => previous.url === previewUrl ? { url: previewUrl, status } : previous);
   };
   const noun = video ? "video" : "image";
-  const label = slot.asset?.need || (current ? `Replace ${noun}` : `Add ${video ? "a video" : "an image"}`);
+  const label = asset?.alt || (current ? `Replace ${noun}` : `Add ${video ? "a video" : "an image"}`);
 
   const startUpload = async (file: File) => {
     const fileError = imageFileError(file);
@@ -328,7 +327,7 @@ export function ImageEditDialog({
               value={alt}
               maxLength={ARCHITECTURE_ALT_MAX_LENGTH}
               disabled={busy}
-              placeholder={slot.asset?.need || "Describe the image"}
+              placeholder={asset?.alt || "Describe the image"}
               onChange={(event) => setAlt(event.target.value)}
             />
             <p className="text-xs text-general-muted-foreground">Describes the image for screen readers and search.</p>

@@ -115,13 +115,13 @@ export function WebV2PageClient({ businessId }: { businessId: string }) {
                         setTotalCount(null);
                         void setQuery({ tab: "settings" });
                       }}
-                      aria-label="Web channels"
+                      aria-label="Web settings"
                       aria-pressed={tab === "settings"}
                     >
                       <Settings className="size-5" />
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>Web channels</TooltipContent>
+                  <TooltipContent>Web settings</TooltipContent>
                 </Tooltip>
               </div>
             </div>

@@ -45,7 +45,7 @@ export function PageImagesChecklist() {
         {count > 0 && (
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <CircleAlert aria-hidden className="size-3 shrink-0 text-amber-600" />
-            {count === 1 ? "1 required image to add" : `${count} required images to add`}
+            {count === 1 ? "1 image to add" : `${count} images to add`}
           </p>
         )}
         {!enabled && blockedReason && <p className="text-xs text-muted-foreground">{blockedReason}</p>}
@@ -60,7 +60,7 @@ export function PageImagesChecklist() {
             const stagedRemoval = draft?.kind === "remove";
             const stagedUrl = draft && draft.kind !== "remove" ? draft.url : undefined;
             const noun = entry.kind === "video" ? "video" : "image";
-            const label = entry.asset.need || entry.asset.alt || (entry.kind === "video" ? "Video" : "Image");
+            const label = entry.asset.alt || (entry.kind === "video" ? "Video" : "Image");
             const action = stagedRemoval ? "Undo" : draft ? "Change" : entry.missing ? `Add ${noun}` : `Replace ${noun}`;
             const where = [entry.sectionLabel, itemLabel(entry.path)].filter(Boolean).join(" · ");
             return (
@@ -72,7 +72,7 @@ export function PageImagesChecklist() {
                   <p className={cn("flex min-w-0 items-start gap-1 text-sm", stagedRemoval && "line-through text-muted-foreground")}>
                     {entry.missing && !stagedRemoval && <span aria-hidden className="shrink-0 font-medium text-destructive">*</span>}
                     <span className="line-clamp-2 min-w-0 wrap-anywhere">{label}</span>
-                    {entry.missing && !stagedRemoval && <span className="sr-only">(required)</span>}
+                    {entry.missing && !stagedRemoval && <span className="sr-only">(needed)</span>}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">{where}</p>
                   {draft && (

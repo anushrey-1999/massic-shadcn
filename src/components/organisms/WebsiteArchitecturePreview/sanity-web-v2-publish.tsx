@@ -24,7 +24,8 @@ import { cn } from "@/lib/utils";
 import type { ArchitectureContentArtifact } from "@/types/website-architecture-content-types";
 import { useArchitectureImages } from "./images/architecture-images-context";
 import { PageImagesChecklist } from "./images/page-images-checklist";
-import { usePageWidgets, type MapSnapshot } from "./page-widgets";
+import { usePageWidgets } from "./page-widgets";
+import type { SectionWidgets } from "@/hooks/use-map-resource";
 
 type Mode = "draft" | "live";
 type Status = "queued" | "writing" | "draft" | "published" | "verified" | "unverified" | "failed" | "restored" | "discarded";
@@ -45,7 +46,7 @@ type PublishingStatus = { enabled: boolean; destinationEnabled: boolean; operati
 type Review = {
   reviewId: string;
   widgetFingerprint?: string;
-  widgets?: Record<string, { location_map: MapSnapshot }>;
+  widgets?: Record<string, SectionWidgets>;
   path: string;
   url: string;
   dataset: string;
@@ -205,8 +206,8 @@ export function SanityWebV2Publish({ businessId, artifact, publication }: {
   };
 
   return active ? (
-    // Drop both completed and in-flight reviews when the page or its location resolution changes.
-    <ConnectedPublish key={JSON.stringify([active.connectionId, artifact.page_id, widgets?.version, widgets?.fingerprint])}
+    // Drop reviews when the artifact or its selected snapshots change, not on unrelated library edits.
+    <ConnectedPublish key={JSON.stringify([active.connectionId, artifact.page_id, artifact.initiated_at, artifact.page_version, widgets?.fingerprint])}
       businessId={businessId} connectionId={active.connectionId}
       baseUrl={active.metadata?.previewBaseUrl || active.siteUrl} dataset={active.metadata?.dataset}
       artifact={artifact} publication={publication} open={open} setOpen={setOpen} onConnect={channels} />
@@ -244,7 +245,7 @@ function ConnectedPublish({
     ? !!widgetFingerprint && next.widgetFingerprint === widgetFingerprint &&
       maps.state && Object.keys(next.widgets ?? {}).length === Object.keys(maps.state.widgets).length &&
       maps.state.sections.every(section => section.status === "omitted"
-        ? !Object.hasOwn(next.widgets ?? {}, section.sectionId)
+        ? !next.widgets?.[section.sectionId]?.location_map
         : !!next.widgets?.[section.sectionId]?.location_map)
     : !Object.keys(next.widgets ?? {}).length;
   const destination = { businessId, connectionId };

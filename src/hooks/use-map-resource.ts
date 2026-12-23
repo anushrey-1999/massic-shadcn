@@ -5,6 +5,7 @@ import { hashKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { api } from "@/hooks/use-api";
+import type { WebForm } from "@/types/web-content-library";
 
 export type MapSnapshot = { address: string; name?: string; googlePlaceId?: string };
 type Location = MapSnapshot & { locationId: string };
@@ -18,36 +19,30 @@ export type MapSection = {
   hasOverride: boolean;
   conflict: boolean;
 };
+type ResolvedCTA = { text: string; url: string };
+export type SectionWidgets = {
+  location_map?: MapSnapshot;
+  managedMap?: boolean;
+  form?: Pick<WebForm, "id" | "buttonText" | "thankYouMessage" | "fields">;
+  ctaFields?: Record<string, ResolvedCTA | ResolvedCTA[] | null>;
+};
 type PageWidgets = {
   defaultLocationId: string | null;
   version: string;
   fingerprint: string;
   sections: MapSection[];
-  widgets: Record<string, { location_map: MapSnapshot }>;
+  widgets: Record<string, SectionWidgets>;
+  issues?: { sectionId: string; kind: "form" | "cta"; id: string }[];
   staleOverrides: string[];
   locations: Location[];
-  approvalCandidates: Location[];
   permissions: { canEdit: boolean; canApprove: boolean };
 };
 type Response = { data: PageWidgets };
 type Change =
-  | { action: "default"; locationId: string | null }
-  | { action: "refresh" }
-  | { action: "approval"; locationId: string; approved: boolean }
   | { action: "select"; sectionId: string; locationId: string }
   | { action: "reset"; sectionId: string };
 
 async function update(endpoint: string, version: string, change: Change) {
-  if (change.action === "default")
-    return api.put<Response>(`${endpoint}/default`, "node", { version, locationId: change.locationId });
-  if (change.action === "refresh") return api.post<Response>(`${endpoint}/refresh-locations`, "node", {});
-  if (change.action === "approval") {
-    return api.put<Response>(`${endpoint}/location-approval/${encodeURIComponent(change.locationId)}`, "node", {
-      version,
-      approved: change.approved,
-      scope: "business",
-    });
-  }
   const url = `${endpoint}/location_map/${encodeURIComponent(change.sectionId)}`;
   return change.action === "reset"
     ? api.delete<Response>(url, "node", { data: { version } })
@@ -56,17 +51,17 @@ async function update(endpoint: string, version: string, change: Change) {
 
 export function useMapResource(
   businessId: string,
-  page?: { id: string; enabled: boolean; revision: readonly unknown[] },
+  page: { id: string; enabled: boolean; revision: readonly unknown[] },
 ) {
   const client = useQueryClient();
   const lock = useRef(false);
   const base = `/business/${encodeURIComponent(businessId)}`;
-  const endpoint = page ? `${base}/pages/${encodeURIComponent(page.id)}/widgets` : `${base}/map-settings`;
-  const scope = page ? ["page-widgets", businessId, page.id] : ["page-widgets", businessId, null];
-  const key = [...scope, ...(page?.revision ?? [])];
+  const endpoint = `${base}/pages/${encodeURIComponent(page.id)}/widgets`;
+  const scope = ["page-widgets", businessId, page.id];
+  const key = [...scope, ...page.revision];
   const query = useQuery({
     queryKey: key,
-    enabled: page?.enabled ?? true,
+    enabled: page.enabled,
     queryFn: async ({ signal }) => (await api.get<Response>(endpoint, "node", { signal })).data,
     retry: false,
     gcTime: 0,
@@ -82,24 +77,12 @@ export function useMapResource(
     onSuccess: async ({ data }, { change, queryKey }) => {
       await client.cancelQueries({ queryKey, exact: true });
       client.setQueryData(queryKey, data);
-      const businessWide = !page;
-      if (businessWide) void client.invalidateQueries({ queryKey: ["businessProfiles"] });
       void client.invalidateQueries({
-        queryKey: businessWide ? ["page-widgets", businessId] : scope,
+        queryKey: scope,
         predicate: (q) => q.queryHash !== hashKey(queryKey),
       });
       toast.success(
-        change.action === "default"
-          ? change.locationId
-            ? "Default location saved."
-            : "Default location cleared."
-          : change.action === "refresh"
-            ? "Linked locations refreshed."
-            : change.action === "approval"
-              ? "Business location approval updated."
-              : change.action === "reset"
-                ? "Map reset to automatic."
-                : "Map location saved.",
+        change.action === "reset" ? "Map reset to automatic." : "Map location saved.",
       );
     },
     onError: (error) => {

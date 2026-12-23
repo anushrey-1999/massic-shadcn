@@ -94,7 +94,12 @@ function consolidateStep(record: ClassificationRecord): Step {
   const pair = value && typeof value === "object" && !Array.isArray(value) ? value : null
   const reason = typeof value === "string" ? value : pair?.reason
   if (typeof reason !== "string") return { title, detail: "No pair diagnostics recorded", state: "waiting" }
-  const related = typeof pair?.relatedPageId === "string" ? ` · Related page: ${pair.relatedPageId}` : ""
+  const merging = Array.isArray(pair?.relatedPageIds) ? pair.relatedPageIds.length : 0
+  const related = merging
+    ? ` · ${merging} ${merging === 1 ? "page merges" : "pages merge"} into it`
+    : typeof pair?.relatedPageId === "string"
+      ? ` · Related page: ${pair.relatedPageId}`
+      : ""
   return { title, detail: `${plainReason(reason)}${related}`, state: reason === "SURVIVOR" ? "done" : "stopped" }
 }
 

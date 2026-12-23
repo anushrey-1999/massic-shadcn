@@ -118,6 +118,15 @@ export interface ArchitectureContentArtifact {
   assembly?: {
     schema_version?: number;
     registry_version?: string;
+    widget_bindings?: {
+      version: 1;
+      sections: Record<string, {
+        form_id?: string;
+        cta_ids?: string[];
+        cta_slots?: Partial<Record<"cta_ref" | "primary_cta" | "secondary_cta" | "phone_cta_ref", string>>;
+        map?: { location_id?: string | null; intent: "specific" | "generic" | "none" };
+      }>;
+    };
     page?: { h1?: string | null };
     meta?: { title_tag?: string | null; meta_description?: string | null };
     sections: ArchitectureAssemblySection[];

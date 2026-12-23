@@ -117,7 +117,8 @@ export function SectionBlock({
   }
   const fallback = page?.state?.sections.find(s => s.sectionId === section.instance_id)?.fallback;
   if (fallback?.skip) return null;
-  let fields = section.fields;
+  const ctaFields = page?.state?.widgets[section.instance_id]?.ctaFields;
+  let fields: Section["fields"] = ctaFields ? { ...section.fields, ...ctaFields } : section.fields;
   if (fallback) {
     fields = { ...fields };
     delete fields.map_ref;

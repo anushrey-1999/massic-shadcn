@@ -5,7 +5,7 @@ export const REASON_LABELS: Record<string, string> = {
   T2: "Low click-through rate",
   T3: "Striking distance",
   T4: "Declining traffic",
-  CONSOLIDATE_PAIR: "Overlaps another page",
+  CONSOLIDATE_PAIR: "Duplicates another page",
 };
 
 export const STATUS_LABELS: Record<RecommendationStatus, string> = {
@@ -30,7 +30,7 @@ export const TIER_MEANING: Record<string, string> = {
   T2: "Seen a lot in Google, rarely clicked",
   T3: "Ranks in positions 4–20",
   T4: "Search traffic is dropping",
-  CONSOLIDATE_PAIR: "Competes with another page for the same searches",
+  CONSOLIDATE_PAIR: "Covers the same subject as another page",
 };
 
 /** Plain words for the most common reasons a page was skipped or not flagged. */
@@ -66,20 +66,26 @@ const PLAIN_REASONS: Record<string, string> = {
   NO_CANDIDATE_PAIR: "No candidate pair found",
   SURVIVOR: "This page would be kept in a merge",
   SUPERSEDED_BY_OPTIMIZE: "Optimize took priority over this pair",
-  CONFLICT: "A page in this pair was already assigned to another pair",
-  WEAKER_IMPRESSIONS_LOW: "The weaker page has too few impressions",
+  CONFLICT: "Other work on one of these pages comes first",
+  NOT_MATCHED_TO_SURVIVOR: "Similar to a page being merged, but not to the page that stays",
+  PROTECTED_PAGE_TYPE: "A page type we never merge",
+  IMPRESSIONS_LOW: "Too few Google impressions to compare",
+  SHARED_QUERIES_LOW: "Too few shared searches",
   IMPRESSION_OVERLAP_LOW: "Too few impressions come from shared searches",
-  CLICK_OVERLAP_LOW: "Too few clicks come from shared searches",
-  HALF_OVERLAP_LOW: "Not enough overlap in both halves of the period",
-  COVERAGE_LOW: "Too little query data to compare the pages",
-  COVERAGE_UNRELIABLE: "Query impressions exceed page impressions",
-  BOTH_TOP_10: "Both pages rank in the top 10",
-  INDEPENDENT_CLICKS: "The weaker page earns clicks from distinct searches",
-  INDEPENDENT_TOP_10: "The weaker page ranks in the top 10 for a distinct search",
-  INDEPENDENT_IMPRESSIONS: "Too many impressions come from distinct searches",
+  IDENTITY_AMBIGUOUS: "Covers more than one offering or location",
+  IDENTITY_CONFLICT: "The pages have a different offering, location or type",
+  TITLE_MISSING: "A page has no title to compare",
+  GENERIC_TITLE: "The title is used on many pages",
+  LISTING_PAGE: "A tag, category or archive page",
+  CASE_PAGE: "A case result or news story",
+  DIFFERENT_DETAILS: "The pages name different numbers, years or states",
+  DIFFERENT_SUBJECT: "The pages cover different subjects",
+  TEXT_NOT_SIMILAR: "Titles and descriptions are not alike",
+  COVERAGE_LOW: "Google names too few of the searches to compare the pages",
+  INDEPENDENT_CLICKS: "The weaker page earns clicks from its own searches",
   NON_ORGANIC_SESSIONS: "The weaker page has significant traffic outside organic search",
-  NO_ADDITIONAL_EVIDENCE: "Overlap alone does not prove the pages compete",
-  CONSOLIDATE_PAIR: "Pages compete for the same searches",
+  EMBEDDINGS_UNAVAILABLE: "Titles could not be compared yet",
+  CONSOLIDATE_PAIR: "Pages cover the same subject for the same searches",
 };
 
 /** One line on what a skip reason means, for people who don't know the gate codes. */

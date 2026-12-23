@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { WebMapSettings } from "./web-map-settings";
+import { PageElements } from "./page-elements/page-elements";
 import {
   CheckCircle2,
   ChevronDown,
@@ -42,6 +42,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Typography } from "@/components/ui/typography";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { parseAsStringEnum, useQueryState } from "nuqs";
 import {
   Collapsible,
   CollapsibleContent,
@@ -376,7 +378,45 @@ function navigatePendingExternalTab(
   }
 }
 
-export function WebChannelsTab({
+export function WebChannelsTab(props: WebChannelsTabProps) {
+  if (props.variant !== "webV2") return <WebConnections {...props} />;
+  return <WebV2Settings {...props} />;
+}
+
+function WebV2Settings(props: WebChannelsTabProps) {
+  const [settings, setSettings] = useQueryState(
+    "settings",
+    parseAsStringEnum(["connections", "elements"]).withDefault("connections"),
+  );
+
+  return (
+    <div className="flex h-full flex-col gap-4 overflow-auto">
+      {props.showHeader !== false && (
+        <header className="space-y-1">
+          <Typography variant="h4">Web settings</Typography>
+          <p className="text-sm text-general-muted-foreground">
+            Manage publishing connections and reusable page elements.
+          </p>
+        </header>
+      )}
+      <Tabs key={props.businessId} value={settings} className="gap-4"
+        onValueChange={(value) => void setSettings(value === "elements" ? "elements" : "connections")}>
+        <TabsList aria-label="Web settings">
+          <TabsTrigger value="connections">Connections</TabsTrigger>
+          <TabsTrigger value="elements">Page elements</TabsTrigger>
+        </TabsList>
+        <TabsContent value="connections">
+          <WebConnections {...props} showHeader={false} />
+        </TabsContent>
+        <TabsContent value="elements">
+          <PageElements businessId={props.businessId} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function WebConnections({
   businessId,
   defaultSiteUrl,
   isActive = true,
@@ -1545,19 +1585,14 @@ export function WebChannelsTab({
     <div className="flex h-full flex-col gap-4 overflow-auto">
       {showHeader && (
         <header className="space-y-1">
-          <Typography variant="h4">
-            {isWebV2 ? "Web settings" : "Integrations"}
-          </Typography>
+          <Typography variant="h4">Integrations</Typography>
           <p className="text-sm text-general-muted-foreground">
-            {isWebV2
-              ? "Manage map locations and publishing connections."
-              : "Connect your sites to publish content from Massic."}
+            Connect your sites to publish content from Massic.
           </p>
         </header>
       )}
 
       <div className="space-y-3">
-        {isWebV2 && <WebMapSettings key={businessId} businessId={businessId} />}
         {!isWebV2 && (
         <>
         {/* WordPress */}

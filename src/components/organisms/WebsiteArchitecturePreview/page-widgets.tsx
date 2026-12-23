@@ -34,7 +34,8 @@ function useResolution(
   const maps = artifact.assembly?.sections?.filter((s) => s?.fields?.map_ref === "location_map") ?? [];
   // On map-free pages this read only discovers orphans. A missing widget endpoint
   // must not prevent legacy publishing, but never forget a known orphan on a failed refetch.
-  const needsResolution = maps.length > 0 || !!query.data?.staleOverrides.length || !!query.data?.sections.length;
+  const managed = artifact.assembly?.widget_bindings !== undefined;
+  const needsResolution = managed || maps.length > 0 || !!query.data?.staleOverrides.length || !!query.data?.sections.length;
   const mismatch =
     !current ||
     (state &&
@@ -44,17 +45,19 @@ function useResolution(
             map.instance_id !== state.sections[i].sectionId || map.registry_id !== state.sections[i].registryId,
         )));
   const blocked = mismatch
-    ? "Page sections changed. Reload the page to check locations."
+    ? "Page sections changed. Reload the page to check page elements."
     : !needsResolution && !saving
       ? null
       : saving
         ? "Saving location…"
         : query.isFetching || query.isPending
-          ? "Checking map locations…"
+          ? "Checking page elements…"
           : !state?.fingerprint || !state.version
-            ? "Couldn’t check map locations."
+            ? "Couldn’t check page elements."
             : state.staleOverrides.length
               ? "Reset or replace outdated map selections before publishing."
+              : state.issues?.length
+                ? "A selected form or CTA is no longer available. Regenerate the page."
               : state.sections.length &&
                   state.sections.length === artifact.assembly?.sections.length &&
                   state.sections.every((s) => s.fallback?.skip)
@@ -64,8 +67,7 @@ function useResolution(
                         ? !s.fallback ||
                           s.hasOverride ||
                           !!s.locationId ||
-                          !!state.locations.length ||
-                          Object.hasOwn(state.widgets, s.sectionId)
+                          !!state.widgets[s.sectionId]?.location_map
                         : !s.locationId ||
                           !["automatic", "override"].includes(s.status) ||
                           !state.widgets[s.sectionId]?.location_map?.address?.trim(),
@@ -90,12 +92,19 @@ function useResolution(
     change,
     mismatch,
     needsResolution,
+    hasMaps: maps.length > 0,
     reload,
   };
 }
 
 const Context = createContext<ReturnType<typeof useResolution> | null>(null);
 export const usePageWidgets = () => useContext(Context);
+
+export function useSectionWidgets() {
+  const id = useContext(ArchitectureSectionInstance);
+  const page = usePageWidgets();
+  return id ? page?.state?.widgets[id] : undefined;
+}
 
 export function PageWidgetsProvider({
   businessId,
@@ -125,7 +134,7 @@ export function useSectionMap() {
     section?.locationId && (section.status === "override" || section.status === "automatic")
       ? page?.state?.widgets[section.sectionId]?.location_map
       : undefined;
-  return { page, section, snapshot };
+  return { page, section, snapshot, managedMap: section ? page?.state?.widgets[section.sectionId]?.managedMap : undefined };
 }
 
 function MapSelection({ section, title, onSaved }: { section: MapSection; title: string; onSaved?: () => void }) {
@@ -157,7 +166,8 @@ function MapSelection({ section, title, onSaved }: { section: MapSection; title:
             className="mt-1 shrink-0 accent-primary"
           />
           <span className="min-w-0 wrap-anywhere">
-            <span className="block font-medium">{item.address}</span>
+            <span className="block font-medium">{item.name || item.address}</span>
+            {item.name && item.address !== item.name && <span className="block text-muted-foreground">{item.address}</span>}
             {item.locationId === state.defaultLocationId && (
               <span className="text-xs text-muted-foreground">Website default</span>
             )}
@@ -173,9 +183,7 @@ function MapSelection({ section, title, onSaved }: { section: MapSection; title:
               className="mr-auto"
               onClick={() => change({ action: "reset", sectionId }, onSaved)}
             >
-              {state.defaultLocationId && state.defaultLocationId === section.locationId
-                ? "Follow future default changes"
-                : "Choose automatically"}
+              "Choose automatically"
             </Button>
           )}
           {selected && selected !== section.locationId && (
@@ -205,7 +213,7 @@ export function PageMapSettings({
   if (!page) return null;
   const { state, busy, blocked, change, canEdit, canApprove } = page;
   const orphans = state?.staleOverrides.filter((id) => !state.sections.some((s) => s.sectionId === id)) ?? [];
-  if (!open && !state?.sections.length && !orphans.length && !page.needsResolution) return null;
+  if (!open && !state?.sections.length && !orphans.length && !page.hasMaps) return null;
   const omitted = state?.sections.some((s) => s.status === "omitted");
   const attention = !busy && (blocked || omitted || state?.sections.some((s) => s.conflict));
   return (
@@ -245,7 +253,7 @@ export function PageMapSettings({
             <p role="status">
               The map will stay hidden.{" "}
               {canApprove
-                ? "Choose a public address in Web settings to show it."
+                ? "Add a location in Web settings, then select it here."
                 : "Ask an administrator to approve an address."}
             </p>
           )}
@@ -285,7 +293,7 @@ export function PageMapSettings({
         {canApprove && (
           <div className="border-t px-4 py-3 text-sm">
             <Link
-              href={`/business/${businessId}/web/v2?tab=settings`}
+              href={`/business/${businessId}/web/v2?tab=settings&settings=elements`}
               target="_blank"
               rel="noopener noreferrer"
               className="text-muted-foreground underline underline-offset-4 hover:text-foreground"

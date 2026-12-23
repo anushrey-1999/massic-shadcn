@@ -11,8 +11,8 @@ const FOUR = "grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-4";
 const DARK = cn("rounded-lg bg-foreground p-6", darkCopy);
 
 function Details({ fields }: { fields: Fields }) {
-  const { snapshot } = useSectionMap();
-  const address = fields.map_ref === "location_map" && snapshot?.address;
+  const { snapshot, managedMap } = useSectionMap();
+  const address = !managedMap && fields.map_ref === "location_map" && snapshot?.address;
   const hours = records(fields, "hours");
   const phone = fieldOf(fields, "phone");
   return (

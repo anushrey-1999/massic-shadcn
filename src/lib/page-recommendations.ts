@@ -5,7 +5,7 @@ export const REASON_LABELS: Record<string, string> = {
   T2: "Low click-through rate",
   T3: "Striking distance",
   T4: "Declining traffic",
-  CONSOLIDATE_PAIR: "Duplicates another page",
+  CONSOLIDATE_PAIR: "Merge duplicate pages",
 };
 
 export const STATUS_LABELS: Record<RecommendationStatus, string> = {
@@ -24,13 +24,17 @@ export const APPROVAL_LABELS: Record<ApprovalStatus, string> = {
   DECLINED: "Declined",
 };
 
+/** "2 pages merge into this page" */
+export const mergeSummary = (count: number): string =>
+  `${count} ${count === 1 ? "page merges" : "pages merge"} into this page`;
+
 /** What each tier means, in one line. */
 export const TIER_MEANING: Record<string, string> = {
   T1: "Lots of visits, few conversions",
   T2: "Seen a lot in Google, rarely clicked",
   T3: "Ranks in positions 4–20",
   T4: "Search traffic is dropping",
-  CONSOLIDATE_PAIR: "Covers the same subject as another page",
+  CONSOLIDATE_PAIR: "Several pages cover the same subject",
 };
 
 /** Plain words for the most common reasons a page was skipped or not flagged. */

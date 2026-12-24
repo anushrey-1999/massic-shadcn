@@ -1,6 +1,6 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useRef, type ReactNode } from "react"
 import Link from "next/link"
 import { Check, ExternalLink, Loader2, RefreshCw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -21,6 +21,7 @@ import {
   STATUS_LABELS,
   TIER_MEANING,
   jsonFileName,
+  mergeSummary,
   plainReason,
   skipExplanation,
   tierWhy,
@@ -30,6 +31,8 @@ import { JsonActions, Pill } from "./RecommendationData"
 
 const TIER_ORDER = ["T1", "T2", "T3", "T4"]
 const MAX_QUERIES = 5
+/** The API returns at most this many searches per merging page. */
+const MAX_SOURCE_QUERIES = 20
 
 export type StepState = "done" | "stopped" | "waiting"
 
@@ -139,11 +142,23 @@ function journey(data: PageClassificationResult, active: RecommendationDetail | 
   return steps
 }
 
-function ApprovalButtons({ id }: { id: string }) {
+function ApprovalButtons({
+  id,
+  sourcePageIds,
+  approveDisabled,
+}: {
+  id: string
+  sourcePageIds: string[]
+  approveDisabled: boolean
+}) {
   const approval = useRecommendationApproval()
+  const submitting = useRef(false)
   const pending = approval.isPending ? approval.variables?.decision : null
   const decide = (decision: ApprovalDecision) => {
-    if (!approval.isPending) approval.mutate({ id, decision })
+    // isPending only updates on the next render, so a fast double click needs the ref.
+    if (submitting.current) return
+    submitting.current = true
+    approval.mutate({ id, decision, sourcePageIds }, { onSettled: () => { submitting.current = false } })
   }
   return (
     <div className="flex items-center gap-2">
@@ -151,7 +166,7 @@ function ApprovalButtons({ id }: { id: string }) {
         {pending === "DECLINED" ? <Loader2 className="animate-spin" /> : <X strokeWidth={1.5} />}
         Decline
       </Button>
-      <Button size="sm" className="gap-1.5" disabled={approval.isPending} onClick={() => decide("APPROVED")}>
+      <Button size="sm" className="gap-1.5" disabled={approval.isPending || approveDisabled} onClick={() => decide("APPROVED")}>
         {pending === "APPROVED" ? <Loader2 className="animate-spin" /> : <Check strokeWidth={1.5} />}
         Approve
       </Button>
@@ -159,26 +174,105 @@ function ApprovalButtons({ id }: { id: string }) {
   )
 }
 
+/** One Consolidate: the page that stays, every page merging into it, the redirects and one decision. */
+function MergeSection({ item }: { item: RecommendationDetail }) {
+  const sources = item.sources ?? []
+  const redirects = item.redirects ?? []
+  return (
+    <Section title="Merge plan">
+      <div className="space-y-4 rounded-lg border border-general-border p-4 text-sm">
+        <div className="space-y-0.5">
+          <p className="text-xs text-general-muted-foreground">Page to keep</p>
+          <p className="break-all font-medium text-general-foreground">{item.survivor?.path ?? "—"}</p>
+        </div>
+        <div className="space-y-1">
+          <p className="text-xs text-general-muted-foreground">
+            {sources.length === 1 ? "Page to merge into it" : `${sources.length} pages to merge into it`}
+          </p>
+          <ul className="divide-y divide-general-border">
+            {sources.map((source) => {
+              const impressions = source.metrics?.impressions
+              const unique = source.uniqueQueries?.length ?? 0
+              return (
+                <li key={source.sitePageId} className="space-y-0.5 py-2 first:pt-0 last:pb-0">
+                  <p className="break-all text-general-foreground">{source.path ?? source.sitePageId}</p>
+                  <p className="text-xs text-general-muted-foreground">
+                    {[
+                      typeof impressions === "number" ? `${impressions.toLocaleString()} impressions` : null,
+                      unique ? `${unique}${unique >= MAX_SOURCE_QUERIES ? "+" : ""} ${unique === 1 ? "search" : "searches"} to preserve` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+        {redirects.length ? (
+          <div className="space-y-1">
+            <p className="text-xs text-general-muted-foreground">
+              Redirects to add after the updated page is live. Massic does not add them for you.
+            </p>
+            <ul className="space-y-2">
+              {redirects.map((redirect) => (
+                <li key={redirect.from} className="break-all text-general-foreground">
+                  {redirect.from} <span className="text-general-muted-foreground">→ {redirect.to} ({redirect.status})</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {item.status === "OPEN" && item.approvalStatus === "PENDING" ? (
+          <div className="space-y-2 border-t border-general-border pt-4">
+            <p className="text-general-muted-foreground">
+              {item.stale
+                ? "One of these pages could not be checked in the latest run. You can approve once it has been checked again."
+                : sources.length === 1
+                  ? "Your decision covers this merge."
+                  : `Your decision covers ${sources.length === 2 ? "both" : `all ${sources.length}`} pages.`}
+            </p>
+            <ApprovalButtons
+              id={item.id}
+              sourcePageIds={sources.map((source) => source.sitePageId)}
+              approveDisabled={item.stale}
+            />
+          </div>
+        ) : null}
+      </div>
+    </Section>
+  )
+}
+
 /** What happened to one page and why, in plain words; the full data is in the JSON. */
 export function PageJourneyView({ data }: { data: PageClassificationResult }) {
   const classification = data.classification
-  const active = data.recommendations.find((item) => item.status === "OPEN" || item.status === "IN_PROGRESS")
+  const current = data.recommendations.filter((item) => item.status === "OPEN" || item.status === "IN_PROGRESS")
+  // A page being kept can also have its own Optimize; the merge is shown first because it needs a decision.
+  const merge =
+    current.find((item) => item.action === "CONSOLIDATE") ??
+    data.recommendations.find((item) => item.action === "CONSOLIDATE" && item.status === "COMPLETED")
+  const active = current.find((item) => item.action === "CONSOLIDATE") ?? current[0]
   const tiers = classification ? matchedTiers(classification) : []
   const misses = TIER_ORDER.flatMap((tier) => {
     const code = classification?.diagnostics[tier]
     return typeof code === "string" ? [{ tier, code }] : []
   })
   const queries = (active?.queries ?? []).slice(0, MAX_QUERIES)
+  const instructions = current.flatMap((item) => item.instructions ?? [])
 
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          {active ? (
+          {current.length ? (
             <>
-              <Pill>{REASON_LABELS[active.reason] ?? active.reason}</Pill>
-              {active.priority ? <Pill>{active.priority}</Pill> : null}
-              {active.stale ? <Pill tone="warning">Stale data</Pill> : null}
+              {current.map((item) => (
+                <Pill key={item.id}>
+                  {[REASON_LABELS[item.reason] ?? item.reason, item.priority].filter(Boolean).join(" · ")}
+                </Pill>
+              ))}
+              {current.some((item) => item.stale) ? <Pill tone="warning">Stale data</Pill> : null}
             </>
           ) : (
             <Pill>{classification?.classification === "NONE" ? "Not flagged" : classification ? "Flagged" : "Not classified"}</Pill>
@@ -193,6 +287,8 @@ export function PageJourneyView({ data }: { data: PageClassificationResult }) {
       </div>
 
       <StepList steps={journey(data, active)} />
+
+      {merge ? <MergeSection item={merge} /> : null}
 
       {tiers.length ? (
         <Section title="Why it was flagged">
@@ -222,10 +318,10 @@ export function PageJourneyView({ data }: { data: PageClassificationResult }) {
         </Section>
       ) : null}
 
-      {active?.instructions?.length ? (
+      {instructions.length ? (
         <Section title="What writers are asked to do">
           <ul className="list-disc space-y-1 pl-4 text-sm text-general-foreground">
-            {active.instructions.map((instruction) => (
+            {instructions.map((instruction) => (
               <li key={instruction.code}>{instruction.text}</li>
             ))}
           </ul>
@@ -259,11 +355,6 @@ export function PageJourneyView({ data }: { data: PageClassificationResult }) {
         </Section>
       ) : null}
 
-      {active?.approvalStatus === "PENDING" ? (
-        <Section title="Needs approval">
-          <ApprovalButtons id={active.id} />
-        </Section>
-      ) : null}
     </div>
   )
 }

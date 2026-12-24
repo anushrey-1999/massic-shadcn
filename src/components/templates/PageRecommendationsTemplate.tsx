@@ -19,7 +19,7 @@ import {
   type RecommendationPageRef,
   type RecommendationStatus,
 } from "@/hooks/use-page-recommendations"
-import { REASON_LABELS, STATUS_LABELS, jsonFileName } from "@/lib/page-recommendations"
+import { REASON_LABELS, STATUS_LABELS, jsonFileName, mergeSummary } from "@/lib/page-recommendations"
 import { formatDay } from "@/lib/smart-sitemap"
 
 const PAGE_SIZE_OPTIONS = [20, 50, 100] as const
@@ -175,8 +175,13 @@ function RecommendationQueue({ businessId }: { businessId: string }) {
                         }}
                         className="h-11 cursor-pointer border-t border-general-border transition-colors hover:bg-general-secondary focus-visible:bg-general-secondary focus-visible:outline-none"
                       >
-                        <td className="max-w-[340px] truncate px-3 text-general-foreground" title={item.page.path ?? undefined}>
+                        <td className="max-w-[340px] truncate px-3 py-2 text-general-foreground" title={item.page.path ?? undefined}>
                           {item.page.path ?? item.page.sitePageId}
+                          {item.action === "CONSOLIDATE" && item.sources.length ? (
+                            <span className="block truncate text-xs text-general-muted-foreground">
+                              {mergeSummary(item.sources.length)}
+                            </span>
+                          ) : null}
                         </td>
                         <td className="whitespace-nowrap px-3">
                           {item.action === "CONSOLIDATE" ? "Consolidate" : `${item.reason} · ${REASON_LABELS[item.reason] ?? ""}`}

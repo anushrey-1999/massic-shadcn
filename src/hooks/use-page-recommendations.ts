@@ -51,6 +51,8 @@ interface RecommendationBase {
 
 export interface RecommendationListItem extends RecommendationBase, RecommendationLifecycle {
   survivor: RecommendationPageRef | null;
+  /** Pages merging into the survivor; empty for Optimize. */
+  sources: RecommendationPageRef[];
   severity: number | null;
   affectedImpressions: number | null;
   instructionCodes: string[];
@@ -72,6 +74,18 @@ export interface CompactClassification {
   evaluatedAt: string;
 }
 
+/** A page merging into the survivor, with its own numbers and searches. */
+export interface RecommendationSource extends RecommendationPageRef {
+  metrics?: JsonObject;
+  uniqueQueries?: JsonObject[];
+}
+
+export interface RecommendationRedirect {
+  from: string;
+  to: string;
+  status: number;
+}
+
 export interface RecommendationDetail extends RecommendationBase, RecommendationLifecycle {
   libraryVersion: string | null;
   rulesetVersion: string | null;
@@ -83,7 +97,9 @@ export interface RecommendationDetail extends RecommendationBase, Recommendation
   instructions: RecommendationInstruction[] | null;
   context: { exposure: JsonObject | null; supportingFindings: JsonValue[] };
   constraints: string[];
-  survivor?: RecommendationPageRef;
+  survivor?: RecommendationPageRef | null;
+  sources?: RecommendationSource[];
+  redirects?: RecommendationRedirect[];
   closedEvidence: JsonObject | null;
   evidence: JsonObject;
   history: {
@@ -312,11 +328,11 @@ export function usePageClassification(
 export function useRecommendationApproval() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, decision }: { id: string; decision: ApprovalDecision }) => {
+    mutationFn: async ({ id, decision, sourcePageIds }: { id: string; decision: ApprovalDecision; sourcePageIds: string[] }) => {
       const res = await api.patch<ApiEnvelope<unknown>>(
         `/page-recommendations/${encodeURIComponent(id)}/approval`,
         "node",
-        { decision },
+        { decision, sourcePageIds },
         { timeout: REQUEST_TIMEOUT },
       );
       return res.data;
@@ -327,6 +343,8 @@ export function useRecommendationApproval() {
     },
     onError: (error: { response?: { data?: { message?: string } } }) => {
       toast.error(error.response?.data?.message || "The decision could not be saved. Try again.");
+      // A refused decision often means the pages changed, so show the current ones.
+      queryClient.invalidateQueries({ queryKey: [QUERY_ROOT] });
     },
   });
 }

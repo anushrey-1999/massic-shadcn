@@ -47,7 +47,7 @@ import { CopydeskProvider, useCopydesk } from "./copydesk/copydesk-context";
 import { CopydeskWorkspace, type WorkspaceSidePanel } from "./copydesk/copydesk-workspace";
 import { HelpMeWriteButton } from "./copydesk/help-me-write-button";
 import { ArchitectureImagesProvider } from "./images/architecture-images-context";
-import { PageMapSettings, PageWidgetsProvider } from "./page-widgets";
+import { WebsiteElementsProvider } from "./website-elements-context";
 
 const STAGE_MESSAGES: Record<ArchitectureContentStage, string> = {
   adhoc: "Finding where this page fits…",
@@ -399,8 +399,7 @@ function PreviewContent({
   return (
     <>
       {artifact && status === "success" && !noChange && destination == null ? (
-        <PageWidgetsProvider businessId={businessId} pageId={pageId} artifact={artifact} enabled={canPublish}
-          editable={editable && !regenerate.isPending && !editBlockedReason}>
+        <WebsiteElementsProvider businessId={businessId}>
         <ArchitectureImagesProvider businessId={businessId} pageId={pageId} artifact={artifact}
           enabled={editable && fieldTags.enabled}
           blockedReason={editBlockedReason ?? (artifact.initiated_at ? null : IMAGES_NEED_RELOAD)}>
@@ -456,10 +455,7 @@ function PreviewContent({
             </div>
           </div>
         } docStartActions={
-          <>
-            {editable && <HelpMeWriteButton />}
-            {v2 && artifact.assembly && canPublish && <PageMapSettings businessId={businessId} artifact={artifact} />}
-          </>
+          editable && <HelpMeWriteButton />
         } docEndActions={
           canRegenerate && (
             <Dialog open={regenerateOpen} onOpenChange={(open) => {
@@ -531,7 +527,7 @@ function PreviewContent({
           </>
         } />
         </ArchitectureImagesProvider>
-        </PageWidgetsProvider>
+        </WebsiteElementsProvider>
       ) : (
         <>
           <section className="space-y-2 border-b pb-5">

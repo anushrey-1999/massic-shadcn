@@ -292,7 +292,7 @@ const Header: Layout = ({ fields, first }) => (
     <div className={column}>
       <Details fields={fields} first={first} />
       <Countdown fields={fields} />
-      <Widget value={fields.form_ref} />
+      <Widget type="form" value={fields.form_ref} />
     </div>
     <ImageSlot fields={fields} name="image_ref" frame="split" />
   </div>
@@ -302,7 +302,7 @@ const CenteredHeader: Layout = ({ fields, first }) => (
   <div className="mx-auto w-full max-w-prose space-y-6 text-center">
     <Details fields={fields} first={first} center />
     <Countdown fields={fields} />
-    <Widget value={fields.form_ref} />
+    <Widget type="form" value={fields.form_ref} />
     <ImageSlot fields={fields} name="image_ref" frame="wide" />
   </div>
 );
@@ -314,7 +314,7 @@ const Registration: Layout = ({ fields, first }) => (
       <Countdown fields={fields} />
       <ImageSlot fields={fields} name="image_ref" frame="wide" />
     </div>
-    <Widget value={fields.form_ref} />
+    <Widget type="form" value={fields.form_ref} />
   </div>
 );
 
@@ -322,7 +322,7 @@ const Signup: Layout = ({ fields, first }) => (
   <div className={split}>
     <div className={column}>
       <Details fields={fields} first={first} />
-      <Widget value={fields.form_ref} />
+      <Widget type="form" value={fields.form_ref} />
     </div>
     <div className={cn(column, "text-center")}>
       <Countdown fields={fields} />

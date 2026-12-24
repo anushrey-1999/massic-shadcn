@@ -5,7 +5,7 @@ import { Loader2, MapPin, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDebounce } from "@/hooks/use-debounce";
-import { useWebPlaces } from "@/hooks/use-web-content-library";
+import { useWebPlaces } from "@/hooks/use-web-places";
 import { cn } from "@/lib/utils";
 import type { WebPlaceSuggestion } from "@/types/web-content-library";
 import { FieldError } from "./element-editor";
@@ -48,7 +48,7 @@ export function PlaceSearch({ id, businessId, disabled, error, onSelect }: {
 
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>Search Google Maps</Label>
+      <Label htmlFor={id} className="sr-only">Search Google Maps</Label>
       <div className="relative">
         <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Input
@@ -61,7 +61,7 @@ export function PlaceSearch({ id, businessId, disabled, error, onSelect }: {
           aria-invalid={!!error}
           aria-describedby={error ? `${id}-error` : undefined}
           autoComplete="off"
-          placeholder="Business name or address"
+          placeholder="Search Google Maps"
           className="ps-9 pe-9"
           value={input}
           maxLength={200}

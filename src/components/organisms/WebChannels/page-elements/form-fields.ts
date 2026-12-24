@@ -10,14 +10,16 @@ export const FORM_FIELD_LABELS: Record<WebFormFieldType, string> = {
   multiple_choice: "Multiple choice",
   checkboxes: "Checkboxes",
   date: "Date",
+  checkbox: "Single checkbox",
+  buttons: "Buttons, one choice",
 };
 
 export function isChoiceField(type: WebFormFieldType) {
-  return type === "dropdown" || type === "multiple_choice" || type === "checkboxes";
+  return type === "dropdown" || type === "multiple_choice" || type === "checkboxes" || type === "buttons";
 }
 
 export function linkParents(fields: WebFormField[], index: number) {
-  return fields.slice(0, index).filter(({ type }) => type === "dropdown" || type === "multiple_choice");
+  return fields.slice(0, index).filter(({ type }) => type === "dropdown" || type === "multiple_choice" || type === "buttons");
 }
 
 export function possibleAnswers(field: WebFormField): WebFormOption[] {

@@ -7,7 +7,7 @@ import {
 import { SectionIcon } from "../section-icon";
 import { Breadcrumb, SplitHeading } from "./header";
 import { Slider } from "./media";
-import { Actions, Intro, MapDetailValue, Overlay, Widget, darkCopy, type Layout, type LayoutProps } from "./shared";
+import { Actions, Intro, Overlay, Widget, darkCopy, type Layout, type LayoutProps } from "./shared";
 import type { AssetFrame } from "../architecture-section-fields";
 
 const columns = "grid min-w-0 items-center gap-6 @2xl:grid-cols-2 @2xl:gap-12 [&>*:only-child]:col-span-full";
@@ -91,7 +91,7 @@ const Form: Layout = ({ fields, first }) => (
   <Overlay fields={fields} name="image_ref" scrim>
     <div className={cn(columns, !assetOf(fields.image_ref)?.url.trim() && dark)}>
       <div className="rounded-lg bg-background p-4 text-foreground empty:hidden [&_.text-muted-foreground]:text-muted-foreground">
-        <Widget value={fields.form_ref} />
+        <Widget type="form" value={fields.form_ref} />
       </div>
       <div className="@container flex min-w-0 flex-col items-start gap-4">
         <Intro fields={fields} first={first} />
@@ -192,13 +192,11 @@ const ListingDetail: Layout = (props) => {
               <SectionIcon value={textOf(row, "icon")} />
               <div className="min-w-0">
                 <p className="font-medium empty:hidden"><Field source={fieldOf(row, "label")} /></p>
-                <MapDetailValue fields={fields} row={row}>
-                  <LinkView link={linkOf(row.link_ref)}><Field source={fieldOf(row, "text")} /></LinkView>
-                </MapDetailValue>
+                <LinkView link={linkOf(row.link_ref)}><Field source={fieldOf(row, "text")} /></LinkView>
               </div>
             </div>
           ))}
-          <Widget value={fields.map_ref} />
+          <Widget type="map" value={fields.map_ref} />
         </aside>
       </div>
     </div>

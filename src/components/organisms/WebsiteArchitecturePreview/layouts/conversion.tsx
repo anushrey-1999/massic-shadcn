@@ -1,13 +1,12 @@
 "use client";
 
-import { useContext, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { ArchitectureSectionFields as Fields } from "@/types/website-architecture-content-types";
 import {
-  ArchitectureExportMode, Field, ImageSlot, LinkView, Markdown, fieldOf, linkOf, records, textOf,
+  Field, ImageSlot, LinkView, Markdown, fieldOf, linkOf, records, textOf,
 } from "../architecture-section-fields";
 import { SectionIcon } from "../section-icon";
-import { Actions, Intro, MapDetailValue, Overlay, Widget, type Layout } from "./shared";
+import { Actions, Intro, Overlay, Widget, type Layout } from "./shared";
 
 const split = "grid min-w-0 gap-6 @2xl:grid-cols-2 @2xl:gap-12 [&>*:only-child]:col-span-full";
 const column = "@container min-w-0 space-y-5 empty:hidden";
@@ -36,7 +35,7 @@ function SplitCopy({ fields, first, actions }: { fields: Fields; first: boolean;
 const Booking: Layout = ({ fields, first }) => (
   <div className="space-y-8">
     <SplitCopy fields={fields} first={first} />
-    <Widget value={fields.embed_ref} />
+    <Widget type="embed" value={fields.embed_ref} />
   </div>
 );
 
@@ -138,10 +137,10 @@ const FullBleed: Layout = ({ fields, first }) => (
 );
 
 function Form({ fields, full = false }: { fields: Fields; full?: boolean }) {
-  if (!fields.form_ref) return null;
+  if (fields.form_ref == null) return null;
   return (
     <div className={full ? "grid min-h-72 content-center rounded-lg border border-border p-6" : "min-w-0"}>
-      <Widget value={fields.form_ref} />
+      <Widget type="form" value={fields.form_ref} />
     </div>
   );
 }
@@ -169,7 +168,7 @@ function Details({ fields }: { fields: Fields }) {
         <div key={index}>
           <dt className="font-medium empty:hidden"><Field source={fieldOf(item, "label")} /></dt>
           <dd className="text-muted-foreground empty:hidden">
-            <MapDetailValue fields={fields} row={item}><Field source={fieldOf(item, "text")} /></MapDetailValue>
+            <Field source={fieldOf(item, "text")} />
           </dd>
         </div>
       ))}
@@ -178,10 +177,10 @@ function Details({ fields }: { fields: Fields }) {
 }
 
 function MapColumn({ fields }: { fields: Fields }) {
-  if (!fields.map_ref && !records(fields, "details").length) return null;
+  if (fields.map_ref == null && !records(fields, "details").length) return null;
   return (
     <div className={column}>
-      <Widget value={fields.map_ref} />
+      <Widget type="map" value={fields.map_ref} />
       <Details fields={fields} />
     </div>
   );
@@ -212,7 +211,7 @@ function ContactCopy({ fields, first }: { fields: Fields; first: boolean }) {
     <div className={column}>
       <Intro fields={fields} first={first} />
       <Details fields={fields} />
-      <Widget value={fields.map_ref} />
+      <Widget type="map" value={fields.map_ref} />
     </div>
   );
 }
@@ -253,47 +252,11 @@ type Indicator = "numbers" | "tabs" | "bar" | "survey";
 
 function Steps({ fields, first, indicator }: { fields: Fields; first: boolean; indicator: Indicator }) {
   const steps = records(fields, "steps");
-  const [selected, setSelected] = useState(0);
-  const active = Math.min(selected, steps.length - 1);
-  const exporting = useContext(ArchitectureExportMode);
-  const interactive = !exporting && steps.length > 1;
   return (
     <div className="min-w-0 space-y-5">
-      {interactive && (indicator === "bar" ? (
-        <progress aria-label="Form progress" value={active + 1} max={steps.length} className="h-2 w-full accent-primary" />
-      ) : (
-        <div className={cn("flex items-center justify-center", indicator === "tabs" && "flex-wrap bg-foreground p-3 text-background", indicator === "survey" && "gap-2")}>
-          {steps.map((step, index) => (
-            <div key={index} className={cn("flex items-center", indicator === "numbers" && "grow last:grow-0 not-last:after:h-px not-last:after:grow not-last:after:bg-border")}>
-              <button
-                type="button"
-                aria-label={`Step ${index + 1}`}
-                aria-current={active === index ? "step" : undefined}
-                onClick={() => setSelected(index)}
-                className={cn(
-                  "cursor-pointer rounded-full border border-transparent",
-                  indicator === "numbers" && "size-9 border-border",
-                  indicator === "tabs" && "rounded-md px-3 py-2",
-                  indicator === "survey" && "size-3 bg-muted",
-                  index === active && (indicator === "tabs" ? "bg-background text-foreground" : "bg-primary text-primary-foreground"),
-                )}
-              >
-                {indicator === "tabs" ? textOf(step, "heading") || index + 1 : indicator === "numbers" ? index + 1 : null}
-              </button>
-            </div>
-          ))}
-        </div>
-      ))}
-      {steps.map((step, index) => (exporting || active === index) && (
-        <Intro key={index} fields={step} first={first && (!exporting || index === 0)} center={indicator === "survey"} />
-      ))}
-      <Widget value={fields.form_ref} />
-      {interactive && (
-        <div className="flex justify-between gap-3">
-          <button type="button" className="cursor-pointer rounded-lg border px-5 py-3 disabled:cursor-default disabled:opacity-50" disabled={!active} onClick={() => setSelected(active - 1)}>Back</button>
-          <button type="button" className="cursor-pointer rounded-lg bg-primary px-5 py-3 text-primary-foreground disabled:cursor-default disabled:opacity-50" disabled={active === steps.length - 1} onClick={() => setSelected(active + 1)}>Next</button>
-        </div>
-      )}
+      <Intro fields={fields} first={first} />
+      {steps.map((step, index) => <Intro key={index} fields={step} center={indicator === "survey"} />)}
+      <Widget type="form" value={fields.form_ref} progress={indicator} />
     </div>
   );
 }

@@ -1,39 +1,41 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { FileText, Loader2, MapPin, MousePointer2, Pencil, Plus, Trash2 } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { Code2, FileText, Loader2, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useWebContentLibrary, useWebElementMutation } from "@/hooks/use-web-content-library";
-import type { WebCta, WebElementKind, WebForm, WebMap } from "@/types/web-content-library";
-import { CtaEditor } from "./cta-editor";
+import { useWebsiteElements } from "@/hooks/use-website-elements";
+import { apiErrorMessage } from "@/lib/api-error";
+import type { WebsiteElement } from "@/types/website-elements";
+import type { WebsiteElementChange } from "@/utils/profile-website-element-change";
+import { configText, readFormFields } from "./element-config";
+import { EmbedEditor } from "./embed-editor";
 import { FormEditor } from "./form-editor";
 import { MapEditor } from "./map-editor";
 
-type EditTarget =
-  | { kind: "forms"; item?: WebForm }
-  | { kind: "maps"; item?: WebMap }
-  | { kind: "ctas"; item?: WebCta };
-type DeleteTarget = { kind: WebElementKind; id: string; label: string };
-const ITEM_LABELS = { forms: "form", maps: "map", ctas: "CTA" } as const;
+type EditTarget = { type: WebsiteElement["type"]; item?: WebsiteElement; originalDefault?: WebsiteElement };
 
-function ElementList<T extends { id: string }>({
-  title, summary, icon, items, itemLabel, canEdit, name, subtitle, badges, onAdd, onEdit, onRemove,
+function displayName(item: WebsiteElement) {
+  return item.type === "map" ? configText(item.config?.label).trim() || item.name : item.name;
+}
+
+function ElementList({
+  title, summary, icon, items, itemLabel, blockedReason, subtitle, badges, onAdd, onEdit, onRemove,
 }: {
   title: string;
   summary: string;
   icon: ReactNode;
-  items: T[];
+  items: WebsiteElement[];
   itemLabel: string;
-  canEdit: boolean;
-  name: (item: T) => string;
-  subtitle: (item: T) => string;
-  badges?: (item: T) => ReactNode;
+  blockedReason?: string;
+  subtitle: (item: WebsiteElement) => string;
+  badges?: (item: WebsiteElement) => ReactNode;
   onAdd: () => void;
-  onEdit: (item: T) => void;
-  onRemove: (item: T) => void;
+  onEdit: (item: WebsiteElement) => void;
+  onRemove: (item: WebsiteElement) => void;
 }) {
   return (
     <Card variant="profileCard" className="gap-3 border-none bg-background p-4">
@@ -42,140 +44,182 @@ function ElementList<T extends { id: string }>({
           <h3 className="flex items-center gap-2 text-sm font-medium">{icon}{title}</h3>
           <p className="text-sm text-muted-foreground">{summary}</p>
         </div>
-        {canEdit && <Button type="button" size="sm" variant="outline" onClick={onAdd}><Plus className="size-4" /> Add {itemLabel}</Button>}
+        <Button type="button" size="sm" variant="outline" disabled={Boolean(blockedReason)} onClick={onAdd}><Plus className="size-4" /> Add {itemLabel}</Button>
       </div>
       {items.length ? (
         <ul className="divide-y rounded-lg border">
-          {items.map((item) => (
-            <li key={item.id} className="flex items-start gap-2 px-3 py-2">
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="wrap-anywhere text-sm font-medium">{name(item)}</p>
-                  {badges?.(item)}
+          {items.map((item) => {
+            const title = displayName(item);
+            return (
+              <li key={item.name} className="flex items-start gap-2 px-3 py-2">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="wrap-anywhere text-sm font-medium">{title}</p>
+                    {badges?.(item)}
+                  </div>
+                  <p className="wrap-anywhere text-xs text-muted-foreground">{subtitle(item)}</p>
                 </div>
-                <p className="wrap-anywhere text-xs text-muted-foreground">{subtitle(item)}</p>
-              </div>
-              {canEdit && (
                 <div className="flex shrink-0 gap-1">
-                  <Button type="button" size="icon-sm" variant="ghost" aria-label={`Edit ${name(item)}`} onClick={() => onEdit(item)}><Pencil className="size-4" /></Button>
-                  <Button type="button" size="icon-sm" variant="ghost" aria-label={`Delete ${name(item)}`} onClick={() => onRemove(item)}><Trash2 className="size-4" /></Button>
+                  <Button type="button" size="icon-sm" variant="ghost" disabled={Boolean(blockedReason)} aria-label={`Edit ${title}`} onClick={() => onEdit(item)}><Pencil className="size-4" /></Button>
+                  <Button type="button" size="icon-sm" variant="ghost" disabled={Boolean(blockedReason)} aria-label={`Delete ${title}`} onClick={() => onRemove(item)}><Trash2 className="size-4" /></Button>
                 </div>
-              )}
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       ) : <p className="rounded-lg border px-3 py-2 text-sm text-muted-foreground">No {title.toLowerCase()} yet.</p>}
-      {!canEdit && <p className="text-xs text-muted-foreground">You don’t have permission to manage {title.toLowerCase()}.</p>}
     </Card>
   );
 }
 
-export function PageElements({ businessId }: { businessId: string }) {
-  const query = useWebContentLibrary(businessId);
-  const mutation = useWebElementMutation(businessId);
+export function PageElements({ businessId, hasJob, blockedReason, onWrite }: {
+  businessId: string;
+  hasJob: boolean;
+  blockedReason?: string;
+  onWrite: (change: WebsiteElementChange) => Promise<void>;
+}) {
+  const query = useWebsiteElements(hasJob ? businessId : "");
   const [edit, setEdit] = useState<EditTarget>();
-  const [deletion, setDeletion] = useState<(DeleteTarget & { open: boolean })>();
+  const [deletion, setDeletion] = useState<{ item: WebsiteElement; open: boolean }>();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string>();
+  const submitting = useRef(false);
   const { data } = query;
+  const disabledReason = blockedReason ?? (query.isError ? "Refresh the website elements before saving." : undefined);
 
   function closeEditor() {
     setEdit(undefined);
-    mutation.clearError();
+    setError(undefined);
   }
 
-  function openDeletion(target: DeleteTarget) {
-    setDeletion({ ...target, open: true });
+  function openEditor(type: WebsiteElement["type"], item?: WebsiteElement) {
+    setError(undefined);
+    setEdit({
+      type, item,
+      originalDefault: type === "map" ? data?.find((row) =>
+        row.type === "map" && row.name !== item?.name && row.config?.isDefault === true,
+      ) : undefined,
+    });
   }
 
   function closeDeletion() {
     // Radix retains the content during its exit animation.
     setDeletion((target) => target && { ...target, open: false });
-    mutation.clearError();
+    setError(undefined);
   }
 
-  const editorState = { pending: mutation.pending, error: mutation.error, onClose: closeEditor };
-  const editable = !!data && !query.isError && data.permissions.canEdit;
-  const mapEditable = !!data && !query.isError && data.permissions.canManageMaps;
+  async function submit(change: WebsiteElementChange) {
+    if (submitting.current || disabledReason) return false;
+    submitting.current = true;
+    setPending(true);
+    setError(undefined);
+    try {
+      await onWrite(change);
+      const { type } = "remove" in change ? change.original : change.element;
+      toast.success(`${type[0].toUpperCase()}${type.slice(1)} ${"remove" in change ? "deleted" : "saved"}.`);
+      return true;
+    } catch (cause) {
+      setError(apiErrorMessage(cause, "Couldn’t save this change. Try again."));
+      // Reopening after a conflict should use the current element.
+      void query.refetch();
+      return false;
+    } finally {
+      submitting.current = false;
+      setPending(false);
+    }
+  }
+
+  const editorState = { pending, error, blockedReason: disabledReason, onClose: closeEditor };
+  const names = data?.map((row) => row.name) ?? [];
+  function listActions(type: WebsiteElement["type"]) {
+    return {
+      items: data?.filter((row) => row.type === type) ?? [],
+      blockedReason: disabledReason,
+      onAdd: () => openEditor(type),
+      onEdit: (item: WebsiteElement) => openEditor(type, item),
+      onRemove: (item: WebsiteElement) => { setError(undefined); setDeletion({ item, open: true }); },
+    };
+  }
 
   return (
     <div className="space-y-3">
+      <h2 className="border-b pb-3 text-base font-medium">Website elements</h2>
       <p className="text-sm text-muted-foreground">
         Manage elements you can reuse across your website. Changes won’t affect already published pages until you republish them.
       </p>
-      {!data && query.isPending && (
+      {blockedReason && <p role="status" className="text-sm text-muted-foreground">{blockedReason}</p>}
+      {hasJob && !data && query.isPending && (
         <div role="status" className="flex items-center gap-2 rounded-lg border p-4 text-sm">
-          <Loader2 className="size-4 animate-spin" /> Loading page elements…
+          <Loader2 className="size-4 animate-spin" /> Loading website elements…
         </div>
       )}
-      {query.isError && (
+      {hasJob && query.isError && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border p-4 text-sm">
-          Couldn’t load page elements.
+          Couldn’t load website elements.
           <Button size="sm" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>
             {query.isFetching ? "Retrying…" : "Try again"}
           </Button>
         </div>
       )}
-      {data && !query.isError && (
+      {hasJob && data && (
         <>
           <ElementList
             title="Forms" itemLabel="form" summary="Build forms to collect inquiries from website visitors."
-            icon={<FileText className="size-4" />} items={data.forms} canEdit={editable}
-            name={(form) => form.name} subtitle={(form) => form.description}
-            badges={(form) => <Badge variant="secondary">{form.fields.length} {form.fields.length === 1 ? "field" : "fields"}</Badge>}
-            onAdd={() => setEdit({ kind: "forms" })}
-            onEdit={(item) => setEdit({ kind: "forms", item })}
-            onRemove={(item) => openDeletion({ kind: "forms", id: item.id, label: item.name })}
+            icon={<FileText className="size-4" />} subtitle={(form) => form.description ?? ""}
+            badges={(form) => {
+              const parsed = readFormFields(form.config);
+              if (!parsed) return null;
+              const n = parsed.steps?.length ?? parsed.fields.length;
+              return <Badge variant="secondary">{n} {parsed.steps ? (n === 1 ? "step" : "steps") : (n === 1 ? "field" : "fields")}</Badge>;
+            }}
+            {...listActions("form")}
           />
           <ElementList
             title="Maps" itemLabel="map" summary="Choose public locations for website maps."
-            icon={<MapPin className="size-4" />} items={data.maps} canEdit={mapEditable}
-            name={(map) => map.name} subtitle={(map) => [map.address, map.description].filter(Boolean).join(" · ")}
-            badges={(map) => map.isDefault ? <Badge variant="secondary">Default</Badge> :
-              !map.visible ? <Badge variant="secondary">Hidden</Badge> : undefined}
-            onAdd={() => setEdit({ kind: "maps" })}
-            onEdit={(item) => setEdit({ kind: "maps", item })}
-            onRemove={(item) => openDeletion({ kind: "maps", id: item.id, label: item.name })}
+            icon={<MapPin className="size-4" />} subtitle={(map) => [configText(map.config?.address), map.description].filter(Boolean).join(" · ")}
+            badges={(map) => map.config?.isDefault === true ? <Badge variant="secondary">Default</Badge> :
+              map.config?.visible === false ? <Badge variant="secondary">Hidden</Badge> : undefined}
+            {...listActions("map")}
           />
           <ElementList
-            title="CTAs" itemLabel="CTA" summary="Create buttons that call, email, or open a link."
-            icon={<MousePointer2 className="size-4" />} items={data.ctas} canEdit={editable}
-            name={(cta) => cta.buttonText} subtitle={(cta) => `${cta.description} · ${cta.destination}`}
-            badges={(cta) => <Badge variant="secondary" className="capitalize">{cta.type}</Badge>}
-            onAdd={() => setEdit({ kind: "ctas" })}
-            onEdit={(item) => setEdit({ kind: "ctas", item })}
-            onRemove={(item) => openDeletion({ kind: "ctas", id: item.id, label: item.buttonText })}
+            title="Embeds" itemLabel="embed" summary="Reuse external content such as booking calendars."
+            icon={<Code2 className="size-4" />}
+            subtitle={(embed) => embed.description || configText(embed.config?.title)}
+            {...listActions("embed")}
           />
         </>
       )}
-      {edit?.kind === "forms" && data && (
-        <FormEditor {...editorState} item={edit.item} forms={data.forms} onSubmit={async (draft) => {
-          if (await mutation.submit({ kind: "forms", id: edit.item?.id, draft })) closeEditor();
+      {edit?.type === "form" && (
+        <FormEditor {...editorState} item={edit.item} names={names} onSubmit={async (element) => {
+          if (await submit({ original: edit.item, element })) closeEditor();
         }} />
       )}
-      {edit?.kind === "maps" && data && (
-        <MapEditor {...editorState} businessId={businessId} item={edit.item} maps={data.maps} onSubmit={async (draft) => {
-          if (await mutation.submit({ kind: "maps", id: edit.item?.id, draft })) closeEditor();
+      {edit?.type === "map" && (
+        <MapEditor {...editorState} businessId={businessId} item={edit.item} names={names} currentDefault={edit.originalDefault} onSubmit={async (element) => {
+          if (await submit({ original: edit.item, originalDefault: edit.originalDefault, element })) closeEditor();
         }} />
       )}
-      {edit?.kind === "ctas" && data && (
-        <CtaEditor {...editorState} item={edit.item} ctas={data.ctas} onSubmit={async (draft) => {
-          if (await mutation.submit({ kind: "ctas", id: edit.item?.id, draft })) closeEditor();
+      {edit?.type === "embed" && (
+        <EmbedEditor {...editorState} item={edit.item} names={names} onSubmit={async (element) => {
+          if (await submit({ original: edit.item, element })) closeEditor();
         }} />
       )}
-      {deletion && <Dialog open={deletion.open} onOpenChange={(open) => { if (!open && !mutation.pending) closeDeletion(); }}>
-        <DialogContent showCloseButton={!mutation.pending}>
+      {deletion && <Dialog open={deletion.open} onOpenChange={(open) => { if (!open && !pending) closeDeletion(); }}>
+        <DialogContent showCloseButton={!pending}>
           <DialogHeader>
-            <DialogTitle>Delete {ITEM_LABELS[deletion.kind]}?</DialogTitle>
+            <DialogTitle>Delete {deletion.item.type}?</DialogTitle>
             <DialogDescription>
-              “{deletion.label}” will no longer be available for website pages. Already published pages won’t change.
+              “{displayName(deletion.item)}” will no longer be available for website pages. Already published pages won’t change.
             </DialogDescription>
           </DialogHeader>
-          {mutation.error && <p role="alert" className="text-sm text-destructive">{mutation.error.message}</p>}
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {disabledReason && !pending && <p role="status" className="text-sm text-muted-foreground">{disabledReason}</p>}
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={mutation.pending} onClick={closeDeletion}>Cancel</Button>
-            <Button type="button" variant="destructive" disabled={mutation.pending} onClick={async () => {
-              if (deletion.open && await mutation.submit({ kind: deletion.kind, id: deletion.id, remove: true })) closeDeletion();
+            <Button type="button" variant="outline" disabled={pending} onClick={closeDeletion}>Cancel</Button>
+            <Button type="button" variant="destructive" disabled={pending || Boolean(disabledReason)} onClick={async () => {
+              if (deletion.open && await submit({ original: deletion.item, remove: true })) closeDeletion();
             }}>
-              {mutation.pending ? "Deleting…" : "Delete"}
+              {pending ? "Deleting…" : "Delete"}
             </Button>
           </DialogFooter>
         </DialogContent>

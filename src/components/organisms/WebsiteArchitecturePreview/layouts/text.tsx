@@ -4,7 +4,7 @@ import {
   Field, ImageSlot, LinkView, Markdown, fieldOf, linkOf, records, textOf,
 } from "../architecture-section-fields";
 import { SectionIcon } from "../section-icon";
-import { Actions, Intro, type Layout } from "./shared";
+import { Actions, Intro, Widget, type Layout } from "./shared";
 
 function Prose({ fields, name = "body" }: { fields: Fields; name?: string }) {
   const source = fieldOf(fields, name);
@@ -33,6 +33,11 @@ function Authors({ fields }: { fields: Fields }) {
 }
 
 function Newsletter({ fields }: { fields: Fields }) {
+  if (fields.form_ref != null) return (
+    <div className="space-y-3 rounded-lg border bg-muted p-4 text-sm">
+      <Widget type="form" value={fields.form_ref} />
+    </div>
+  );
   const text = fieldOf(fields, "newsletter_text");
   if (!text.text) return null;
   return (

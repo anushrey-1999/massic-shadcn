@@ -3,13 +3,12 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ImagePlus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { ArchitectureAssemblySection as Section } from "@/types/website-architecture-content-types";
+import type { ArchitectureAssemblySection as Section, ArchitectureSectionFields } from "@/types/website-architecture-content-types";
 import {
   ArchitectureExportMode, ArchitectureFieldTagContext, ArchitectureSectionImageSlots,
   ArchitectureSectionInstance, IMAGE_CONTROL, IMAGE_CONTROL_HIDDEN, textOf,
 } from "./architecture-section-fields";
 import { useArchitectureImages } from "./images/architecture-images-context";
-import { usePageWidgets } from "./page-widgets";
 import type { Layout } from "./layouts/shared";
 import hero from "./layouts/hero";
 import header from "./layouts/header";
@@ -68,6 +67,23 @@ export function hasSectionRenderer(section: Section) {
   return Object.hasOwn(SECTIONS, section.registry_id);
 }
 
+function previewFields(fields: ArchitectureSectionFields): ArchitectureSectionFields {
+  if (fields.map_ref !== "location_map") return fields;
+  // The retired marker does not prove that the generated street address was approved.
+  const safe = { ...fields };
+  if (safe.address) safe.address = "Address not public";
+  for (const key of ["details", "info_rows"]) {
+    const rows = fields[key];
+    if (Array.isArray(rows)) safe[key] = rows.map((row) =>
+      row && typeof row === "object" && !Array.isArray(row) &&
+      typeof row.label === "string" && /\b(address|location|office|visit us)\b/i.test(row.label)
+        ? { label: row.label, text: "Address not public" }
+        : row,
+    );
+  }
+  return safe;
+}
+
 export function SectionBlock({
   section,
   title = null,
@@ -87,7 +103,6 @@ export function SectionBlock({
   const exporting = useContext(ArchitectureExportMode);
   const tags = useContext(ArchitectureFieldTagContext);
   const images = useArchitectureImages();
-  const page = usePageWidgets();
   const [absentImages, setAbsentImages] = useState<ReadonlySet<string>>(() => new Set());
   const [revealed, setRevealed] = useState(false);
   const report = useCallback((path: string, absent: boolean) => {
@@ -114,21 +129,6 @@ export function SectionBlock({
         Layout unavailable in preview: {section.registry_id}
       </p>
     );
-  }
-  const fallback = page?.state?.sections.find(s => s.sectionId === section.instance_id)?.fallback;
-  if (fallback?.skip) return null;
-  const ctaFields = page?.state?.widgets[section.instance_id]?.ctaFields;
-  let fields: Section["fields"] = ctaFields ? { ...section.fields, ...ctaFields } : section.fields;
-  if (fallback) {
-    fields = { ...fields };
-    delete fields.map_ref;
-    if (fallback.hideAddress) fields.address = "Address not public";
-    for (const [key, indexes] of Object.entries(fallback.hiddenRows)) {
-      const rows = fields[key];
-      if (Array.isArray(rows)) fields[key] = rows.map((row, i) =>
-        indexes.includes(i) && row && typeof row === "object" && !Array.isArray(row)
-          ? { label: row.label, text: "Address not public" } : row);
-    }
   }
   const Component = SECTIONS[section.registry_id];
   const change = tags.enabled && !exporting ? tags.sections.get(section.instance_id) : undefined;
@@ -173,7 +173,7 @@ export function SectionBlock({
       <div className="min-w-0">
         <ArchitectureSectionInstance.Provider value={section.instance_id}>
           <ArchitectureSectionImageSlots.Provider value={imageSlots}>
-            <Component fields={fields} first={Boolean(title)} />
+            <Component fields={previewFields(section.fields)} first={Boolean(title)} />
           </ArchitectureSectionImageSlots.Provider>
         </ArchitectureSectionInstance.Provider>
       </div>

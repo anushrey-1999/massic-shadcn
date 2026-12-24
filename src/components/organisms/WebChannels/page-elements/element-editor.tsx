@@ -7,16 +7,20 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { LibraryError } from "@/hooks/use-web-content-library";
 
-export type EditState = { pending: boolean; error?: LibraryError; onClose: () => void };
+export type EditState = {
+  pending: boolean;
+  blockedReason?: string;
+  error?: string;
+  onClose: () => void;
+};
 
 export function FieldError({ id, children }: { id?: string; children?: string }) {
   return children ? <p id={id} role="alert" className="text-xs text-destructive">{children}</p> : null;
 }
 
 export function TextField({
-  label, value, onChange, error, multiline, readOnly, placeholder, type = "text", hint,
+  label, value, onChange, error, multiline, readOnly, required, autoFocus, placeholder, type = "text", hint,
 }: {
   label: string;
   value: string;
@@ -24,19 +28,23 @@ export function TextField({
   error?: string;
   multiline?: boolean;
   readOnly?: boolean;
+  required?: boolean;
+  autoFocus?: boolean;
   placeholder?: string;
-  type?: "text" | "email" | "tel";
+  type?: "text" | "email" | "tel" | "url";
   hint?: string;
 }) {
   const id = useId();
   const props = {
-    id, value, readOnly, placeholder,
+    id, value, readOnly, placeholder, required, autoFocus,
     "aria-invalid": !!error,
     "aria-describedby": error ? `${id}-error` : hint ? `${id}-hint` : undefined,
   };
   return (
     <div className="min-w-0 space-y-2">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className="gap-1">
+        {label}{required && <span aria-hidden="true" className="text-destructive">*</span>}
+      </Label>
       {multiline
         ? <Textarea {...props} onChange={(event) => onChange?.(event.target.value)} />
         : <Input {...props} type={type} onChange={(event) => onChange?.(event.target.value)} />}
@@ -47,7 +55,7 @@ export function TextField({
 }
 
 export function ElementEditor({
-  title, summary, children, preview, pending, error, onClose, onSave, onEscapeKeyDown,
+  title, summary, children, preview, pending, blockedReason, error, onClose, onSave, onEscapeKeyDown,
 }: EditState & {
   title: string;
   summary: string;
@@ -60,7 +68,7 @@ export function ElementEditor({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!pending) onSave();
+    if (!pending && !blockedReason) onSave();
   }
 
   return (
@@ -82,10 +90,11 @@ export function ElementEditor({
           </form>
           {preview}
         </div>
-        {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {blockedReason && !pending && <p role="status" className="text-sm text-muted-foreground">{blockedReason}</p>}
         <DialogFooter>
           <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Cancel</Button>
-          <Button type="submit" form={formId} disabled={pending}>
+          <Button type="submit" form={formId} disabled={pending || Boolean(blockedReason)}>
             {pending && <Loader2 className="size-4 animate-spin" />}
             {pending ? "Saving…" : "Save"}
           </Button>

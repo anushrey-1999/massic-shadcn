@@ -2,7 +2,6 @@ import { cn } from "@/lib/utils";
 import type { ArchitectureSectionFields as Fields } from "@/types/website-architecture-content-types";
 import { Field, fieldOf, ImageSlot, linkOf, PreviewLink, records, textOf } from "../architecture-section-fields";
 import { SectionIcon } from "../section-icon";
-import { useSectionMap } from "../page-widgets";
 import { Actions, Intro, Widget, darkCopy, type Layout } from "./shared";
 
 const STACK = "flex min-w-0 flex-col gap-6";
@@ -11,14 +10,12 @@ const FOUR = "grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-4";
 const DARK = cn("rounded-lg bg-foreground p-6", darkCopy);
 
 function Details({ fields }: { fields: Fields }) {
-  const { snapshot, managedMap } = useSectionMap();
-  const address = !managedMap && fields.map_ref === "location_map" && snapshot?.address;
   const hours = records(fields, "hours");
   const phone = fieldOf(fields, "phone");
   return (
     <>
       <address className="space-y-1 not-italic empty:hidden">
-        {address ? <p>{address}</p> : textOf(fields, "address") && <p><Field source={fieldOf(fields, "address")} /></p>}
+        {textOf(fields, "address") && <p><Field source={fieldOf(fields, "address")} /></p>}
         {phone.text && (
           <PreviewLink url={`tel:${phone.text}`} className="underline underline-offset-4">
             <Field source={phone} />
@@ -157,7 +154,7 @@ const Coverage: Layout = (props) => (
       <Intro {...props} />
       <Chips fields={props.fields} />
     </div>
-    <Widget value={props.fields.map_ref} />
+    <Widget type="map" value={props.fields.map_ref} />
   </div>
 );
 
@@ -168,7 +165,7 @@ const ChipList: Layout = (props) => (
       <Chips fields={props.fields} />
     </div>
     <div className={cn(STACK, "empty:hidden [&>div]:min-h-64")}>
-      <Widget value={props.fields.map_ref} />
+      <Widget type="map" value={props.fields.map_ref} />
     </div>
   </div>
 );
@@ -177,7 +174,7 @@ const ChipGrid: Layout = (props) => (
   <div className={STACK}>
     <Intro {...props} center />
     <Chips fields={props.fields} grid />
-    <Widget value={props.fields.map_ref} />
+    <Widget type="map" value={props.fields.map_ref} />
   </div>
 );
 
@@ -187,17 +184,17 @@ const DarkChips: Layout = (props) => (
       <Intro {...props} />
       <Chips fields={props.fields} dark />
     </div>
-    <Widget value={props.fields.map_ref} />
+    <Widget type="map" value={props.fields.map_ref} />
   </div>
 );
 
 const MapDetails: Layout = (props) => (
-  <div className={props.fields.map_ref ? SPLIT : STACK}>
+  <div className={props.fields.map_ref != null ? SPLIT : STACK}>
     <div className={STACK}>
       <Intro {...props} />
       <Details fields={props.fields} />
     </div>
-    {!!props.fields.map_ref && <div className="grid self-stretch empty:hidden [&>div]:min-h-64"><Widget value={props.fields.map_ref} /></div>}
+    {props.fields.map_ref != null && <div className="grid self-stretch empty:hidden [&>div]:min-h-64"><Widget type="map" value={props.fields.map_ref} /></div>}
   </div>
 );
 

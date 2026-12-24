@@ -11,8 +11,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { WebElementDrafts, WebForm, WebFormField, WebFormFieldType, WebFormOption } from "@/types/web-content-library";
+import type { WebFormField, WebFormFieldType, WebFormOption } from "@/types/web-content-library";
+import type { WebsiteElement } from "@/types/website-elements";
 import { ElementEditor, FieldError, TextField, type EditState } from "./element-editor";
+import { configText, elementNameError, formElement, formSubmitPathError, readFormFields, type FormStepDraft } from "./element-config";
 import { FormPreview } from "./element-previews";
 import { FORM_FIELD_LABELS, isChoiceField, linkParents, losesLinkedChoices, possibleAnswers, reconcileLinkedFields } from "./form-fields";
 import { SortableRows } from "./sortable-rows";
@@ -189,62 +191,100 @@ function FieldChoices({
 }
 
 export function FormEditor({
-  item, forms, onSubmit, ...state
+  item, names, onSubmit, ...state
 }: EditState & {
-  item?: WebForm;
-  forms: WebForm[];
-  onSubmit: (draft: WebElementDrafts["forms"]) => void;
+  item?: WebsiteElement;
+  names: string[];
+  onSubmit: (element: WebsiteElement) => void;
 }) {
   const listId = useId();
-  const [draft, setDraft] = useState<WebElementDrafts["forms"]>(() => ({
+  const [read] = useState(() => item && readFormFields(item.config));
+  const unsupported = Boolean(item?.config && Object.keys(item.config).length && !read);
+  const [draft, setDraft] = useState(() => ({
     name: item?.name ?? "",
-    buttonText: item?.buttonText ?? "Submit",
-    thankYouMessage: item?.thankYouMessage ?? "Thanks for getting in touch.",
-    fields: item?.fields ?? [],
+    heading: configText(item?.config?.heading),
+    text: configText(item?.config?.text),
+    buttonText: configText(item?.config?.submit_label) || "Submit",
+    thankYouMessage: configText(item?.config?.thankYouMessage) || "Thanks for getting in touch.",
+    submitPath: configText(item?.config?.submit_path),
+    fields: read?.fields ?? [],
+    steps: read?.steps,
   }));
+  const [selectedStep, setSelectedStep] = useState<string>();
   const [selectedId, setSelectedId] = useState<string>();
   const [validating, setValidating] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const newFieldId = useRef<string>(undefined);
   const sorting = useRef(false);
-  const [confirm, setConfirm] = useState<{ fields: WebFormField[]; announcement?: string }>();
-  const { fields } = draft;
-  const name = draft.name.trim();
-  const buttonText = draft.buttonText.trim();
-  const thankYouMessage = draft.thankYouMessage.trim();
-  const duplicate = forms.some((form) => form.id !== item?.id && form.name.trim().toLowerCase() === name.toLowerCase());
+  const [confirm, setConfirm] = useState<{ next: typeof draft; announcement?: string }>();
+  const activeStep = draft.steps?.find((step) => step.id === selectedStep) ?? draft.steps?.[0];
+  const fields = activeStep?.fields ?? draft.fields;
+  const allFields = draft.steps?.flatMap((step) => step.fields) ?? draft.fields;
   const headerErrors = {
-    name: !name ? "Enter a form name." : duplicate ? "This form name is already in use." : undefined,
-    buttonText: !buttonText ? "Enter button text." : undefined,
-    thankYouMessage: !thankYouMessage ? "Enter a thank-you message." : undefined,
+    name: elementNameError(draft.name.trim(), names, Boolean(item)),
+    buttonText: !draft.buttonText.trim() ? "Enter button text." : undefined,
+    thankYouMessage: !draft.thankYouMessage.trim() ? "Enter a thank-you message." : undefined,
+    submitPath: formSubmitPathError(draft.submitPath),
   };
-  const serverField = state.error?.field;
-  const serverFieldIndex = serverField?.match(/^fields(?:\.(\d+)|\[(\d+)\])/);
-  const indexWithServerError = serverFieldIndex ? Number(serverFieldIndex[1] ?? serverFieldIndex[2]) : -1;
-  const fieldErrors = fields.map((field, index) => {
-    if (!isChoiceField(field.type)) return undefined;
-    if (!field.linked) return optionError(field.options ?? []);
-    const parent = linkParents(fields, index).find(({ id }) => id === field.linked?.fieldId);
+  const parentsFor = (id: string) => linkParents(allFields, allFields.findIndex((field) => field.id === id));
+  const fieldErrors = new Map(allFields.map((field): [string, string | undefined] => {
+    if (!isChoiceField(field.type)) return [field.id, undefined];
+    if (!field.linked) return [field.id, optionError(field.options ?? [])];
+    const parent = parentsFor(field.id).find(({ id }) => id === field.linked?.fieldId);
     const answers = parent ? possibleAnswers(parent) : [];
     if (!answers.length || !answers.every(({ id }) => Object.hasOwn(field.linked!.optionsByAnswer, id)
       && !optionError(field.linked!.optionsByAnswer[id]))) {
-      return "Add valid options for every answer to the linked field.";
+      return [field.id, "Add valid options for every answer to the linked field."];
     }
-  });
-  const selected = fields.some(({ id }) => id === selectedId) ? selectedId : fields[indexWithServerError]?.id;
+    return [field.id, undefined];
+  }));
+  const selected = fields.some(({ id }) => id === selectedId) ? selectedId : undefined;
 
-  function applyFields(next: WebFormField[], message?: string) {
-    setDraft((current) => ({ ...current, fields: next }));
+  function applyDraft(next: typeof draft, message?: string) {
+    setDraft(next);
     if (message) setAnnouncement(message);
   }
 
-  function changeFields(next: WebFormField[], message?: string) {
-    const clean = reconcileLinkedFields(next);
-    if (losesLinkedChoices(fields, clean)) {
-      setConfirm({ fields: clean, announcement: message });
+  function changeDraft(next: typeof draft, message?: string) {
+    const clean = reconcileLinkedFields(next.steps?.flatMap((step) => step.fields) ?? next.fields);
+    const byId = new Map(clean.map((field) => [field.id, field]));
+    const reconciled = next.steps ? {
+      ...next,
+      steps: next.steps.map((step) => ({ ...step, fields: step.fields.map((field) => byId.get(field.id) ?? field) })),
+    } : { ...next, fields: clean };
+    if (losesLinkedChoices(allFields, clean)) {
+      setConfirm({ next: reconciled, announcement: message });
     } else {
-      applyFields(clean, message);
+      applyDraft(reconciled, message);
     }
+  }
+
+  function changeFields(next: WebFormField[], message?: string) {
+    changeDraft(activeStep
+      ? { ...draft, steps: draft.steps?.map((step) => step.id === activeStep.id ? { ...step, fields: next } : step) }
+      : { ...draft, fields: next }, message);
+  }
+
+  function changeStep(patch: Partial<FormStepDraft>) {
+    setDraft((current) => ({ ...current, steps: current.steps?.map((step) =>
+      step.id === activeStep?.id ? { ...step, ...patch } : step,
+    ) }));
+  }
+
+  function addStep() {
+    const id = crypto.randomUUID();
+    const step = { id, heading: "", text: "", fields: draft.steps ? [] : draft.fields };
+    applyDraft({ ...draft, fields: [], steps: [...(draft.steps ?? []), step] }, "Step added.");
+    setSelectedStep(id);
+  }
+
+  function moveFieldToStep(field: WebFormField, stepId: string) {
+    changeDraft({
+      ...draft, steps: draft.steps?.map((step) => ({
+        ...step,
+        fields: step.id === stepId ? [...step.fields, field] : step.fields.filter(({ id }) => id !== field.id),
+      })),
+    }, "Field moved to another step.");
   }
 
   function changeField(id: string, patch: Partial<WebFormField>) {
@@ -262,40 +302,25 @@ export function FormEditor({
 
   function save() {
     setValidating(true);
-    const invalidIndex = fields.findIndex((field, index) => !field.label.trim() || fieldErrors[index]);
-    if (invalidIndex !== -1) setSelectedId(fields[invalidIndex].id);
-    if (!fields.length || invalidIndex !== -1 || Object.values(headerErrors).some(Boolean)) return;
-    const trimOptions = (options: WebFormOption[]) => options.map((option) => ({ ...option, label: option.label.trim() }));
-    onSubmit({
-      name, buttonText, thankYouMessage,
-      fields: fields.map(({ id, type, required, label, options, linked }) => ({
-        id, type, required, label: label.trim(),
-        ...(linked ? {
-          linked: {
-            fieldId: linked.fieldId,
-            optionsByAnswer: Object.fromEntries(Object.entries(linked.optionsByAnswer).map(([answer, choices]) =>
-              [answer, trimOptions(choices)])),
-          },
-        } : isChoiceField(type) ? { options: trimOptions(options ?? []) } : {}),
-      })),
-    });
+    const invalidField = allFields.find((field) => !field.label.trim() || fieldErrors.get(field.id));
+    const invalidStep = draft.steps?.find((step) => !step.heading.trim() || step.fields.some(({ id }) => id === invalidField?.id));
+    if (invalidStep) setSelectedStep(invalidStep.id);
+    if (invalidField) setSelectedId(invalidField.id);
+    if (unsupported || !allFields.length || invalidField || invalidStep || Object.values(headerErrors).some(Boolean)) return;
+    onSubmit(formElement(item, draft));
   }
 
   function errorFor(name: keyof typeof headerErrors) {
-    return (validating && headerErrors[name]) || (serverField === name ? state.error?.message : undefined);
+    return (validating && headerErrors[name]) || undefined;
   }
-
-  const errorShownInline = !!serverField && (
-    Object.hasOwn(headerErrors, serverField) || serverField === "fields" || !!fields[indexWithServerError]
-  );
 
   return (
     <>
       <ElementEditor
         {...state}
-        error={errorShownInline ? undefined : state.error}
+        blockedReason={state.blockedReason ?? (unsupported ? "This form uses a configuration this editor can’t open." : undefined)}
         title={item ? "Edit form" : "Add form"}
-        summary="Build a reusable form. Massic creates its description from the form fields."
+        summary="Build a form to reuse on your website."
         onEscapeKeyDown={(event) => {
           // Radix handles Escape before the sortable sensor gets it.
           if (sorting.current) event.preventDefault();
@@ -307,20 +332,66 @@ export function FormEditor({
               <h3 className="text-sm font-medium">Form preview</h3>
               <p className="text-xs text-muted-foreground">Try the fields and confirmation message. No responses are sent.</p>
             </div>
-            <FormPreview form={draft} />
+            <FormPreview form={{ ...draft, fields: allFields }} heading={draft.heading} text={draft.text}
+              steps={draft.steps?.map((step) => ({
+                heading: step.heading, text: step.text, fieldIds: step.fields.map(({ id }) => id),
+              }))} />
           </section>
         )}
       >
-        <TextField label="Form name" value={draft.name} onChange={(name) => setDraft((current) => ({ ...current, name }))} error={errorFor("name")} />
-        <TextField label="Button text" value={draft.buttonText} onChange={(buttonText) => setDraft((current) => ({ ...current, buttonText }))} error={errorFor("buttonText")} />
-        <TextField label="Thank-you message" value={draft.thankYouMessage} onChange={(thankYouMessage) => setDraft((current) => ({ ...current, thankYouMessage }))} error={errorFor("thankYouMessage")} multiline />
+        <TextField label="Form name" value={draft.name} required={!item} readOnly={Boolean(item)} hint={item ? "Saved names don’t change because pages use them as references." : "Use a name like contact-us."} onChange={(name) => setDraft((current) => ({ ...current, name }))} error={errorFor("name")} />
+        <TextField label="Heading" value={draft.heading} onChange={(heading) => setDraft((current) => ({ ...current, heading }))} />
+        <TextField label="Intro text" value={draft.text} onChange={(text) => setDraft((current) => ({ ...current, text }))} multiline />
+        <TextField label="Button text" value={draft.buttonText} required onChange={(buttonText) => setDraft((current) => ({ ...current, buttonText }))} error={errorFor("buttonText")} />
+        <TextField label="Thank-you message" value={draft.thankYouMessage} required onChange={(thankYouMessage) => setDraft((current) => ({ ...current, thankYouMessage }))} error={errorFor("thankYouMessage")} multiline />
+        <TextField label="Submission path" value={draft.submitPath} placeholder="/api/leads"
+          hint="Leave blank to use the website’s default."
+          onChange={(submitPath) => setDraft((current) => ({ ...current, submitPath }))} error={errorFor("submitPath")} />
+        <section className="space-y-2" aria-label="Form steps">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-medium">Steps</h3>
+            <div className="flex flex-wrap gap-2">
+              {draft.steps && <Button type="button" size="sm" variant="ghost" onClick={() =>
+                changeDraft({ ...draft, fields: allFields, steps: undefined }, "Steps combined into one form.")
+              }>Use one page</Button>}
+              <Button type="button" size="sm" variant="outline" onClick={addStep}>
+                <Plus className="size-4" /> {draft.steps ? "Add step" : "Use steps"}
+              </Button>
+            </div>
+          </div>
+          {draft.steps && activeStep && <>
+            <SortableRows rows={draft.steps} name={(step, index) => step.heading || `step ${index + 1}`}
+              disabled={state.pending} className="space-y-1" rowClassName="flex items-center gap-1 rounded-md"
+              onSortingChange={onSortingChange}
+              onMove={(from, to) => {
+                if (draft.steps) changeDraft({ ...draft, steps: move(draft.steps, from, to) }, "Step moved.");
+              }}>
+              {(step, index, handle) => <>
+                {handle}
+                <Button type="button" size="sm" className="min-w-0 flex-1 justify-start" variant={step.id === activeStep.id ? "secondary" : "ghost"}
+                  aria-pressed={step.id === activeStep.id} onClick={() => setSelectedStep(step.id)}>
+                  <span className="truncate">{step.heading || `Step ${index + 1}`}</span>
+                </Button>
+                <Button type="button" size="icon-sm" variant="ghost" aria-label={`Remove step ${index + 1}`}
+                  title={step.fields.length ? "Move or remove this step’s fields first" : "Remove step"}
+                  disabled={Boolean(step.fields.length) || draft.steps?.length === 1}
+                  onClick={() => changeDraft({ ...draft, steps: draft.steps?.filter(({ id }) => id !== step.id) })}>
+                  <Trash2 className="size-4" />
+                </Button>
+              </>}
+            </SortableRows>
+            <TextField label="Step heading" value={activeStep.heading} required onChange={(heading) => changeStep({ heading })}
+              error={validating && !activeStep.heading.trim() ? "Enter a step heading." : undefined} />
+            <TextField label="Step text" value={activeStep.text} onChange={(text) => changeStep({ text })} multiline />
+          </>}
+        </section>
         <section className="space-y-2" aria-labelledby={`${listId}-fields`}>
           <div className="flex items-center justify-between gap-2">
             <h3 id={`${listId}-fields`} className="text-sm font-medium">Fields</h3>
-            <Button type="button" size="sm" variant="outline" disabled={state.pending || fields.length >= MAX_FIELDS} onClick={() => {
+            <Button type="button" size="sm" variant="outline" disabled={state.pending || allFields.length >= MAX_FIELDS} onClick={() => {
               const id = crypto.randomUUID();
               newFieldId.current = id;
-              applyFields([...fields, { id, label: "", type: "short_text", required: false }], "Field added.");
+              changeFields([...fields, { id, label: "", type: "short_text", required: false }], "Field added.");
               setSelectedId(id);
             }}>
               <Plus className="size-4" /> Add field
@@ -328,7 +399,7 @@ export function FormEditor({
           </div>
           <p role="status" className="sr-only">{announcement}</p>
           {!fields.length && <p className="rounded-lg border p-3 text-sm text-muted-foreground">No fields yet.</p>}
-          <FieldError>{serverField === "fields" ? state.error?.message : validating && !fields.length ? "Add at least one field." : undefined}</FieldError>
+          <FieldError>{validating && !allFields.length ? "Add at least one field." : undefined}</FieldError>
           <SortableRows rows={fields} name={(field, index) => field.label || `field ${index + 1}`}
             onMove={moveField} onSortingChange={onSortingChange} disabled={state.pending} className="space-y-2"
             rowClassName="space-y-2 rounded-lg border bg-background p-3">
@@ -379,6 +450,12 @@ export function FormEditor({
                       Required
                     </Label>
                     <div className="flex items-center gap-1">
+                      {(draft.steps?.length ?? 0) > 1 && <Select value={activeStep?.id} onValueChange={(stepId) => moveFieldToStep(field, stepId)}>
+                        <SelectTrigger size="sm" aria-label={`Step for ${name}`}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {draft.steps?.map((step, index) => <SelectItem key={step.id} value={step.id}>{step.heading || `Step ${index + 1}`}</SelectItem>)}
+                        </SelectContent>
+                      </Select>}
                       {isChoiceField(field.type) && (
                         <Button type="button" variant="ghost" size="sm" aria-expanded={expanded} aria-controls={panelId}
                           onClick={() => setSelectedId(expanded ? "" : field.id)}>
@@ -395,10 +472,10 @@ export function FormEditor({
                       </Button>
                     </div>
                   </div>
-                  <FieldError>{index === indexWithServerError ? state.error?.message : validating && !expanded ? fieldErrors[index] : undefined}</FieldError>
+                  <FieldError>{validating && !expanded ? fieldErrors.get(field.id) : undefined}</FieldError>
                   {isChoiceField(field.type) && (
                     <div id={panelId} hidden={!expanded}>
-                      {expanded && <FieldChoices field={field} parents={linkParents(fields, index)} validate={validating} disabled={state.pending}
+                      {expanded && <FieldChoices field={field} parents={parentsFor(field.id)} validate={validating} disabled={state.pending}
                         onSortingChange={onSortingChange}
                         onChange={(patch) => changeField(field.id, patch)} />}
                     </div>
@@ -419,7 +496,7 @@ export function FormEditor({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (confirm) applyFields(confirm.fields, confirm.announcement); }}>Continue</AlertDialogAction>
+            <AlertDialogAction onClick={() => { if (confirm) applyDraft(confirm.next, confirm.announcement); }}>Continue</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

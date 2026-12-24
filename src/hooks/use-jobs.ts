@@ -3,6 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/hooks/use-api";
+import { profileReferenceKeys } from "@/hooks/use-profile-reference";
+import { websiteElementsKey } from "@/hooks/use-website-elements";
 import { isOrchestrationActive, isWorkflowActive } from "@/lib/workflow-status";
 import type { BusinessInfoFormData } from "@/schemas/ProfileFormSchema";
 import type {
@@ -16,6 +18,7 @@ import {
   buildUpdateJobRequest,
 } from "@/utils/profile-v2-mappers";
 import { serializeJobRequest } from "@/utils/profile-job-request";
+import { applyWebsiteElementChange, type WebsiteElementChange } from "@/utils/profile-website-element-change";
 
 const JOBS_KEY = "jobs";
 
@@ -257,6 +260,37 @@ export function usePatchJob() {
     },
     onSuccess: (job) => {
       queryClient.setQueryData([JOBS_KEY, "detail", job.business_id], job);
+    },
+  });
+}
+
+export function useUpdateWebsiteElements() {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, Error, { businessId: string; jobId: string; change: WebsiteElementChange }>({
+    retry: false,
+    mutationFn: async ({ businessId, jobId, change }) => {
+      const path = `/jobs/${encodeURIComponent(businessId)}`;
+      const fresh = assertJobIdentity(await api.get<JobResponse>(path, "python"), businessId);
+      if (fresh.job_id !== jobId) {
+        throw new Error("The business job changed. Reopen Profile before saving.");
+      }
+      if (fresh.profile_status === "processing" || isOrchestrationActive(fresh)) {
+        queryClient.setQueryData([JOBS_KEY, "detail", businessId], fresh);
+        throw new Error("Wait for the current Profile operation to finish, then try saving again.");
+      }
+      if (!Array.isArray(fresh.interactive_elements)) {
+        throw new Error("Couldn't verify the saved website elements. Try again before replacing the list.");
+      }
+      const interactive_elements = applyWebsiteElementChange(fresh.interactive_elements, change);
+      await api.put<unknown>(path, "python", serializeJobRequest({ interactive_elements }));
+    },
+    onSuccess: async (_, { businessId }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: [JOBS_KEY, "detail", businessId] }),
+        queryClient.invalidateQueries({ queryKey: profileReferenceKeys.business(businessId) }),
+        queryClient.invalidateQueries({ queryKey: websiteElementsKey(businessId) }),
+      ]);
     },
   });
 }

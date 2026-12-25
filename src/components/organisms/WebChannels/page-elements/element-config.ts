@@ -134,18 +134,11 @@ function rawFields(config: Config): unknown[] {
   }) : []);
 }
 
-export function formSubmitPathError(value: string) {
-  const path = value.trim();
-  return path && (path.length > 255 || !/^\/api\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*\/?$/.test(path))
-    ? "Enter a site API path like /api/leads."
-    : undefined;
-}
-
 export function formElement(
   original: WebsiteElement | undefined,
   draft: {
     name: string; heading: string; text: string; buttonText: string;
-    thankYouMessage: string; submitPath: string; fields: WebFormField[]; steps?: FormStepDraft[];
+    thankYouMessage: string; fields: WebFormField[]; steps?: FormStepDraft[];
   },
 ): WebsiteElement {
   const config: Config = { ...original?.config };
@@ -175,9 +168,7 @@ export function formElement(
     kind: "form", heading: draft.heading.trim(), text: draft.text.trim(),
     submit_label: draft.buttonText.trim(), thankYouMessage: draft.thankYouMessage.trim(),
   });
-  const path = draft.submitPath.trim();
-  if (path) config.submit_path = path;
-  else delete config.submit_path;
+  delete config.submit_path;
   delete config.fields;
   delete config.steps;
   if (draft.steps) {

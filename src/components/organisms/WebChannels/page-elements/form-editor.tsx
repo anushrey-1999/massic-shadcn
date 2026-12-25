@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { WebFormField, WebFormFieldType, WebFormOption } from "@/types/web-content-library";
 import type { WebsiteElement } from "@/types/website-elements";
 import { ElementEditor, FieldError, TextField, type EditState } from "./element-editor";
-import { configText, elementNameError, formElement, formSubmitPathError, readFormFields, type FormStepDraft } from "./element-config";
+import { configText, elementNameError, formElement, readFormFields, type FormStepDraft } from "./element-config";
 import { FormPreview } from "./element-previews";
 import { FORM_FIELD_LABELS, isChoiceField, linkParents, losesLinkedChoices, possibleAnswers, reconcileLinkedFields } from "./form-fields";
 import { SortableRows } from "./sortable-rows";
@@ -206,7 +206,6 @@ export function FormEditor({
     text: configText(item?.config?.text),
     buttonText: configText(item?.config?.submit_label) || "Submit",
     thankYouMessage: configText(item?.config?.thankYouMessage) || "Thanks for getting in touch.",
-    submitPath: configText(item?.config?.submit_path),
     fields: read?.fields ?? [],
     steps: read?.steps,
   }));
@@ -224,7 +223,6 @@ export function FormEditor({
     name: elementNameError(draft.name.trim(), names, Boolean(item)),
     buttonText: !draft.buttonText.trim() ? "Enter button text." : undefined,
     thankYouMessage: !draft.thankYouMessage.trim() ? "Enter a thank-you message." : undefined,
-    submitPath: formSubmitPathError(draft.submitPath),
   };
   const parentsFor = (id: string) => linkParents(allFields, allFields.findIndex((field) => field.id === id));
   const fieldErrors = new Map(allFields.map((field): [string, string | undefined] => {
@@ -344,9 +342,6 @@ export function FormEditor({
         <TextField label="Intro text" value={draft.text} onChange={(text) => setDraft((current) => ({ ...current, text }))} multiline />
         <TextField label="Button text" value={draft.buttonText} required onChange={(buttonText) => setDraft((current) => ({ ...current, buttonText }))} error={errorFor("buttonText")} />
         <TextField label="Thank-you message" value={draft.thankYouMessage} required onChange={(thankYouMessage) => setDraft((current) => ({ ...current, thankYouMessage }))} error={errorFor("thankYouMessage")} multiline />
-        <TextField label="Submission path" value={draft.submitPath} placeholder="/api/leads"
-          hint="Leave blank to use the website’s default."
-          onChange={(submitPath) => setDraft((current) => ({ ...current, submitPath }))} error={errorFor("submitPath")} />
         <section className="space-y-2" aria-label="Form steps">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-medium">Steps</h3>

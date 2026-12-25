@@ -25,11 +25,17 @@ const WebChannelsTab = dynamic(
   { loading: () => <p role="status" className="text-sm text-muted-foreground">Loading web channels…</p> },
 );
 
-type WebV2Tab = "new-pages" | "optimize" | "settings";
+const FormSubmissionsTab = dynamic(
+  () => import("@/components/organisms/WebChannels/form-submissions/form-submissions-tab").then(module => module.FormSubmissionsTab),
+  { loading: () => <p role="status" className="text-sm text-muted-foreground">Loading submissions…</p> },
+);
+
+type WebV2Tab = "new-pages" | "optimize" | "form-submissions" | "settings";
 
 const WEB_V2_TABS: WebV2Tab[] = [
   "new-pages",
   "optimize",
+  "form-submissions",
   "settings",
 ];
 
@@ -38,6 +44,7 @@ export function WebV2PageClient({ businessId }: { businessId: string }) {
   const [{ tab }, setQuery] = useQueryStates({
     tab: parseAsStringEnum<WebV2Tab>(WEB_V2_TABS).withDefault("new-pages"),
   });
+  const pageScope = tab === "new-pages" || tab === "optimize" ? tab : null;
   const { profileData, profileDataLoading } = useBusinessProfileById(businessId);
   const { data: job } = useJobByBusinessId(tab === "new-pages" ? businessId : null);
   const architectureStatus = getWorkflowStatus(job, "website_architecture");
@@ -89,9 +96,10 @@ export function WebV2PageClient({ businessId }: { businessId: string }) {
               <TabsList className="max-w-full justify-start overflow-x-auto">
                 <TabsTrigger value="new-pages">New Pages</TabsTrigger>
                 <TabsTrigger value="optimize">Optimize</TabsTrigger>
+                <TabsTrigger value="form-submissions">Form submissions</TabsTrigger>
               </TabsList>
               <div className="ml-auto flex items-center gap-3">
-                {tab !== "settings" && totalCount !== null && (!strategyInProgress || totalCount > 0) && (
+                {pageScope && totalCount !== null && (!strategyInProgress || totalCount > 0) && (
                   <Typography
                     variant="p"
                     className="text-right text-sm tabular-nums text-general-muted-foreground"
@@ -99,8 +107,8 @@ export function WebV2PageClient({ businessId }: { businessId: string }) {
                     {formatVolume(totalCount)} Pages
                   </Typography>
                 )}
-                {tab !== "settings" && (
-                  <WebsiteArchitectureNewPage key={businessId} businessId={businessId} scope={tab} />
+                {pageScope && (
+                  <WebsiteArchitectureNewPage key={businessId} businessId={businessId} scope={pageScope} />
                 )}
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -129,6 +137,10 @@ export function WebV2PageClient({ businessId }: { businessId: string }) {
               {tab === "settings" ? (
                 <TabsContent value="settings" className="min-h-0 flex-1 overflow-hidden">
                   <WebChannelsTab businessId={businessId} defaultSiteUrl={profileData?.Website} variant="webV2" />
+                </TabsContent>
+              ) : tab === "form-submissions" ? (
+                <TabsContent value="form-submissions" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                  <FormSubmissionsTab key={businessId} businessId={businessId} onOpenSettings={() => void setQuery({ tab: "settings" })} />
                 </TabsContent>
               ) : tab === "optimize" ? (
                 <WebV2OptimizeTableClient

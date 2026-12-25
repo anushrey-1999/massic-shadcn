@@ -1,9 +1,7 @@
 import { useContext, type ComponentType, type ReactNode } from "react";
-import type { ArchitectureSectionField, ArchitectureSectionFields } from "@/types/website-architecture-content-types";
+import type { ArchitectureSectionFields } from "@/types/website-architecture-content-types";
 import { cn } from "@/lib/utils";
-import { LocationMap } from "../location-map";
-import { useSectionMap, useSectionWidgets } from "../page-widgets";
-import { FormPreview } from "@/components/organisms/WebChannels/page-elements/element-previews";
+export { WebsiteElementView as Widget } from "../website-element-view";
 import {
   ArchitectureExportMode, CtaView, Field, ImageSlot, Markdown, assetOf, ctaIn, fieldOf, records, textOf,
 } from "../architecture-section-fields";
@@ -51,45 +49,6 @@ export function Actions({ fields, center, className, compact }: CopyProps & { cl
   return (
     <div className={cn("flex flex-wrap gap-3 empty:hidden", center && "justify-center", className)}>
       {buttons.map((button, index) => button && <CtaView key={button.source?.path ?? index} compact={compact} secondary={index > 0} cta={button} />)}
-    </div>
-  );
-}
-
-const formWidgets = {
-  contact_form: "Contact form",
-  quote_form: "Quote form",
-  booking_form: "Booking form",
-  newsletter_form: "Newsletter form",
-  event_registration_form: "Event registration form",
-};
-const widgetNames: Record<string, string> = {
-  ...formWidgets,
-  service_area_map: "Service area map",
-  booking_tool: "Booking tool",
-};
-
-export function MapDetailValue({ fields, row, children }: {
-  fields: ArchitectureSectionFields; row: ArchitectureSectionFields; children: ReactNode;
-}) {
-  const { snapshot, managedMap } = useSectionMap();
-  if (managedMap || fields.map_ref !== "location_map" || !snapshot?.address) return children;
-  const label = textOf(row, "label").trim();
-  const text = textOf(row, "text").trim();
-  // Replace the whole value, including any link to the generated address. "Office hours" is not an address.
-  const addressLabel = /^(?:(?:(?:office|business|street|physical|postal|mailing)\s+)?(?:address|location)|office|visit\s+us)\s*:?$/i;
-  return addressLabel.test(label) || (text && text === textOf(fields, "address").trim())
-    ? snapshot.address : children;
-}
-
-export function Widget({ value }: { value: ArchitectureSectionField | undefined }) {
-  const form = useSectionWidgets()?.form;
-  const exporting = useContext(ArchitectureExportMode);
-  if (value === "location_map") return <LocationMap />;
-  if (typeof value !== "string" || !Object.hasOwn(widgetNames, value)) return null;
-  if (form && !exporting && Object.hasOwn(formWidgets, value)) return <FormPreview key={form.id} form={form} />;
-  return (
-    <div className="grid min-h-32 place-items-center rounded-lg border border-dashed bg-muted p-4 text-sm text-muted-foreground">
-      {widgetNames[value]}
     </div>
   );
 }

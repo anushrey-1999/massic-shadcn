@@ -20,12 +20,12 @@ import {
 import { PlatformIcon } from "@/components/organisms/WebChannels/platform-icon";
 import { api } from "@/hooks/use-api";
 import { useSanityConnection } from "@/hooks/use-sanity-connector";
+import { websiteElementsKey } from "@/hooks/use-website-elements";
 import { cn } from "@/lib/utils";
 import type { ArchitectureContentArtifact } from "@/types/website-architecture-content-types";
+import type { WebsiteElementType } from "@/types/website-elements";
 import { useArchitectureImages } from "./images/architecture-images-context";
 import { PageImagesChecklist } from "./images/page-images-checklist";
-import { usePageWidgets } from "./page-widgets";
-import type { SectionWidgets } from "@/hooks/use-map-resource";
 
 type Mode = "draft" | "live";
 type Status = "queued" | "writing" | "draft" | "published" | "verified" | "unverified" | "failed" | "restored" | "discarded";
@@ -45,8 +45,9 @@ type Operation = {
 type PublishingStatus = { enabled: boolean; destinationEnabled: boolean; operation: Operation | null; liveUrl?: string | null };
 type Review = {
   reviewId: string;
-  widgetFingerprint?: string;
-  widgets?: Record<string, SectionWidgets>;
+  interactiveElements?: { sectionId: string; type: WebsiteElementType; name: string; snapshot: {
+    address?: string; name?: string; heading?: string; title?: string;
+  } }[];
   path: string;
   url: string;
   dataset: string;
@@ -197,8 +198,6 @@ export function SanityWebV2Publish({ businessId, artifact, publication }: {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const { connection, active } = publication;
-  const maps = usePageWidgets();
-  const widgets = maps?.needsResolution ? maps.state : undefined;
   const missingImages = useMissingImages();
   const channels = () => {
     setOpen(false);
@@ -206,8 +205,7 @@ export function SanityWebV2Publish({ businessId, artifact, publication }: {
   };
 
   return active ? (
-    // Drop reviews when the artifact or its selected snapshots change, not on unrelated library edits.
-    <ConnectedPublish key={JSON.stringify([active.connectionId, artifact.page_id, artifact.initiated_at, artifact.page_version, widgets?.fingerprint])}
+    <ConnectedPublish key={JSON.stringify([active.connectionId, artifact.page_id, artifact.initiated_at, artifact.page_version])}
       businessId={businessId} connectionId={active.connectionId}
       baseUrl={active.metadata?.previewBaseUrl || active.siteUrl} dataset={active.metadata?.dataset}
       artifact={artifact} publication={publication} open={open} setOpen={setOpen} onConnect={channels} />
@@ -239,15 +237,7 @@ function ConnectedPublish({
 }) {
   const client = useQueryClient();
   const pageId = artifact.page_id;
-  const maps = usePageWidgets();
-  const widgetFingerprint = maps?.needsResolution ? maps.state?.fingerprint : undefined;
-  const matchesPreview = (next: Review) => maps?.needsResolution
-    ? !!widgetFingerprint && next.widgetFingerprint === widgetFingerprint &&
-      maps.state && Object.keys(next.widgets ?? {}).length === Object.keys(maps.state.widgets).length &&
-      maps.state.sections.every(section => section.status === "omitted"
-        ? !next.widgets?.[section.sectionId]?.location_map
-        : !!next.widgets?.[section.sectionId]?.location_map)
-    : !Object.keys(next.widgets ?? {}).length;
+  const refreshElements = () => void client.invalidateQueries({ queryKey: websiteElementsKey(businessId) });
   const destination = { businessId, connectionId };
   const { status, queryKey } = publication;
   const [path, setPath] = useState<string | null>(null);
@@ -273,22 +263,18 @@ function ConnectedPublish({
 
   const preflight = useMutation({
     mutationFn: async (mode: Mode) => (await api.post<ApiResponse<Review>>(`${endpoint}/preflight`, "node", {
-      ...destination, pageId, mode, ...(widgetFingerprint && { widgetFingerprint }),
+      ...destination, pageId, mode,
       ...(currentPath.trim() ? { path: currentPath.trim() } : {}),
     }, { timeout: 60_000 })).data,
     onSuccess: next => {
-      if (!matchesPreview(next)) {
-        setFormError({ message: "Map locations changed. Check the preview and review again.", suggestions: [], problems: [], fix: null });
-        maps?.reload();
-        return;
-      }
+      if (next.interactiveElements?.length) refreshElements();
       setReview(next);
       setPath(next.path);
       setRequestKey(crypto.randomUUID());
     },
     onError: err => {
       setFormError(getError(err));
-      if (isAxiosError(err) && [409, 422].includes(err.response?.status ?? 0)) maps?.reload();
+      if (isAxiosError(err) && [409, 422].includes(err.response?.status ?? 0)) refreshElements();
     },
   });
   const submit = useMutation({
@@ -300,7 +286,7 @@ function ConnectedPublish({
       setFormError(getError(err));
       if (isAxiosError(err) && [409, 422].includes(err.response?.status ?? 0)) {
         setReview(null);
-        maps?.reload();
+        refreshElements();
       }
       void client.invalidateQueries({ queryKey });
     },
@@ -317,7 +303,7 @@ function ConnectedPublish({
   const imagesSaving = useArchitectureImages()?.saving ?? false;
   const busy = preflight.isPending || submit.isPending || rollback.isPending;
   const working = inProgress(operation?.status);
-  const publishBlocked = busy || imagesSaving || missingImages.count > 0 || !maps || !!maps.blocked;
+  const publishBlocked = busy || imagesSaving || missingImages.count > 0;
   const optimize = artifact.action === "OPTIMIZE";
   const hasLivePage = isLivePublication(operation);
   const hasDraft = operation?.status === "draft";
@@ -464,7 +450,6 @@ function ConnectedPublish({
             </div>
           )}
         </PagePublishDialogBody>
-        {maps?.blocked && !confirmRollback && <Notice tone="warning">{maps.blocked}</Notice>}
         {!review && !confirmRollback && errorBox}
         {canPublish && !status.isPending && !status.isError && (
           <PagePublishDialogFooter>
@@ -512,20 +497,12 @@ function ConnectedPublish({
                 <p className="text-xs text-muted-foreground">Publishes to · dataset {review.dataset}</p>
                 <p className="break-all font-mono text-sm">{review.url}</p>
               </div>
-              {maps?.blocked && <Notice tone="warning">{maps.blocked}</Notice>}
-              {maps?.state?.sections.map((section, index) => {
-                if (section.status === "omitted") return (
-                  <p key={section.sectionId} className="text-sm text-muted-foreground">
-                    {section.fallback?.skip ? "Map-only section omitted." : "Map omitted. Contact details will still appear."}
-                  </p>
-                );
-                const location = review.widgets?.[section.sectionId]?.location_map;
-                return location && <div key={section.sectionId} className="wrap-anywhere text-sm">
-                  <p className="font-medium">Map {index + 1} · {location.name || "Public location"}</p>
-                  <p>{location.address}</p>
-                  {section.conflict && <p>Review the generated address: {section.generatedAddress}</p>}
-                </div>;
-              })}
+              {review.interactiveElements?.map(({ sectionId, type, name, snapshot }) => (
+                <div key={`${sectionId}:${type}`} className="wrap-anywhere text-sm">
+                  <p className="font-medium capitalize">{type} · {snapshot.heading || snapshot.title || snapshot.name || name}</p>
+                  {snapshot.address && <p>{snapshot.address}</p>}
+                </div>
+              ))}
               {(review.publishMode || review.nativeReplacement || review.redirectFrom || (optimize && review.sourcePath) || review.mediaCount > 0) && (
                 <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
                   {review.publishMode && <li>{modeDescriptions[review.publishMode]}</li>}
@@ -566,7 +543,7 @@ function ConnectedPublish({
             <Button disabled={confirmRollback ? busy : publishBlocked} onClick={() => {
               setFormError(null);
               if (confirmRollback) rollback.mutate();
-              else if (!publishBlocked && review && matchesPreview(review)) submit.mutate();
+              else if (!publishBlocked && review) submit.mutate();
             }}>
               {busy && <Loader2 className="size-4 animate-spin" />}
               {busy ? "Submitting…" : confirmRollback ? "Confirm Restore" : mode === "draft" ? `Confirm ${draftLabel}` : `Confirm ${publishLabel}`}

@@ -1,3 +1,11 @@
+import type { WebsiteElement } from "@/types/website-elements";
+
+/** Infer permits nulls on the wire. Keep them intact on untouched rows. */
+export type JobWebsiteElement = Omit<WebsiteElement, "description" | "config"> & {
+  description?: string | null;
+  config?: Record<string, unknown> | null;
+};
+
 export type ServiceAreaType =
   | "international"
   | "national"
@@ -91,6 +99,7 @@ export interface JobWriteFields {
   licenses?: string[] | null;
   awards?: string[] | null;
   key_people?: JobKeyPerson[] | null;
+  interactive_elements?: JobWebsiteElement[] | null;
 }
 
 export interface CreateJobRequest extends JobWriteFields {

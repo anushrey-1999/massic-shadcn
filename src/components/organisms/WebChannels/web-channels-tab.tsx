@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { PageElements } from "./page-elements/page-elements";
 import {
   CheckCircle2,
   ChevronDown,
@@ -42,8 +41,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Typography } from "@/components/ui/typography";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { parseAsStringEnum, useQueryState } from "nuqs";
 import {
   Collapsible,
   CollapsibleContent,
@@ -384,34 +381,17 @@ export function WebChannelsTab(props: WebChannelsTabProps) {
 }
 
 function WebV2Settings(props: WebChannelsTabProps) {
-  const [settings, setSettings] = useQueryState(
-    "settings",
-    parseAsStringEnum(["connections", "elements"]).withDefault("connections"),
-  );
-
   return (
     <div className="flex h-full flex-col gap-4 overflow-auto">
       {props.showHeader !== false && (
         <header className="space-y-1">
           <Typography variant="h4">Web settings</Typography>
           <p className="text-sm text-general-muted-foreground">
-            Manage publishing connections and reusable page elements.
+            Manage publishing connections.
           </p>
         </header>
       )}
-      <Tabs key={props.businessId} value={settings} className="gap-4"
-        onValueChange={(value) => void setSettings(value === "elements" ? "elements" : "connections")}>
-        <TabsList aria-label="Web settings">
-          <TabsTrigger value="connections">Connections</TabsTrigger>
-          <TabsTrigger value="elements">Page elements</TabsTrigger>
-        </TabsList>
-        <TabsContent value="connections">
-          <WebConnections {...props} showHeader={false} />
-        </TabsContent>
-        <TabsContent value="elements">
-          <PageElements businessId={props.businessId} />
-        </TabsContent>
-      </Tabs>
+      <WebConnections key={props.businessId} {...props} showHeader={false} />
     </div>
   );
 }

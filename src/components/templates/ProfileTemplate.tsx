@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import PageHeader from "@/components/molecules/PageHeader";
 import { ProfileEditorTemplate } from "./ProfileEditorTemplate";
+import { PageElements } from "@/components/organisms/WebChannels/page-elements/page-elements";
 import {
   ProfileAgentButton,
   ProfileAgentDialog,
@@ -42,7 +43,9 @@ import { useProfileFormSync } from "@/hooks/use-profile-form-sync";
 import { useProfileValidation } from "@/hooks/use-profile-validation";
 import { ProfileLoadingBoundary } from "@/components/organisms/profile/ProfileLoadingBoundary";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
-import { useFeatureActionGuard } from "@/hooks/use-permissions";
+import { useCanFeatureAction, useFeatureActionGuard } from "@/hooks/use-permissions";
+import { useUpdateWebsiteElements } from "@/hooks/use-jobs";
+import { websiteElementsKey } from "@/hooks/use-website-elements";
 import { useToggleBusinessStatus } from "@/hooks/use-linked-businesses";
 import { useSubscription } from "@/hooks/use-subscription";
 import { profileReferenceKeys } from "@/hooks/use-profile-reference";
@@ -89,6 +92,7 @@ import {
   useFreeBusinessConnectionsDialog,
 } from "@/components/organisms/signup/FreeBusinessConnectionsDialog";
 import { useSignupStore } from "@/store/signup-store";
+import type { WebsiteElementChange } from "@/utils/profile-website-element-change";
 
 interface ProfileTemplateProps {
   businessId: string;
@@ -169,6 +173,8 @@ export default function ProfileTemplate({
   const analysis = useProfileAnalysis(businessId);
   const unlink = useToggleBusinessStatus();
   const guardSave = useFeatureActionGuard("profile.save");
+  const canEditProfile = useCanFeatureAction("profile.save");
+  const websiteElementSave = useUpdateWebsiteElements();
   const guardAnalyze = useFeatureActionGuard("actions.acceptPlan");
   const guardUnlink = useFeatureActionGuard("business.unlink");
   const [saving, setSaving] = useState(false);
@@ -285,6 +291,7 @@ export default function ProfileTemplate({
       Boolean(readError) ||
       isLoading ||
       saving ||
+      websiteElementSave.isPending ||
       unlink.isPending ||
       analysis.isPending ||
       checkingPlan,
@@ -302,9 +309,10 @@ export default function ProfileTemplate({
       ? async (signal) => {
           await onAgentProfileRefresh(signal);
           if (!signal.aborted) {
-            await queryClient.invalidateQueries({
-              queryKey: profileReferenceKeys.business(businessId),
-            });
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: profileReferenceKeys.business(businessId) }),
+              queryClient.invalidateQueries({ queryKey: websiteElementsKey(businessId) }),
+            ]);
           }
         }
       : undefined,
@@ -313,11 +321,31 @@ export default function ProfileTemplate({
     Boolean(readError) ||
     serverProcessing ||
     saving ||
+    websiteElementSave.isPending ||
     unlink.isPending ||
     profileAgent.busy ||
     profileAgent.checkingAccess ||
     isLoading;
   const locked = externalOperationLocked || analysis.isPending || checkingPlan;
+  const elementBlockedReason = !jobDetails?.job_id
+    ? "Save the business profile before adding website elements."
+    : !canEditProfile
+      ? "You don’t have permission to edit website elements."
+      : locked
+        ? "Wait for the current Profile operation to finish."
+        : undefined;
+
+  const saveWebsiteElement = async (change: WebsiteElementChange) => {
+    if (!guardSave() || elementBlockedReason || operationRef.current || !jobDetails?.job_id) {
+      throw new Error(elementBlockedReason ?? "Wait for the current Profile operation to finish.");
+    }
+    operationRef.current = true;
+    try {
+      await websiteElementSave.mutateAsync({ businessId, jobId: jobDetails.job_id, change });
+    } finally {
+      operationRef.current = false;
+    }
+  };
   const workflowActions = getProfileWorkflowActions(jobDetails, {
     locked,
     readError,
@@ -629,6 +657,14 @@ export default function ProfileTemplate({
             mode={mode}
             readOnlyDetails={mapJobToReadOnlyDetails(jobDetails)}
             knowledgeBusinessId={hasKnowledgeAccess ? businessId : undefined}
+            websiteElements={
+              <PageElements
+                businessId={businessId}
+                hasJob={Boolean(jobDetails?.job_id)}
+                blockedReason={elementBlockedReason}
+                onWrite={saveWebsiteElement}
+              />
+            }
             referenceProfile={
               mode === "full" && hasBuiltProfile && jobDetails?.profile_id
                 ? {

@@ -39,7 +39,7 @@ import {
   type ProfileValidationIssue,
 } from "@/utils/profile-form-fields";
 
-type SectionId = ProfileSectionId | "document" | "knowledge";
+type SectionId = ProfileSectionId | "document" | "knowledge" | "website-elements";
 
 const FULL_SECTIONS: Array<{ id: ProfileSectionId; label: string }> = [
   { id: "identity", label: "Identity" },
@@ -71,6 +71,7 @@ export function ProfileEditorTemplate({
   readOnlyDetails,
   referenceProfile,
   knowledgeBusinessId,
+  websiteElements,
   submissionIssues = [],
   validationFocusRequest = 0,
   customHeaderActions,
@@ -100,6 +101,7 @@ export function ProfileEditorTemplate({
   readOnlyDetails?: ProfileReadOnlyDetails;
   referenceProfile?: ProfileReferenceSource;
   knowledgeBusinessId?: string;
+  websiteElements?: React.ReactNode;
   submissionIssues?: ProfileValidationIssue[];
   validationFocusRequest?: number;
   customHeaderActions?: React.ReactNode;
@@ -126,13 +128,15 @@ export function ProfileEditorTemplate({
   const submissionIssuesRef = useRef(submissionIssues);
   submissionIssuesRef.current = submissionIssues;
   const hasReference = mode === "full" && Boolean(referenceProfile);
+  const hasWebsiteElements = Boolean(websiteElements);
   const sections = useMemo<Array<{ id: SectionId; label: string }>>(
     () => [
-      ...FULL_SECTIONS,
+      ...(mode === "full" ? FULL_SECTIONS : [{ id: "identity" as const, label: "Business details" }]),
+      ...(hasWebsiteElements ? [{ id: "website-elements" as const, label: "Website elements" }] : []),
       ...(hasReference ? [{ id: "document" as const, label: "Document" }] : []),
-      ...(knowledgeBusinessId ? [{ id: "knowledge" as const, label: "Knowledge" }] : []),
+      ...(mode === "full" && knowledgeBusinessId ? [{ id: "knowledge" as const, label: "Knowledge" }] : []),
     ],
-    [hasReference, knowledgeBusinessId],
+    [hasReference, hasWebsiteElements, knowledgeBusinessId, mode],
   );
 
   const sectionIssueCounts = useMemo(
@@ -268,22 +272,8 @@ export function ProfileEditorTemplate({
       {/* Body */}
       {notice}
       <ProfileEditingDisabledContext.Provider value={isWorkflowProcessing}>
-        {mode === "minimal" ? (
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
-            <CombinedProfileForm
-              extractionStatus={extractionStatus}
-              onOfferingEditorOpenChange={setOfferingEditorOpen}
-              form={form}
-              disabled={isWorkflowProcessing}
-              initialFieldsLocked={initialFieldsLocked}
-              issues={submissionIssues}
-              focusRequest={validationFocusRequest}
-              showPrimaryCategoryRepair={showPrimaryCategoryRepair}
-              showCategories={showMinimalCategories}
-            />
-          </div>
-        ) : (
           <div className="flex flex-1 min-h-0 min-w-0 flex-col items-stretch md:flex-row">
+            {(mode === "full" || hasWebsiteElements) && (
             <aside className="flex w-full min-w-0 shrink-0 flex-col justify-between border-b border-general-border/30 bg-white md:w-[200px] md:border-b-0 md:border-r">
               <nav
                 aria-label="Profile sections"
@@ -292,7 +282,7 @@ export function ProfileEditorTemplate({
                 {sections.map((s) => {
                   const isActive = s.id === activeSection;
                   const issueCount =
-                    s.id === "document" || s.id === "knowledge"
+                    s.id === "document" || s.id === "knowledge" || s.id === "website-elements"
                       ? 0
                       : sectionIssueCounts[s.id] ?? 0;
                   return (
@@ -334,9 +324,10 @@ export function ProfileEditorTemplate({
                 })}
               </nav>
             </aside>
+            )}
 
             <fieldset
-              hidden={activeSection === "knowledge"}
+              hidden={activeSection === "knowledge" || activeSection === "website-elements"}
               disabled={isWorkflowProcessing && activeSection !== "document"}
               className={cn(
                 "flex-1 min-h-0 min-w-0 px-4 py-4 sm:px-6",
@@ -346,7 +337,7 @@ export function ProfileEditorTemplate({
                   "cursor-not-allowed",
               )}
             >
-              {sectionSummaryIssues.length > 0 ? (
+              {mode === "full" && sectionSummaryIssues.length > 0 ? (
                 <div
                   role="alert"
                   className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2"
@@ -358,7 +349,19 @@ export function ProfileEditorTemplate({
                   </p>
                 </div>
               ) : null}
-              {activeSection === "document" && referenceProfile ? (
+              {activeSection === "website-elements" ? null : mode === "minimal" ? (
+                <CombinedProfileForm
+                  extractionStatus={extractionStatus}
+                  onOfferingEditorOpenChange={setOfferingEditorOpen}
+                  form={form}
+                  disabled={isWorkflowProcessing}
+                  initialFieldsLocked={initialFieldsLocked}
+                  issues={submissionIssues}
+                  focusRequest={validationFocusRequest}
+                  showPrimaryCategoryRepair={showPrimaryCategoryRepair}
+                  showCategories={showMinimalCategories}
+                />
+              ) : activeSection === "document" && referenceProfile ? (
                 <ProfileReferenceDocument {...referenceProfile} />
               ) : activeSection === "identity" ? (
                 <div className="max-w-[920px]">
@@ -1015,7 +1018,12 @@ export function ProfileEditorTemplate({
                 </div>
               ) : null}
             </fieldset>
-            {knowledgeBusinessId && (
+            {activeSection === "website-elements" && (
+              <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+                {websiteElements}
+              </div>
+            )}
+            {mode === "full" && knowledgeBusinessId && (
               <div
                 hidden={activeSection !== "knowledge"}
                 className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6"
@@ -1027,7 +1035,6 @@ export function ProfileEditorTemplate({
               </div>
             )}
           </div>
-        )}
       </ProfileEditingDisabledContext.Provider>
     </Card>
   );

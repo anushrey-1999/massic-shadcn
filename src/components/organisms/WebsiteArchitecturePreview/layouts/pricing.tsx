@@ -4,9 +4,8 @@ import { useContext, useState } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ArchitectureSectionFields as Fields } from "@/types/website-architecture-content-types";
-import { ArchitectureExportMode, Field, boolOf, fieldOf, records, textOf } from "../architecture-section-fields";
+import { ArchitectureExportMode, Field, boolOf, fieldOf, pathOf, records, textOf } from "../architecture-section-fields";
 import { SectionIcon } from "../section-icon";
-import { ComparisonRows } from "./data";
 import { Actions, Intro, type Layout } from "./shared";
 
 function Inclusions({ fields, split = false }: { fields: Fields; split?: boolean }) {
@@ -24,20 +23,27 @@ function Inclusions({ fields, split = false }: { fields: Fields; split?: boolean
   );
 }
 
-function Price({ plan, yearly = false }: { plan: Fields; yearly?: boolean }) {
+function Price({ plan, yearly }: { plan: Fields; yearly?: boolean }) {
+  const exporting = useContext(ArchitectureExportMode);
+  const monthly = fieldOf(plan, "price");
+  const annual = fieldOf(plan, "yearly_price");
+  const alternate = yearly !== undefined && Boolean(annual.text.trim());
   return (
     <div className="space-y-2">
       <p className="text-3xl font-medium tabular-nums empty:hidden">
-        <Field source={fieldOf(plan, yearly ? "price_note" : "price")} />
+        {exporting && alternate && monthly.text && "Monthly: "}
+        <Field source={yearly && alternate ? annual : monthly} />
       </p>
+      {exporting && alternate && <p>Yearly: <Field source={annual} /></p>}
       <p className="text-sm text-muted-foreground empty:hidden">
-        <Field source={fieldOf(plan, yearly ? "price" : "price_note")} />
+        <Field source={fieldOf(plan, "price_note")} />
       </p>
     </div>
   );
 }
 
-function Plans({ items, compact = false, yearly = false }: { items: Fields[]; compact?: boolean; yearly?: boolean }) {
+function Plans({ items, compact = false, yearly }: { items: Fields[]; compact?: boolean; yearly?: boolean }) {
+  const billing = yearly !== undefined;
   return (
     <div className={cn("grid gap-4 @xl:grid-cols-2", items.length === 3 && "@3xl:grid-cols-3", items.length >= 4 && "@4xl:grid-cols-4")}>
       {items.map((item, i) => (
@@ -49,10 +55,11 @@ function Plans({ items, compact = false, yearly = false }: { items: Fields[]; co
             <SectionIcon value={textOf(item, "icon")} />
             <h3 className="text-xl font-medium empty:hidden"><Field source={fieldOf(item, "name")} /></h3>
           </div>
+          <p className="text-sm text-muted-foreground empty:hidden"><Field source={fieldOf(item, "description")} /></p>
           <Price plan={item} yearly={yearly} />
-          {compact && <Actions fields={item} />}
+          {billing && <Actions fields={item} />}
           <Inclusions fields={item} />
-          {!compact && <div className="mt-auto empty:hidden"><Actions fields={item} /></div>}
+          {!billing && <div className="mt-auto empty:hidden"><Actions fields={item} /></div>}
         </article>
       ))}
     </div>
@@ -70,8 +77,7 @@ const BillingToggle: Layout = ({ fields, first }) => {
   const [yearly, setYearly] = useState(false);
   const exporting = useContext(ArchitectureExportMode);
   const items = records(fields, "items");
-  // The yearly line is author-provided copy, not a rate we can calculate.
-  const toggle = !exporting && items.length > 0 && items.every(item => textOf(item, "price_note").trim());
+  const toggle = !exporting && items.some(item => textOf(item, "yearly_price").trim());
   return (
     <div className="space-y-6">
       <Intro fields={fields} first={first} center />
@@ -127,7 +133,16 @@ const Comparison: Layout = ({ fields, first }) => {
                   <Field source={fieldOf(group, "title")} />
                 </th></tr>
               )}
-              <ComparisonRows fields={group} />
+              {records(group, "rows").map(row => (
+                <tr key={pathOf(row)} className="border-t">
+                  <th scope="row" className="min-w-32 p-3 text-left font-medium"><Field source={fieldOf(row, "label")} /></th>
+                  {Array.isArray(row.values) && row.values.map((value, index) => (
+                    <td key={index} className="min-w-28 p-3 text-center">
+                      <Field literal source={{ path: `${pathOf(row)}.values.${index}`, text: typeof value === "string" ? value : "" }} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
             </tbody>
           ))}
         </table>

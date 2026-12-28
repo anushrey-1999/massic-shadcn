@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 import type { ArchitectureSectionFields as Fields } from "@/types/website-architecture-content-types";
 import {
   ArchitectureExportMode, AssetView, assetOf, Field, FieldList, fieldOf, ImageSlot,
-  linkOf, objectOf, PreviewLink, records, textOf,
+  linkOf, numberOf, objectOf, PreviewLink, records, textOf,
 } from "../architecture-section-fields";
 import { SectionIcon } from "../section-icon";
-import { Intro, Overlay, type Layout } from "./shared";
+import { Actions, Intro, Overlay, type Layout } from "./shared";
 
 const STACK = "flex min-w-0 flex-col gap-6 @2xl:gap-10";
 const GRID = "grid min-w-0 gap-6 empty:hidden @xl:grid-cols-2 @3xl:grid-cols-3";
@@ -64,7 +64,13 @@ const Categories: Layout = (props) => (
 );
 
 const DirectoryCards: Layout = (props) => (
-  <div className={STACK}><Intro {...props} center /><Groups fields={props.fields} cards /></div>
+  <div className={STACK}>
+    <Intro {...props} center />
+    <div className={GRID}>
+      {records(props.fields, "cards").map((item, i) => <Post key={i} item={item} bordered />)}
+    </div>
+    <Groups fields={props.fields} cards />
+  </div>
 );
 
 function Destination({ item }: { item: Fields }) {
@@ -74,6 +80,7 @@ function Destination({ item }: { item: Fields }) {
         <span className="min-w-0">
           <span className={cn(LABEL, "mb-2 block")}><Field source={fieldOf(item, "label")} /></span>
           <span className="block text-xl font-medium"><Field source={fieldOf(item, "title")} /></span>
+          <span className="mt-1 block text-sm empty:hidden"><Field source={fieldOf(item, "description")} /></span>
         </span>
         {linkOf(item.link_ref)?.url && <ArrowRight aria-hidden className="size-5 shrink-0" />}
       </span>
@@ -88,9 +95,10 @@ const FeaturedLinks: Layout = (props) => {
       <Intro {...props} />
       <div className="flex flex-wrap gap-4 empty:hidden">
         {items.map((item, index) => (
-          <article key={index} className="flex min-w-0 grow basis-full flex-col gap-5 rounded-lg bg-foreground p-5 text-background @xl:basis-[45%] @3xl:basis-[30%]">
-            <ImageSlot fields={item} name="image_ref" frame="media" />
-            <div className="mt-auto pt-6"><Destination item={item} /></div>
+          <article key={index} className="min-w-0 grow basis-full rounded-lg bg-foreground text-background @xl:basis-[45%] @3xl:basis-[30%]">
+            <Overlay fields={item} name="image_ref" scrim short>
+              <div className={cn(!assetOf(item.image_ref)?.url.trim() && "p-5")}><Destination item={item} /></div>
+            </Overlay>
           </article>
         ))}
       </div>
@@ -123,6 +131,7 @@ const ImageList: Layout = (props) => {
   return (
     <div className="grid items-center gap-6 @2xl:grid-cols-2 @2xl:gap-12">
       <div className="grid min-w-0 grid-cols-2 gap-3 empty:hidden [&>:first-child]:col-span-2">
+        <ImageSlot fields={props.fields} name="image_ref" frame="split" />
         {items.map((item, index) => <ImageSlot key={index} fields={item} name="image_ref" frame="split" />)}
       </div>
       <div className={STACK}><Intro {...props} /><LinkRows items={items} /></div>
@@ -154,7 +163,8 @@ function Post({ item, row = false, featured = false, readMore = false, bordered 
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <SectionIcon value={textOf(item, "icon")} />
-        <p className={LABEL}><Field source={fieldOf(item, "category")} /></p>
+        <p className={LABEL}><Field source={fieldOf(item, "eyebrow", "tag")} /></p>
+        <p className={LABEL}><FieldList sources={[fieldOf(item, "category"), fieldOf(item, "read_time")]} /></p>
         <h3 className={cn(TITLE, featured && "text-2xl @2xl:text-3xl")}><Title item={item} /></h3>
         <p className="empty:hidden"><Field source={fieldOf(item, "description")} /></p>
         <Byline item={item} />
@@ -193,27 +203,51 @@ function Collection({ fields, sidebar = false, featured = false, readMore = fals
 }) {
   const exporting = useContext(ArchitectureExportMode);
   const [selected, setSelected] = useState("");
-  const filters = Array.isArray(fields.filters) ? fields.filters.flatMap((text, index) =>
+  const groups = sidebar ? records(fields, "filter_groups") : [];
+  const grouped = groups.map((group) => ({
+    label: fieldOf(group, "label"),
+    entries: records(group, "items").map((item) => ({
+      ...fieldOf(item, "label"), count: numberOf(item, "count"),
+    })).filter(({ text }) => text.trim()),
+  }));
+  const filters = grouped.length ? grouped.flatMap(({ entries }) => entries) : Array.isArray(fields.filters) ? fields.filters.flatMap((text, index) =>
     typeof text === "string" && text.trim() ? [{ text, path: `fields.filters.${index}` }] : []) : [];
-  const all = filters.find(({ text }) => /^all(?: posts)?$/i.test(text.trim()));
+  const isAll = (text: string) => /^(?:view all|all(?: posts)?)$/i.test(text.trim());
   const active = !exporting && filters.some(({ text }) => text === selected) ? selected : "";
   const items = records(fields, "items");
   const visible = active
     ? items.filter((item) => textOf(item, "category").trim().toLowerCase() === active.trim().toLowerCase())
     : items;
-  const lead = featured && !active ? visible[0] : undefined;
-  const grid = lead ? visible.slice(1) : visible;
-  const controls = !exporting && filters.length > 0 && (
+  const explicit = featured && objectOf(fields, "featured");
+  const lead = explicit || (featured && !active ? visible[0] : undefined);
+  const grid = lead && !explicit ? visible.slice(1) : visible;
+  const control = (filter?: { text: string; path: string; count?: string }) => {
+    if (exporting) {
+      return filter ? (
+        <div key={filter.path} className="flex items-center justify-between gap-2">
+          <Field source={filter} />
+          {filter.count && <span className="text-muted-foreground">{filter.count}</span>}
+        </div>
+      ) : null;
+    }
+    const text = filter && !isAll(filter.text) ? filter.text : "";
+    return (
+      <button key={filter?.path ?? "all"} type="button" aria-pressed={active === text} onClick={() => setSelected(text)}
+        className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-transparent px-4 py-2 text-left hover:bg-muted aria-pressed:border-border aria-pressed:bg-muted aria-pressed:text-foreground">
+        {text && filter ? <Field source={filter} /> : "View all"}
+        {filter?.count && <span className="text-muted-foreground">{filter.count}</span>}
+      </button>
+    );
+  };
+  const controls = (!exporting || sidebar) && (filters.length > 0 || grouped.length > 0) && (
     <div className={cn("flex flex-wrap gap-2", sidebar ? "@2xl:flex-col" : "justify-center")}>
-      {(all ? filters : [null, ...filters]).map((filter) => {
-        const text = filter && filter !== all ? filter.text : "";
-        return (
-          <button key={filter?.path ?? "all"} type="button" aria-pressed={active === text} onClick={() => setSelected(text)}
-            className="cursor-pointer rounded-lg border border-transparent px-4 py-2 text-left hover:bg-muted aria-pressed:border-border aria-pressed:bg-muted aria-pressed:text-foreground">
-            {filter ? <Field source={filter} /> : "All"}
-          </button>
-        );
-      })}
+      {filters.length > 0 && !filters.some(({ text }) => isAll(text)) && control()}
+      {grouped.length ? grouped.map(({ label, entries }) => (
+        <div key={label.path} className="flex flex-col gap-2">
+          <p className={LABEL}><Field source={label} /></p>
+          {entries.map(control)}
+        </div>
+      )) : filters.map(control)}
     </div>
   );
   return (
@@ -221,9 +255,21 @@ function Collection({ fields, sidebar = false, featured = false, readMore = fals
       {lead && <Post item={lead} featured row />}
       <div className={cn(STACK, sidebar && controls && "@2xl:grid @2xl:grid-cols-[1fr_3fr] @2xl:items-start")}>
         {controls}
-        <div className={cn(GRID, sidebar && "@3xl:grid-cols-2 @4xl:grid-cols-3")}>
-          {grid.map((item) => <Post key={fieldOf(item, "title").path} item={item} readMore={readMore} bordered={sidebar} />)}
-          {active && !grid.length && <p role="status">No posts in this category.</p>}
+        <div className="min-w-0 space-y-4">
+          {sidebar && (
+            <div className="flex flex-wrap items-center gap-3 empty:hidden">
+              <p className="mr-auto font-medium empty:hidden"><Field source={fieldOf(fields, "toolbar_heading")} /></p>
+              {records(fields, "toolbar_links").map((item, index) => (
+                <PreviewLink key={index} url={linkOf(item.link_ref)?.url} className="underline underline-offset-4">
+                  <Field source={fieldOf(item, "label")} />
+                </PreviewLink>
+              ))}
+            </div>
+          )}
+          <div className={cn(GRID, sidebar && "@3xl:grid-cols-2 @4xl:grid-cols-3")}>
+            {grid.map((item) => <Post key={fieldOf(item, "title").path} item={item} readMore={readMore} bordered={sidebar} />)}
+            {active && !grid.length && <p role="status">No posts in this category.</p>}
+          </div>
         </div>
       </div>
     </>
@@ -243,7 +289,15 @@ const ReadMoreGrid: Layout = (props) => (
 );
 
 const SidebarGrid: Layout = (props) => (
-  <div className={STACK}><Intro {...props} /><Collection fields={props.fields} sidebar /></div>
+  <div className={STACK}>
+    <div className="flex flex-wrap items-end justify-between gap-4"><Intro {...props} /><Actions fields={props.fields} /></div>
+    <div className="flex flex-wrap gap-2 empty:hidden">
+      {records(props.fields, "toggles").map((item, index) => (
+        <span key={index} className="rounded-lg border px-3 py-1 text-sm empty:hidden"><Field source={fieldOf(item, "label")} /></span>
+      ))}
+    </div>
+    <Collection fields={props.fields} sidebar />
+  </div>
 );
 
 const RelatedCards: Layout = (props) => {

@@ -76,12 +76,13 @@ const HeadingLeft: Layout = (props) => (
   </div>
 );
 
-function Byline({ fields, center }: { fields: Fields; center?: boolean }) {
+function Byline({ fields, center, wide }: { fields: Fields; center?: boolean; wide?: boolean }) {
   const photo = assetOf(fields.author_image_ref);
   const name = fieldOf(fields, "author_name");
-  const details = [fieldOf(fields, "date"), fieldOf(fields, "read_time")];
+  const date = fieldOf(fields, "date");
+  const details = wide ? [date] : [date, fieldOf(fields, "read_time")];
   const hasPhoto = photo?.url.trim() || photo?.alt.trim();
-  if (!hasPhoto && !name.text && !details.some((item) => item.text)) return null;
+  if (!wide && !hasPhoto && !name.text && !details.some((item) => item.text)) return null;
   return (
     <div className={cn("flex flex-wrap items-center gap-3 text-sm", center && "justify-center")}>
       {hasPhoto && (
@@ -89,10 +90,17 @@ function Byline({ fields, center }: { fields: Fields; center?: boolean }) {
           <AssetView asset={photo} inline />
         </div>
       )}
-      <div className="text-left">
-        {name.text && <p className="font-medium"><Field source={name} /></p>}
-        <span className="text-muted-foreground"><FieldList sources={details} /></span>
-      </div>
+      {wide ? (
+        <>
+          {name.text && <div><p className="text-muted-foreground">Written by</p><Field source={name} /></div>}
+          {date.text && <div><p className="text-muted-foreground">Published on</p><Field source={date} /></div>}
+        </>
+      ) : (
+        <div className="text-left">
+          {name.text && <p className="font-medium"><Field source={name} /></p>}
+          <span className="text-muted-foreground"><FieldList sources={details} /></span>
+        </div>
+      )}
       <span aria-hidden className={cn("flex gap-3 text-muted-foreground", !center && "ml-auto")}>
         <Link2 className="size-4" /><Share2 className="size-4" />
       </span>
@@ -128,14 +136,20 @@ const BackgroundTitle: Layout = (props) => (
   <Overlay fields={props.fields} name="image_ref" scrim short><CenteredCopy {...props} /></Overlay>
 );
 
-const AuthorBelow: Layout = ({ fields, first }) => (
-  <div className="flex flex-col gap-6">
-    <Breadcrumb fields={fields} />
-    <Intro fields={fields} first={first} />
-    <ImageSlot fields={fields} name="image_ref" frame="wide" />
-    <Byline fields={fields} />
-  </div>
-);
+const AuthorBelow: Layout = ({ fields, first }) => {
+  const [back] = records(fields, "breadcrumb");
+  return (
+    <div className="flex flex-col gap-6">
+      {back && <p className="text-sm"><LinkView link={linkOf(back.link_ref)}>‹ All Posts</LinkView></p>}
+      <p className="text-sm uppercase tracking-wide text-muted-foreground empty:hidden">
+        <FieldList sources={[fieldOf(fields, "category"), fieldOf(fields, "read_time")]} />
+      </p>
+      <Intro fields={fields} first={first} />
+      <ImageSlot fields={fields} name="image_ref" frame="wide" />
+      <Byline fields={fields} wide />
+    </div>
+  );
+};
 
 const ImageHeader: Layout = (props) => (
   <div className="[&_.pointer-events-auto]:ml-0">
@@ -154,6 +168,9 @@ const SliderHeader: Layout = (props) => (
       !assetOf(props.fields.image_ref)?.url.trim() && cn("rounded-lg bg-foreground p-6", darkCopy),
     )}>
       <Compact {...props} />
+      <div aria-hidden className="flex gap-2">
+        {[0, 1, 2].map((index) => <span key={index} className="h-1 w-8 bg-current opacity-50 first:opacity-100" />)}
+      </div>
     </div>
   </Overlay>
 );

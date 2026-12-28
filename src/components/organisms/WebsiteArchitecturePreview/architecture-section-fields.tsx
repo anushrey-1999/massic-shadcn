@@ -90,17 +90,18 @@ function useFieldTag(path: string | undefined) {
 }
 
 /** A string field, with its inline Markdown. Outside the live preview it carries no field tags. */
-export function Field({ source }: { source: FieldSource | null | undefined }) {
+export function Field({ source, literal = false }: { source: FieldSource | null | undefined; literal?: boolean }) {
   const tag = useFieldTag(source?.path);
   if (!source?.text) return null;
-  if (!tag) return <InlineText text={source.text} />;
+  const content = literal ? source.text : <InlineText text={source.text} />;
+  if (!tag) return content;
   return (
     <span
       data-field-path={tag.path}
       data-field-change={tag.marked ? "" : undefined}
       className={tag.marked ? FIELD_CHANGE_CLASS : undefined}
     >
-      <InlineText text={source.text} />
+      {content}
     </span>
   );
 }

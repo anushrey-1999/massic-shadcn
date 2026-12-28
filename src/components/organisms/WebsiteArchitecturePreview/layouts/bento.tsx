@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import type { ArchitectureSectionFields as Fields } from "@/types/website-architecture-content-types";
 import { boolOf, Field, fieldOf, ImageSlot, records, textOf } from "../architecture-section-fields";
 import { SectionIcon } from "../section-icon";
-import { Intro, type Layout } from "./shared";
+import { Actions, Intro, type Layout } from "./shared";
 
 function Copy({ item, large }: { item: Fields; large: boolean }) {
   return (
@@ -15,7 +15,6 @@ function Copy({ item, large }: { item: Fields; large: boolean }) {
   );
 }
 
-// Feature cards only declare copy and emphasis. Only the media variants own image slots.
 function FeatureCards({ fields, single }: { fields: Fields; single: boolean }) {
   const items = records(fields, "items");
   const featured = items.findIndex(item => boolOf(item, "emphasis"));
@@ -31,7 +30,11 @@ function FeatureCards({ fields, single }: { fields: Fields; single: boolean }) {
             large && "justify-end bg-muted @xl:col-span-2 @4xl:row-span-2 @4xl:p-8",
             single && large && "@4xl:col-start-3 @4xl:row-start-1",
           )}>
+            <ImageSlot fields={item} name="image_ref" frame="media" />
+            <SectionIcon value={textOf(item, "icon")} />
+            <p className="text-sm text-muted-foreground empty:hidden"><Field source={fieldOf(item, "eyebrow")} /></p>
             <Copy item={item} large={large} />
+            <Actions fields={item} compact />
           </article>
         );
       })}
@@ -41,7 +44,7 @@ function FeatureCards({ fields, single }: { fields: Fields; single: boolean }) {
 
 const Features: Layout = ({ fields, first }) => (
   <div className="space-y-6">
-    <Intro fields={fields} first={first} />
+    <Intro fields={fields} first={first} center />
     <FeatureCards fields={fields} single={false} />
   </div>
 );

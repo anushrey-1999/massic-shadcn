@@ -111,9 +111,9 @@ const Rich: Layout = ({ fields, first }) => (
   </article>
 );
 
-function Columns({ fields, stacked }: { fields: Fields; stacked?: boolean }) {
+function Columns({ fields }: { fields: Fields }) {
   return (
-    <div className={cn("grid min-w-0 gap-6 empty:hidden", !stacked && "@xl:grid-cols-2 @2xl:gap-12")}>
+    <div className="grid min-w-0 gap-6 empty:hidden @xl:grid-cols-2 @2xl:gap-12">
       {records(fields, "items").map((item, index) => (
         <div key={index} className="flex min-w-0 flex-col gap-4">
           <SectionIcon value={textOf(item, "icon")} />
@@ -134,9 +134,12 @@ const TwoColumn: Layout = ({ fields, first }) => (
 );
 
 const SplitSubheadings: Layout = ({ fields, first }) => (
-  <div className="grid min-w-0 gap-6 @2xl:grid-cols-2 @2xl:gap-12">
-    <Intro fields={fields} first={first} />
-    <Columns fields={fields} stacked />
+  <div className="grid min-w-0 gap-6 @2xl:grid-cols-2 @2xl:gap-12 [&>*:only-child]:col-span-full">
+    <Intro fields={{ eyebrow: fields.eyebrow, heading: fields.heading, subheading: fields.subheading }} first={first} />
+    <div className="@container min-w-0 space-y-6">
+      <Prose fields={fields} />
+      <Columns fields={fields} />
+    </div>
   </div>
 );
 

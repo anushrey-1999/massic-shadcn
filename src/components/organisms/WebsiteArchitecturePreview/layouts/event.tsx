@@ -45,6 +45,7 @@ function Info({ item, showDate = false }: { item: Fields; showDate?: boolean }) 
       <div className="flex flex-wrap items-center gap-2 text-sm empty:hidden">
         <span className={tag}><Field source={fieldOf(item, "category")} /></span>
         {showDate && <Field source={fieldOf(item, "date")} />}
+        <Field source={fieldOf(item, "duration")} />
         <Field source={fieldOf(item, "location")} />
       </div>
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
@@ -77,7 +78,7 @@ function Cards({ fields, badge, dark }: { fields: Fields; badge?: boolean; dark?
         "flex min-w-0 flex-col gap-4",
         dark && "rounded-lg bg-foreground p-5 text-background",
       )}>
-        <Picture item={item} badge={badge} />
+        {(!dark || item.image_ref) && <Picture item={item} badge={badge} />}
         <Info item={item} showDate={!badge} />
         {url && <PreviewLink url={url} className="mt-auto underline underline-offset-4">View details</PreviewLink>}
       </article>
@@ -143,14 +144,14 @@ function Featured({ fields, side, webinar }: { fields: Fields; side?: boolean; w
 
 type RowStyle = "date" | "bordered" | "webinar" | "side";
 
-function EventRows({ fields, style }: { fields: Fields; style: RowStyle }) {
+function EventRows({ fields, style, images = false }: { fields: Fields; style: RowStyle; images?: boolean }) {
   const filters = strings(fields, "filters");
   const [selected, setSelected] = useState("");
   const exporting = useContext(ArchitectureExportMode);
   const active = !exporting && filters.some(({ text }) => text === selected) ? selected : "";
   const items = records(fields, "items");
   const webinar = style === "webinar";
-  const all = (value: string) => !value || /^(all|all events|all webinars)$/i.test(value.trim());
+  const all = (value: string) => !value || /^(view all|all|all events|all webinars)$/i.test(value.trim());
   const shown = items.filter((item) => all(active) || textOf(item, "category").trim().toLowerCase() === active.trim().toLowerCase());
   return (
     <div className="@container min-w-0 space-y-5">
@@ -176,9 +177,11 @@ function EventRows({ fields, style }: { fields: Fields; style: RowStyle }) {
             style === "bordered" ? "rounded-lg border border-border p-5" : "py-5",
           )}>
             {!webinar && <DateBox item={item} />}
-            <div className={cn("w-full shrink-0 empty:hidden", webinar ? "@xl:w-1/3" : "@xl:w-24")}>
-              <ImageSlot fields={item} name="image_ref" frame={webinar ? "wide" : "split"} />
-            </div>
+            {(images || item.image_ref) && (
+              <div className={cn("w-full shrink-0 empty:hidden", webinar ? "@xl:w-1/3" : "@xl:w-24")}>
+                <ImageSlot fields={item} name="image_ref" frame={webinar ? "wide" : "split"} />
+              </div>
+            )}
             <div className="min-w-0 flex-1"><Info item={item} showDate={webinar} /></div>
             <EventButton fields={item} />
           </article>
@@ -192,7 +195,7 @@ const FeaturedList: Layout = ({ fields, first }) => (
   <div className="space-y-8">
     <Intro fields={fields} first={first} />
     <Featured fields={fields} />
-    <EventRows fields={fields} style="date" />
+    <EventRows fields={fields} style="date" images />
   </div>
 );
 
@@ -201,7 +204,7 @@ const SideList: Layout = ({ fields, first }) => (
     <Intro fields={fields} first={first} />
     <div className="grid gap-6 @2xl:grid-cols-2">
       <Featured fields={fields} side />
-      <EventRows fields={fields} style="side" />
+      <EventRows fields={fields} style="side" images />
     </div>
   </div>
 );
@@ -210,7 +213,7 @@ const FeaturedWebinar: Layout = ({ fields, first }) => (
   <div className="space-y-8">
     <Intro fields={fields} first={first} center />
     <Featured fields={fields} webinar />
-    <EventRows fields={fields} style="webinar" />
+    <EventRows fields={fields} style="webinar" images />
   </div>
 );
 
@@ -241,37 +244,39 @@ function Countdown({ fields }: { fields: Fields }) {
   const exporting = useContext(ArchitectureExportMode);
   const [now, setNow] = useState<number>();
   useEffect(() => {
-    if (!Number.isFinite(start) || exporting || start <= Date.now()) return;
-    const timer = setInterval(() => {
+    if (!Number.isFinite(start) || exporting) return;
+    const tick = () => {
       const current = Date.now();
       setNow(current);
-      if (current >= start) clearInterval(timer);
-    }, 1000);
-    return () => clearInterval(timer);
+      if (current < start) timer = window.setTimeout(tick, 1000);
+    };
+    let timer = window.setTimeout(tick, 0);
+    return () => window.clearTimeout(timer);
   }, [start, exporting]);
   if (!source.text) return null;
-  const seconds = now ? Math.ceil((start - now) / 1000) : 0;
   if (!Number.isFinite(start)) return <Field source={source} />;
-  if (exporting || !(seconds > 0)) {
-    const display = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(start);
-    return (
-      <time dateTime={source.text} className={!exporting && textOf(fields, "date") ? "sr-only" : "text-sm text-muted-foreground"}>
-        {display} UTC
-      </time>
-    );
-  }
+  const seconds = Math.max(0, Math.floor((start - (now ?? start)) / 1000));
   const units = [
     ["Days", Math.floor(seconds / 86400)], ["Hours", Math.floor(seconds / 3600) % 24],
-    ["Minutes", Math.floor(seconds / 60) % 60], ["Seconds", seconds % 60],
+    ["Min", Math.floor(seconds / 60) % 60], ["Secs", seconds % 60],
   ] as const;
   return (
-    <div className="inline-flex max-w-full flex-wrap gap-4 text-center" title={source.text}>
-      {units.map(([label, value]) => (
-        <div key={label} className="text-xs text-muted-foreground">
-          <span className="block text-2xl font-medium text-foreground tabular-nums @xl:text-4xl">{value}</span>
-          {label}
+    <div className="space-y-2">
+      <time dateTime={source.text} suppressHydrationWarning className="block text-sm text-muted-foreground">
+        {new Date(start).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+      </time>
+      {!exporting && now !== undefined && (
+        <div role="timer" aria-label="Time until event" className="inline-flex max-w-full flex-wrap gap-4 text-center">
+          {units.map(([label, value], i) => (
+            <div key={label} className="text-xs text-muted-foreground">
+              <span className="block text-2xl font-medium text-foreground tabular-nums @xl:text-4xl">
+                {i ? String(value).padStart(2, "0") : value}
+              </span>
+              {label}
+            </div>
+          ))}
         </div>
-      ))}
+      )}
     </div>
   );
 }
@@ -282,7 +287,9 @@ function Details({ fields, first, center }: LayoutProps & { center?: boolean }) 
     <div className="space-y-4">
       {back?.url && <LinkView link={back}>Back to events</LinkView>}
       <Intro fields={fields} first={first} center={center} />
-      <p className="font-medium empty:hidden"><FieldList sources={[fieldOf(fields, "date"), fieldOf(fields, "spots_note")]} /></p>
+      <p className="font-medium empty:hidden">
+        <FieldList sources={["date", "location", "speakers", "spots_note"].map(name => fieldOf(fields, name))} />
+      </p>
     </div>
   );
 }
@@ -303,7 +310,7 @@ const CenteredHeader: Layout = ({ fields, first }) => (
     <Details fields={fields} first={first} center />
     <Countdown fields={fields} />
     <Widget type="form" value={fields.form_ref} />
-    <ImageSlot fields={fields} name="image_ref" frame="wide" />
+    {fields.image_ref && <ImageSlot fields={fields} name="image_ref" frame="wide" />}
   </div>
 );
 
@@ -312,7 +319,7 @@ const Registration: Layout = ({ fields, first }) => (
     <div className={column}>
       <Details fields={fields} first={first} />
       <Countdown fields={fields} />
-      <ImageSlot fields={fields} name="image_ref" frame="wide" />
+      {fields.image_ref && <ImageSlot fields={fields} name="image_ref" frame="wide" />}
     </div>
     <Widget type="form" value={fields.form_ref} />
   </div>
@@ -326,7 +333,7 @@ const Signup: Layout = ({ fields, first }) => (
     </div>
     <div className={cn(column, "text-center")}>
       <Countdown fields={fields} />
-      <ImageSlot fields={fields} name="image_ref" frame="wide" />
+      {fields.image_ref && <ImageSlot fields={fields} name="image_ref" frame="wide" />}
     </div>
   </div>
 );

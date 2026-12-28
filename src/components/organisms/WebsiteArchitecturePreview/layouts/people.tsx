@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ArchitectureSectionFields as Fields } from "@/types/website-architecture-content-types";
-import { Field, fieldOf, ImageSlot, linkOf, Markdown, PreviewLink, records, textOf } from "../architecture-section-fields";
+import { CtaView, Field, fieldOf, ImageSlot, linkOf, Markdown, PreviewLink, records, textOf } from "../architecture-section-fields";
 import { Slider } from "./media";
 import { Actions, Intro, darkCopy, type Layout } from "./shared";
 
@@ -74,7 +74,8 @@ function Members({ fields, avatar, list }: { fields: Fields; avatar?: boolean; l
         <h3 className="text-xl font-medium empty:hidden"><Field source={fieldOf(item, "name")} /></h3>
         <p className="text-sm opacity-80 empty:hidden"><Field source={fieldOf(item, "role")} /></p>
         <Bio item={item} />
-        {list ? <SocialLinks item={item} /> : (
+        <SocialLinks item={item} />
+        {!list && (
           <PreviewLink url={linkOf(item.link_ref)?.url} fallback={null} className="inline-flex items-center gap-1 underline underline-offset-4">
             Read more<span className="sr-only"> about {textOf(item, "name")}</span>
             <ArrowUpRight aria-hidden className="size-4" strokeWidth={1.5} />
@@ -85,31 +86,55 @@ function Members({ fields, avatar, list }: { fields: Fields; avatar?: boolean; l
   ));
 }
 
+const TeamHeader: Layout = ({ fields, first }) => {
+  const view = linkOf(fields.view_all_ref);
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4 empty:hidden">
+      <Intro fields={fields} first={first} />
+      <Actions fields={fields} />
+      {view?.url && <CtaView cta={{ text: "View all", url: view.url }} secondary />}
+    </div>
+  );
+};
+
+function TeamCopy({ fields, prefix }: { fields: Fields; prefix: "hiring" | "feature" }) {
+  const body = fieldOf(fields, `${prefix}_body`);
+  return (
+    <div className="space-y-3 empty:hidden">
+      <h3 className="text-xl font-medium empty:hidden"><Field source={fieldOf(fields, `${prefix}_heading`)} /></h3>
+      <Markdown text={body.text} fieldPath={body.path} />
+      <Actions fields={fields} />
+    </div>
+  );
+}
+
 const Profiles: Layout = ({ fields, first }) => (
   <div className="space-y-6">
-    <Intro fields={fields} first={first} />
+    <TeamHeader fields={fields} first={first} />
     <div className="grid gap-6 empty:hidden @xl:grid-cols-2 @3xl:grid-cols-3"><Members fields={fields} /></div>
-    <Actions fields={fields} center />
   </div>
 );
 
 const Promo: Layout = ({ fields, first }) => (
-  <div className={fourColumns}>
-    <Members fields={fields} />
-    <aside className={cn("@container flex min-w-0 flex-col justify-center gap-6 rounded-lg bg-foreground p-5 empty:hidden", darkCopy)}>
-      <Intro fields={fields} first={first} />
-      <Actions fields={fields} />
-    </aside>
+  <div className="space-y-6">
+    <TeamHeader fields={fields} first={first} />
+    <div className={fourColumns}>
+      <Members fields={fields} />
+      {(textOf(fields, "promo_eyebrow") || textOf(fields, "promo_heading")) && (
+        <aside className={cn("flex min-w-0 flex-col justify-between gap-6 rounded-lg bg-foreground p-5", darkCopy)}>
+          <p className="text-sm empty:hidden"><Field source={fieldOf(fields, "promo_eyebrow")} /></p>
+          <h3 className="text-2xl font-medium empty:hidden"><Field source={fieldOf(fields, "promo_heading")} /></h3>
+        </aside>
+      )}
+    </div>
   </div>
 );
 
 const Photos: Layout = ({ fields, first }) => (
   <div className="space-y-6">
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <Intro fields={fields} first={first} />
-      <Actions fields={fields} />
-    </div>
+    <Intro fields={fields} first={first} />
     <div className={fourColumns}><Members fields={fields} /></div>
+    <TeamCopy fields={fields} prefix="hiring" />
   </div>
 );
 
@@ -117,7 +142,7 @@ const Avatars: Layout = ({ fields, first }) => (
   <div className="space-y-8">
     <Intro fields={fields} first={first} center />
     <div className={fourColumns}><Members fields={fields} avatar /></div>
-    <Actions fields={fields} center />
+    <TeamCopy fields={fields} prefix="hiring" />
   </div>
 );
 
@@ -125,17 +150,18 @@ const AvatarSlider: Layout = ({ fields, first }) => (
   <div className="space-y-6">
     <Intro fields={fields} first={first} center />
     <Slider slides={Members({ fields, avatar: true })} thumbnails />
-    <Actions fields={fields} center />
+    <TeamCopy fields={fields} prefix="hiring" />
   </div>
 );
 
 const DarkTeam: Layout = ({ fields, first }) => (
-  <div className={cn(fourColumns, "rounded-lg bg-foreground p-6 text-background")}>
-    <aside className="@container flex min-w-0 flex-col justify-end gap-6 rounded-lg bg-background p-5 text-foreground empty:hidden">
-      <Intro fields={fields} first={first} />
-      <Actions fields={fields} />
+  <div className={cn("space-y-6 rounded-lg bg-foreground p-6", darkCopy)}>
+    <Intro fields={fields} first={first} />
+    <div className="grid gap-6 empty:hidden @3xl:grid-cols-3"><Members fields={fields} /></div>
+    <aside className="grid items-center gap-6 @2xl:grid-cols-2 [&>*:only-child]:col-span-full">
+      <ImageSlot fields={fields} name="feature_image_ref" />
+      <TeamCopy fields={fields} prefix="feature" />
     </aside>
-    <Members fields={fields} />
   </div>
 );
 
@@ -143,7 +169,7 @@ const PhotoSlider: Layout = ({ fields, first }) => (
   <div className="space-y-6">
     <Intro fields={fields} first={first} />
     <Slider slides={Members({ fields })} thumbnails />
-    <Actions fields={fields} />
+    <TeamCopy fields={fields} prefix="hiring" />
   </div>
 );
 

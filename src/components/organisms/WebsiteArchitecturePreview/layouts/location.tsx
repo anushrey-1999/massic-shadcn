@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import type { ArchitectureSectionFields as Fields } from "@/types/website-architecture-content-types";
-import { Field, fieldOf, ImageSlot, linkOf, PreviewLink, records, textOf } from "../architecture-section-fields";
+import { Field, fieldOf, ImageSlot, linkOf, numberOf, PreviewLink, records, textOf } from "../architecture-section-fields";
 import { SectionIcon } from "../section-icon";
 import { Actions, Intro, Widget, darkCopy, type Layout } from "./shared";
 
@@ -8,6 +8,14 @@ const STACK = "flex min-w-0 flex-col gap-6";
 const SPLIT = "grid min-w-0 items-center gap-6 @2xl:grid-cols-2 @2xl:gap-12";
 const FOUR = "grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-4";
 const DARK = cn("rounded-lg bg-foreground p-6", darkCopy);
+
+function ViewAll({ fields }: { fields: Fields }) {
+  return (
+    <PreviewLink url={linkOf(fields.view_all_ref)?.url} fallback={null} className="w-fit font-medium underline underline-offset-4">
+      View all
+    </PreviewLink>
+  );
+}
 
 function Details({ fields }: { fields: Fields }) {
   const hours = records(fields, "hours");
@@ -50,6 +58,7 @@ function LocationCard({ item, dark = false }: { item: Fields; dark?: boolean }) 
           <Field source={fieldOf(item, "name")} />
         </PreviewLink>
       </h3>
+      <p className="text-muted-foreground empty:hidden"><Field source={fieldOf(item, "description")} /></p>
       <Details fields={item} />
     </article>
   );
@@ -78,13 +87,14 @@ const FourCards: Layout = (props) => {
   return (
     <div className={STACK}>
       <Intro {...props} />
+      <ViewAll fields={props.fields} />
       <div className={FOUR}>
         {items.slice(0, 4).map((item, i) => <LocationCard key={i} item={item} />)}
       </div>
       {items.length > 4 && (
         <details className="group">
           <summary className="mx-auto w-fit cursor-pointer list-none rounded-lg border px-5 py-3 hover:bg-muted">
-            <span className="group-open:hidden">View all</span>
+            <span className="group-open:hidden">{linkOf(props.fields.view_all_ref)?.url ? "Show more" : "View all"}</span>
             <span className="hidden group-open:inline">Show fewer</span>
           </summary>
           <div className={cn(FOUR, "mt-6")}>
@@ -105,6 +115,7 @@ function Facts({ fields, row = false }: { fields: Fields; row?: boolean }) {
           <SectionIcon value={textOf(item, "icon")} />
           <div className="min-w-0 space-y-1">
             <h3 className="font-medium"><Field source={fieldOf(item, "label")} /></h3>
+            <p className="text-muted-foreground empty:hidden"><Field source={fieldOf(item, "description")} /></p>
             <PreviewLink url={linkOf(item.link_ref)?.url} className="underline underline-offset-4">
               <Field source={fieldOf(item, "text")} />
             </PreviewLink>
@@ -123,9 +134,13 @@ const ContactDetails: Layout = (props) => (
 );
 
 const ContactCard: Layout = (props) => (
-  <div className={cn(STACK, "rounded-lg border p-6")}>
-    <Intro {...props} />
-    <Facts fields={props.fields} />
+  <div className={cn(SPLIT, "rounded-lg border p-6 [&>*:only-child]:col-span-full")}>
+    <div className={STACK}>
+      <Intro {...props} />
+      <Facts fields={props.fields} />
+      <ViewAll fields={props.fields} />
+    </div>
+    <ImageSlot fields={props.fields} name="image_ref" frame="split" />
   </div>
 );
 
@@ -137,13 +152,13 @@ function Chips({ fields, grid = false, dark = false }: { fields: Fields; grid?: 
           <li key={index} className={cn("rounded-lg border px-3 py-2 text-sm", grid && "text-center", dark && "border-current/40")}>
             <PreviewLink url={linkOf(item.link_ref)?.url} className="block underline-offset-4 hover:underline">
               <Field source={fieldOf(item, "label")} />
+              {numberOf(item, "count") && <span className="ml-2 text-muted-foreground">{numberOf(item, "count")}</span>}
             </PreviewLink>
           </li>
         ))}
       </ul>
-      <PreviewLink url={linkOf(fields.view_all_ref)?.url} fallback={null} className="w-fit font-medium underline underline-offset-4">
-        View all
-      </PreviewLink>
+      <ViewAll fields={fields} />
+      {dark && <Actions fields={fields} />}
     </div>
   );
 }
@@ -165,6 +180,7 @@ const ChipList: Layout = (props) => (
       <Chips fields={props.fields} />
     </div>
     <div className={cn(STACK, "empty:hidden [&>div]:min-h-64")}>
+      <ImageSlot fields={props.fields} name="image_ref" frame="split" />
       <Widget type="map" value={props.fields.map_ref} />
     </div>
   </div>

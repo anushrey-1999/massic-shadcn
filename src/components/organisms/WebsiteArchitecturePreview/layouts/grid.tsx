@@ -5,10 +5,10 @@ import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ArchitectureSectionFields as Fields } from "@/types/website-architecture-content-types";
 import {
-  ArchitectureExportMode, Field, FieldList, fieldOf, ImageSlot, linkOf, Markdown, PreviewLink, records, textOf,
+  ArchitectureExportMode, Field, FieldList, fieldOf, ImageSlot, linkOf, Markdown, pathOf, PreviewLink, records, textOf,
 } from "../architecture-section-fields";
 import { SectionIcon } from "../section-icon";
-import { Actions, Intro, type Layout } from "./shared";
+import { Actions, Intro, Overlay, type Layout, type LayoutProps } from "./shared";
 
 const grid = "grid min-w-0 grid-cols-1 gap-6 empty:hidden @xl:grid-cols-2";
 const three = `${grid} @3xl:grid-cols-3`;
@@ -25,11 +25,11 @@ function Copy({ item }: { item: Fields }) {
   );
 }
 
-function More({ item, outlined }: { item: Fields; outlined?: boolean }) {
+function More({ item, outlined, label = "Learn more" }: { item: Fields; outlined?: boolean; label?: string }) {
   return (
     <PreviewLink url={linkOf(item.link_ref)?.url} fallback={null}
       className={outlined ? button : "inline-flex w-fit items-center gap-1 underline underline-offset-4"}>
-      Learn more<span className="sr-only"> about {textOf(item, "title")}</span>
+      {label}<span className="sr-only"> about {textOf(item, "title")}</span>
       <ArrowUpRight aria-hidden className="size-4" strokeWidth={1.5} />
     </PreviewLink>
   );
@@ -128,29 +128,43 @@ const FeatureRows: Layout = ({ fields, first }) => (
   </div>
 );
 
-const ProjectsLeft: Layout = ({ fields, first }) => (
+const Projects = ({ fields, first, right }: LayoutProps & { right?: boolean }) => (
   <div className="space-y-6">
     <Intro fields={fields} first={first} />
-    <div className={split}>
-      <ImageSlot fields={fields} name="media_ref" frame="portrait" />
-      <LinkedRows fields={fields} />
+    {right && <Actions fields={fields} />}
+    <div className={fields.media_ref ? split : undefined}>
+      {!right && fields.media_ref != null && <ImageSlot fields={fields} name="media_ref" frame="portrait" />}
+      <div className="divide-y border-y empty:hidden">
+        {records(fields, "items").map((item, index) => {
+          const image = <ImageSlot fields={item} name="image_ref" frame="split" />;
+          return (
+            <article key={index} className={cn(split, "py-6")}>
+              {!right && image}
+              <div className="min-w-0 space-y-3">
+                <Copy item={item} />
+                <div className="flex flex-wrap gap-2 empty:hidden">
+                  {Array.isArray(item.tags) && item.tags.map((text, i) => typeof text === "string" && text.trim() && (
+                    <span key={i} className="rounded-full border px-3 py-1 text-sm">
+                      <Field source={{ path: `${pathOf(item)}.tags.${i}`, text }} />
+                    </span>
+                  ))}
+                </div>
+                <More item={item} label="View project" />
+              </div>
+              {right && image}
+            </article>
+          );
+        })}
+      </div>
+      {right && fields.media_ref != null && <ImageSlot fields={fields} name="media_ref" frame="portrait" />}
     </div>
-    <Actions fields={fields} />
+    {!right && <Actions fields={fields} />}
+    <ViewAll fields={fields} />
   </div>
 );
 
-const ProjectsRight: Layout = ({ fields, first }) => (
-  <div className="space-y-6">
-    <div className="flex flex-wrap items-end justify-between gap-4 empty:hidden">
-      <Intro fields={fields} first={first} />
-      <Actions fields={fields} />
-    </div>
-    <div className={split}>
-      <LinkedRows fields={fields} />
-      <ImageSlot fields={fields} name="media_ref" frame="portrait" />
-    </div>
-  </div>
-);
+const ProjectsLeft: Layout = props => <Projects {...props} />;
+const ProjectsRight: Layout = props => <Projects {...props} right />;
 
 function IconItems({ fields, columns }: { fields: Fields; columns: string }) {
   return (
@@ -173,24 +187,36 @@ const IconCards: Layout = ({ fields, first }) => (
   </div>
 );
 
-// This layout has no image field. The heading sits above the features when there is no image to balance them.
 const SixIcons: Layout = ({ fields, first }) => (
-  <div className="space-y-6">
-    <Intro fields={fields} first={first} />
-    <IconItems fields={fields} columns={three} />
+  <div className={split}>
+    <figure className="space-y-2 empty:hidden">
+      <ImageSlot fields={fields} name="image_ref" frame="portrait" />
+      {textOf(fields, "caption") && <figcaption className="text-sm text-muted-foreground"><Field source={fieldOf(fields, "caption")} /></figcaption>}
+    </figure>
+    <div className="@container min-w-0 space-y-6">
+      <Intro fields={fields} first={first} />
+      <IconItems fields={fields} columns="grid gap-4 @sm:grid-cols-2 [&>article]:border-t [&>article]:pt-4" />
+    </div>
   </div>
 );
 
 const SplitIcons: Layout = ({ fields, first }) => (
   <div className="grid items-start gap-6 @2xl:grid-cols-[1fr_2fr] [&>*:only-child]:col-span-full">
-    <Intro fields={fields} first={first} />
-    <IconItems fields={fields} columns={cn(grid, "[&>article]:border-t [&>article]:pt-4")} />
+    <Intro fields={{ ...fields, body: null }} first={first} />
+    <div className="min-w-0 space-y-6">
+      <Markdown text={textOf(fields, "body")} fieldPath={fieldOf(fields, "body").path} />
+      <IconItems fields={fields} columns={cn(grid, "[&>article]:border-t [&>article]:pt-4")} />
+      <Actions fields={fields} />
+    </div>
   </div>
 );
 
 const TextIcons: Layout = ({ fields, first }) => (
   <div className="grid min-w-0 items-start gap-6 @3xl:grid-cols-[1fr_2fr] @3xl:gap-10 [&>*:only-child]:col-span-full">
-    <Intro fields={fields} first={first} />
+    <div className="min-w-0 space-y-4 empty:hidden">
+      <Intro fields={fields} first={first} />
+      <Actions fields={fields} />
+    </div>
     <div className="@container min-w-0">
       <IconItems fields={fields} columns="grid min-w-0 gap-6 empty:hidden @sm:grid-cols-2" />
     </div>
@@ -201,10 +227,12 @@ function Pictures({ fields, columns, outlined, gallery }: { fields: Fields; colu
   return (
     <div className={columns}>
       {records(fields, "items").map((item, index) => (
-        <article key={index} className={cn("min-w-0 space-y-4", gallery && "rounded-lg border p-4")}>
+        <article key={index} className={cn("flex min-w-0 flex-col gap-4", (gallery || outlined) && "rounded-lg border p-4")}>
           <ImageSlot fields={item} name="image_ref" frame={gallery ? "split" : "media"} />
+          {outlined && <p className="text-sm text-muted-foreground empty:hidden"><Field source={fieldOf(item, "eyebrow")} /></p>}
           <Copy item={item} />
-          <More item={item} outlined={outlined} />
+          {outlined && <Actions fields={item} className="mt-auto" />}
+          <More item={item} outlined={outlined} label={outlined || gallery ? "Learn more" : "Read more"} />
         </article>
       ))}
     </div>
@@ -248,13 +276,16 @@ function Tiles({ fields, columns, tile, compact }: { fields: Fields; columns: st
     <div className={columns}>
       {records(fields, "items").map((item, index) => (
         <div key={index} className={cn("flex min-w-0 items-center", !compact && "gap-3", tile)}>
-          <Thumbnail item={item} className={compact ? "my-2 ml-3" : undefined} />
-          <PreviewLink url={linkOf(item.link_ref)?.url}
-            className={cn(linkClass, "hover:underline focus-visible:outline-2 focus-visible:outline-ring", compact && "hover:bg-muted/50")}
-            fallback={<span className={linkClass}><Field source={fieldOf(item, "label")} /></span>}>
-            <Field source={fieldOf(item, "label")} />
-            <ArrowUpRight aria-hidden className="size-4 shrink-0" strokeWidth={1.5} />
-          </PreviewLink>
+          {item.image_ref != null && <Thumbnail item={item} className={compact ? "my-2 ml-3" : undefined} />}
+          <div className="min-w-0 flex-1">
+            <PreviewLink url={linkOf(item.link_ref)?.url}
+              className={cn(linkClass, "hover:underline focus-visible:outline-2 focus-visible:outline-ring", compact && "hover:bg-muted/50")}
+              fallback={<span className={linkClass}><Field source={fieldOf(item, "label")} /></span>}>
+              <Field source={fieldOf(item, "label")} />
+              <ArrowUpRight aria-hidden className="size-4 shrink-0" strokeWidth={1.5} />
+            </PreviewLink>
+            <p className="text-sm text-muted-foreground empty:hidden"><Field source={fieldOf(item, "description")} /></p>
+          </div>
         </div>
       ))}
     </div>
@@ -283,8 +314,27 @@ const Directory: Layout = ({ fields, first }) => (
 
 const DarkTiles: Layout = ({ fields, first }) => (
   <div className="space-y-6">
-    <Intro fields={fields} first={first} center />
-    <Tiles fields={fields} columns={three} tile="min-h-32 rounded-lg bg-foreground p-5 text-background" />
+    <div className="flex flex-wrap items-end justify-between gap-4 empty:hidden">
+      <Intro fields={fields} first={first} />
+      <ViewAll fields={fields} />
+    </div>
+    <div className={three}>
+      {records(fields, "items").map((item, index) => (
+        <article key={index} className="min-h-48 overflow-hidden rounded-lg bg-foreground text-background">
+          <Overlay fields={item} name="image_ref" scrim short>
+            <div className="space-y-2 p-4">
+              <p className="text-sm uppercase empty:hidden"><Field source={fieldOf(item, "category")} /></p>
+              <h3 className="font-medium">
+                <PreviewLink url={linkOf(item.link_ref)?.url} className="hover:underline">
+                  <Field source={fieldOf(item, "label")} />
+                </PreviewLink>
+              </h3>
+              <p className="text-sm empty:hidden"><Field source={fieldOf(item, "description")} /></p>
+            </div>
+          </Overlay>
+        </article>
+      ))}
+    </div>
     <Actions fields={fields} center />
   </div>
 );

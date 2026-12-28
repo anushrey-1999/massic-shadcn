@@ -4,7 +4,7 @@ import { useContext, useState } from "react";
 import { Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ArchitectureSectionFields as Fields } from "@/types/website-architecture-content-types";
-import { ArchitectureExportMode, Field, fieldOf, ImageSlot, Markdown, records, textOf } from "../architecture-section-fields";
+import { ArchitectureExportMode, Field, fieldOf, ImageSlot, linkOf, Markdown, PreviewLink, records, textOf } from "../architecture-section-fields";
 import { SectionIcon } from "../section-icon";
 import { Actions, Intro, type Layout } from "./shared";
 
@@ -71,6 +71,9 @@ const Expandable: Layout = (props) => (
   <div className="flex flex-col gap-6">
     <Intro {...props} />
     <Rows fields={props.fields} expandable />
+    <PreviewLink url={linkOf(props.fields.view_all_ref)?.url} fallback={null} className="w-fit font-medium underline underline-offset-4">
+      View all
+    </PreviewLink>
     <Actions fields={props.fields} />
   </div>
 );
@@ -80,10 +83,26 @@ function Topic({ item, timeline = false }: { item: Fields; timeline?: boolean })
     <span className="flex items-start gap-3">
       <SectionIcon value={textOf(item, "icon")} />
       <span className="min-w-0">
-        <span className="block font-medium text-foreground"><Field source={fieldOf(item, "title")} /></span>
+        <span className="block font-medium text-foreground"><Field source={timeline ? fieldOf(item, "date", "title") : fieldOf(item, "title")} /></span>
         {!timeline && <span className="mt-1 block empty:hidden"><Field source={fieldOf(item, "description")} /></span>}
       </span>
     </span>
+  );
+}
+
+function TimelinePanel({ item }: { item: Fields }) {
+  const description = fieldOf(item, "description");
+  return (
+    <div className="grid items-center gap-6 @2xl:grid-cols-2">
+      <div className="space-y-3">
+        <Topic item={item} timeline />
+        {textOf(item, "date") && textOf(item, "title") && (
+          <h3 className="text-xl font-medium"><Field source={fieldOf(item, "title")} /></h3>
+        )}
+        <Markdown text={description.text} fieldPath={description.path} />
+      </div>
+      <ImageSlot fields={item} name="image_ref" frame="portrait" />
+    </div>
   );
 }
 
@@ -93,14 +112,13 @@ function Topics({ fields, timeline = false }: { fields: Fields; timeline?: boole
   const [selected, setSelected] = useState(0);
   const active = items[selected] ? selected : 0;
   if (!items.length) return null;
-  if (exporting) return items.map((item, index) => (
+  if (exporting) return items.map((item, index) => timeline ? <TimelinePanel key={index} item={item} /> : (
     <div key={index} className="grid items-center gap-6 @2xl:grid-cols-2">
       <Topic item={item} />
       <ImageSlot fields={item} name="image_ref" frame="split" />
     </div>
   ));
   const current = items[active];
-  const description = fieldOf(current, "description");
   const controls = (
     <div className={cn("flex min-w-0", timeline ? "flex-wrap gap-2 border-b" : "flex-col gap-2")}>
       {items.map((item, index) => (
@@ -116,10 +134,7 @@ function Topics({ fields, timeline = false }: { fields: Fields; timeline?: boole
   if (timeline) return (
     <>
       {controls}
-      <div className="grid items-center gap-6 @2xl:grid-cols-2">
-        <Markdown text={description.text} fieldPath={description.path} />
-        {image}
-      </div>
+      <TimelinePanel item={current} />
     </>
   );
   return (

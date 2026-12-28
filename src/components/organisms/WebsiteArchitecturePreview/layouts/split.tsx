@@ -81,7 +81,7 @@ const styles = {
   icons: "grid gap-5 @xs:grid-cols-2",
   rows: "grid gap-4 divide-y [&>div]:pb-4",
   subheadings: "grid gap-5 @xs:grid-cols-2 [&_h3]:text-xl",
-  grid: "grid grid-cols-2 gap-4 [&>div]:rounded-lg [&>div]:border [&>div]:p-3",
+  grid: "grid gap-4 @xs:grid-cols-2 [&>div]:rounded-lg [&>div]:border [&>div]:p-3",
   lead: "grid gap-4",
   logos: "flex flex-wrap items-center gap-5 border-t pt-5 [&_svg]:size-8",
   stats: "grid grid-cols-2 gap-5 [&_h3]:text-3xl [&_h3]:tabular-nums",
@@ -106,6 +106,7 @@ function ImageFeature({ fields, first, style }: LayoutProps & { style: keyof typ
                   <p className="text-muted-foreground empty:hidden"><Field source={fieldOf(extra, "text")} /></p>
                 </div>
               )}
+              {style === "grid" && <Actions fields={extra} compact />}
             </div>
           ))}
         </div>

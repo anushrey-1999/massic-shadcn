@@ -1,7 +1,7 @@
 import { Check, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ArchitectureSectionFields as Fields } from "@/types/website-architecture-content-types";
-import { Field, ImageSlot, Markdown, PreviewLink, fieldOf, linkOf, numberOf, records, textOf } from "../architecture-section-fields";
+import { CtaView, Field, ImageSlot, Markdown, PreviewLink, fieldOf, linkOf, numberOf, records, textOf } from "../architecture-section-fields";
 import { SectionIcon } from "../section-icon";
 import { Actions, Intro, type Layout, type LayoutProps } from "./shared";
 
@@ -27,10 +27,11 @@ const BeforeAfter: Layout = ({ fields, first }) => (
     {(Array.isArray(fields.items) ? records(fields, "items") : fields.before || fields.after ? [fields] : []).map((item, i) => (
       <figure key={i} className="space-y-3 text-center">
         <div className="grid grid-cols-2 gap-4">
-          {["before", "after"].map(key => textOf(item, key) && (
+          {["before", "after"].map(key => (textOf(item, key) || item[`${key}_image_ref`]) && (
             <div key={key} className="space-y-3 rounded-lg bg-muted p-4 only:col-span-full @xl:p-8">
+              <ImageSlot fields={item} name={`${key}_image_ref`} />
               <p className="text-sm text-muted-foreground capitalize">{key}</p>
-              <div className={numeric}><Field source={fieldOf(item, key)} /></div>
+              {textOf(item, key) && <div className={numeric}><Field source={fieldOf(item, key)} /></div>}
             </div>
           ))}
         </div>
@@ -107,10 +108,12 @@ const StatsGrid: Layout = props => (
 function Logos({ fields, cards = false }: { fields: Fields; cards?: boolean }) {
   return records(fields, "items").map((item, i) => (
     <div key={i} className={cn("min-w-0 space-y-2 text-center", cards && "rounded-lg border p-6")}>
-      <div className="mx-auto max-w-40 empty:hidden [&_img]:h-14">
-        <ImageSlot fields={item} name="logo_ref" />
+      <div className={cards ? "space-y-2" : "flex items-center justify-center gap-2"}>
+        <div className={cn("min-w-0 max-w-40 empty:hidden [&_img]:h-14", cards && "mx-auto")}>
+          <ImageSlot fields={item} name="logo_ref" />
+        </div>
+        <p className="font-medium empty:hidden"><Field source={fieldOf(item, "name")} /></p>
       </div>
-      <p className="font-medium empty:hidden"><Field source={fieldOf(item, "name")} /></p>
       <p className="text-sm text-muted-foreground empty:hidden"><Field source={fieldOf(item, "description")} /></p>
     </div>
   ));
@@ -123,12 +126,18 @@ const LogoWall: Layout = props => (
   </div>
 );
 
-const LogoCards: Layout = props => (
-  <div className="space-y-6">
-    <Intro {...props} center />
-    <div className="grid gap-4 @xl:grid-cols-2 @3xl:grid-cols-3"><Logos fields={props.fields} cards /></div>
-  </div>
-);
+const LogoCards: Layout = props => {
+  const view = linkOf(props.fields.view_all_ref);
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 empty:hidden">
+        <Intro {...props} />
+        {view?.url && <CtaView cta={{ text: "View all", url: view.url }} secondary />}
+      </div>
+      <div className="grid gap-4 @xl:grid-cols-2 @3xl:grid-cols-3"><Logos fields={props.fields} cards /></div>
+    </div>
+  );
+};
 
 const LogoStrip: Layout = props => (
   <div className="space-y-4">
@@ -141,7 +150,7 @@ const LogoStrip: Layout = props => (
 
 const LogoSplit: Layout = props => (
   <div className={split}>
-    <Intro {...props} />
+    <StatIntro {...props} />
     <div className="grid grid-cols-2 items-center gap-6 only:col-span-full @4xl:grid-cols-3"><Logos fields={props.fields} /></div>
   </div>
 );
@@ -173,6 +182,7 @@ function Ratings({ fields, dark = false }: { fields: Fields; dark?: boolean }) {
         const count = numberOf(item, "review_count");
         return (
           <div key={i} className={cn("space-y-2", !dark && "rounded-lg border p-6")}>
+            {dark && <div className="mx-auto max-w-32 empty:hidden [&_img]:h-14"><ImageSlot fields={item} name="logo_ref" /></div>}
             <PreviewLink url={linkOf(item.link_ref)?.url} className="underline underline-offset-4">
               <Field source={fieldOf(item, "platform")} />
             </PreviewLink>
@@ -218,7 +228,8 @@ const Result: Layout = ({ fields, first }) => {
 function Stats({ fields, className }: { fields: Fields; className: string }) {
   return records(fields, "items").map((item, i) => (
     <article key={i} className={cn("min-w-0 space-y-2", className)}>
-      <p className={numeric}><Field source={fieldOf(item, "value")} /></p>
+      {textOf(item, "category") && <p className="text-sm text-muted-foreground"><Field source={fieldOf(item, "category")} /></p>}
+      <p className={cn(numeric, "stat-value")}><Field source={fieldOf(item, "value")} /></p>
       <h3 className="text-lg font-medium empty:hidden"><Field source={fieldOf(item, "title")} /></h3>
       <p className="text-muted-foreground empty:hidden"><Field source={fieldOf(item, "description")} /></p>
     </article>
@@ -243,7 +254,7 @@ const LargeTiles: Layout = props => (
   <div className="space-y-6">
     <Intro {...props} center />
     <div className="grid gap-4 @xl:grid-cols-2">
-      <Stats fields={props.fields} className="rounded-lg bg-muted p-8 text-center @2xl:p-12 @2xl:[&>p:first-child]:text-6xl" />
+      <Stats fields={props.fields} className="rounded-lg bg-muted p-8 text-center @2xl:p-12 @2xl:[&>.stat-value]:text-6xl" />
     </div>
     <Actions fields={props.fields} center />
   </div>

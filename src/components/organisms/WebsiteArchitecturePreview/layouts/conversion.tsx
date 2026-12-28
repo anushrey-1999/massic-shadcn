@@ -6,14 +6,14 @@ import {
   Field, ImageSlot, LinkView, Markdown, fieldOf, linkOf, records, textOf,
 } from "../architecture-section-fields";
 import { SectionIcon } from "../section-icon";
-import { Actions, Intro, Overlay, Widget, type Layout } from "./shared";
+import { Actions, Intro, Overlay, Widget, darkCopy, type Layout } from "./shared";
 
 const split = "grid min-w-0 gap-6 @2xl:grid-cols-2 @2xl:gap-12 [&>*:only-child]:col-span-full";
 const column = "@container min-w-0 space-y-5 empty:hidden";
 const panel = "w-full space-y-5 rounded-lg border border-border bg-background p-5 @xl:p-8 empty:hidden";
 const backdrop = "flex rounded-lg bg-foreground/15 p-4 @xl:p-10";
 
-function SplitCopy({ fields, first, actions }: { fields: Fields; first: boolean; actions?: boolean }) {
+function SplitCopy({ fields, first }: { fields: Fields; first: boolean }) {
   const Heading = first ? "h1" : "h2";
   const body = fieldOf(fields, "body");
   return (
@@ -26,7 +26,7 @@ function SplitCopy({ fields, first, actions }: { fields: Fields; first: boolean;
       </div>
       <div className={column}>
         <Markdown text={body.text} fieldPath={body.path} />
-        {actions && <Actions fields={fields} />}
+        <Actions fields={fields} />
       </div>
     </div>
   );
@@ -81,8 +81,13 @@ const Band: Layout = ({ fields, first }) => (
 const BannerCard: Layout = ({ fields, first }) => (
   <div className="space-y-6 rounded-lg border border-border p-6 @2xl:p-10">
     <ImageSlot fields={fields} name="image_ref" frame="wide" />
+    <Intro fields={fields} first={first} />
     <div className="flex flex-wrap items-center justify-between gap-6">
-      <Intro fields={fields} first={first} />
+      <address className="space-y-1 text-sm not-italic empty:hidden">
+        {["contact_name", "phone", "email", "address"].map(key => textOf(fields, key) && (
+          <p key={key} className={cn(key === "contact_name" && "font-medium uppercase")}><Field source={fieldOf(fields, key)} /></p>
+        ))}
+      </address>
       <Actions fields={fields} />
     </div>
   </div>
@@ -111,7 +116,7 @@ const LeftOverlay: Layout = ({ fields, first }) => (
 
 const SplitOverlay: Layout = ({ fields, first }) => (
   <Overlay fields={fields} name="image_ref">
-    <SplitCopy fields={fields} first={first} actions />
+    <SplitCopy fields={fields} first={first} />
   </Overlay>
 );
 
@@ -167,8 +172,9 @@ function Details({ fields }: { fields: Fields }) {
       {records(fields, "details").map((item, index) => (
         <div key={index}>
           <dt className="font-medium empty:hidden"><Field source={fieldOf(item, "label")} /></dt>
-          <dd className="text-muted-foreground empty:hidden">
-            <Field source={fieldOf(item, "text")} />
+          <dd className="space-y-1 text-muted-foreground empty:hidden">
+            {textOf(item, "description") && <p><Field source={fieldOf(item, "description")} /></p>}
+            {textOf(item, "text") && <LinkView link={linkOf(item.link_ref)}><Field source={fieldOf(item, "text")} /></LinkView>}
           </dd>
         </div>
       ))}
@@ -254,7 +260,9 @@ function Steps({ fields, first, indicator }: { fields: Fields; first: boolean; i
   const steps = records(fields, "steps");
   return (
     <div className="min-w-0 space-y-5">
-      <Intro fields={fields} first={first} />
+      <div className={cn("empty:hidden", indicator === "tabs" && "rounded-lg bg-foreground p-6", indicator === "tabs" && darkCopy)}>
+        <Intro fields={fields} first={first} />
+      </div>
       {steps.map((step, index) => <Intro key={index} fields={step} center={indicator === "survey"} />)}
       <Widget type="form" value={fields.form_ref} progress={indicator} />
     </div>

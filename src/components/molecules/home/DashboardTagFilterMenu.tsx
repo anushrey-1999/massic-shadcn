@@ -157,7 +157,7 @@ export function DashboardTagFilterMenu({
   );
 
   const menuTrigger = (
-    <Tooltip
+    <Tooltip animated={isSidebar}
       open={tooltipOpen && !menuOpen && !tagSheetOpen}
       onOpenChange={setTooltipOpen}
     >
@@ -181,7 +181,7 @@ export function DashboardTagFilterMenu({
         <Skeleton className={cn(isSidebar ? "size-6 rounded-sm" : "size-9 rounded-md")} />
       ) : isError ? (
         <div className={cn(!isSidebar && "text-general-muted-foreground flex min-h-9 items-center gap-2 text-sm")}>
-          <Tooltip>
+          <Tooltip animated={isSidebar}>
             <TooltipTrigger asChild>
               <button
                 type="button"
@@ -214,7 +214,7 @@ export function DashboardTagFilterMenu({
           ) : null}
         </div>
       ) : (
-        <DropdownMenu
+        <DropdownMenu animated
           open={menuOpen}
           onOpenChange={open => {
             if (open) dismissedByOutsidePointer.current = false;

@@ -2298,3 +2298,9 @@ The Navbar and Footer are shared components instantiated from the design system.
 ---
 
 *Last updated from Figma: April 2025. File: `lBmramVkYiT3KTHIizSswO`.*
+
+## Animated controls
+
+Use Toggle for a pressed or unpressed action and Toggle Group for related choices. Use default for plain controls, outline for bordered controls, and filter for dataset filters. Sizes are sm (32px), default (36px), and lg (40px). Keep selected items visible, show keyboard focus, and disable unavailable choices.
+
+Sidebar, Hover Card, and Toggle Group use Animate UI. Set `animated` on Collapsible, Dropdown Menu, Popover, or Tooltip for animated disclosure in the sidebar and Home filters. Existing callers retain their default transitions.

@@ -1,6 +1,7 @@
 'use client'
 
 import AppSidebar from '@/components/sidebar'
+import { useAppSidebarCollapsed } from '@/components/sidebar/use-app-sidebar-collapsed'
 import { SidebarInset, SidebarProvider, useSidebar } from '@/components/ui/sidebar'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
@@ -64,8 +65,14 @@ export default function Layout({
   fill?: boolean
   hideSidebarOnMobile?: boolean
 }) {
+  const [isSidebarCollapsed, setSidebarCollapsed] = useAppSidebarCollapsed()
+
   return (
-    <SidebarProvider className="h-screen overflow-hidden flex">
+    <SidebarProvider
+      open={!isSidebarCollapsed}
+      onOpenChange={(open) => setSidebarCollapsed(!open)}
+      className="h-screen overflow-hidden flex"
+    >
       <DesktopNavigation />
       <SidebarInset className={cn('min-w-0 flex-1 bg-foreground-light', fill ? 'min-h-0 overflow-hidden' : 'overflow-y-auto')}>
         <MobileNavigation hidden={hideSidebarOnMobile} />

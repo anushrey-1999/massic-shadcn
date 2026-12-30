@@ -10,10 +10,10 @@ import { normalizeDomainForFavicon } from '@/utils/utils'
 const FAVICON_URL = 'https://www.google.com/s2/favicons?domain='
 
 export const SIDEBAR_ITEM_CLASS =
-  'h-8 cursor-pointer rounded-sm px-3 text-general-unofficial-foreground-alt hover:bg-general-border hover:text-general-foreground data-[active=true]:bg-general-border data-[active=true]:text-general-foreground focus-visible:ring-inset'
+  'h-8 cursor-pointer rounded-sm px-3 text-general-unofficial-foreground-alt hover:bg-general-border hover:text-general-foreground [--massic-sidebar-selection-fill:var(--general-border)] data-[active=true]:text-general-foreground'
 
 export const SIDEBAR_SUB_ITEM_CLASS =
-  'h-8 cursor-pointer rounded-sm text-general-muted-foreground hover:bg-general-border hover:text-general-foreground data-[active=true]:bg-general-border data-[active=true]:font-medium data-[active=true]:text-general-foreground focus-visible:ring-inset'
+  'h-8 cursor-pointer rounded-sm text-general-muted-foreground hover:bg-general-border hover:text-general-foreground [--massic-sidebar-selection-fill:var(--general-border)] data-[active=true]:font-medium data-[active=true]:text-general-foreground'
 
 export const SIDEBAR_GROUP_LABEL_CLASS =
   'h-auto px-0 text-[10px] font-medium uppercase tracking-[1.5px] text-general-muted-foreground'

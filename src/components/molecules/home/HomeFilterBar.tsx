@@ -171,7 +171,7 @@ export function HomePeriodSelector({
     HOME_PERIODS[3].label;
 
   return (
-    <DropdownMenu>
+    <DropdownMenu animated>
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
